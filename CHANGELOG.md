@@ -2,6 +2,9 @@
 
 ## 1.0
 
+- Scenes: a tap recalls, a 1 s hold stores (a bar fills; letting go in between does nothing). Fixed: a press on
+  an even millisecond stored the scene at once (and a GLO tap could switch AUTO).
+
 - First build: four drone voices (level, tone, pitch, wave), noise (six types, tone, motion), PLAY fades all in and out.
 - The sound is kept over a power-off.
 - Built on the ABYSS base: boot guard, boot log, update mode (OCT- + OCT+ at power-on), identity FM-1_1350.

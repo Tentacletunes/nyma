@@ -10,7 +10,7 @@
  *   SELECT      turns all the pages; a group's button again: its next page
  *   PRESETS     the 20 moods, then the user presets: they glide in over MORPH TIME
  *   SAVE        a user preset: K1 (or PRESETS) the slot, SAVE again stores, any other button cancels
- *   SEL ARP SEQ scenes A B C: a tap recalls (MORPH), held 0.8 s stores the sound
+ *   SEL ARP SEQ scenes A B C: a tap recalls (MORPH), held 1 s stores the sound
  *   OCT- OCT+   TRANSPOSE a semitone; both: 0
  *   REC + K1..K4  mute (left) / unmute (right) a voice
  *   PLAY        the drone on / off          GLO   tap: CLEAN (the mood alone); held 1 s: AUTO on / off
@@ -130,6 +130,9 @@ static struct {
 
 static char *put_u(char *b, uint32_t v);
 static char *put_s(char *b, const char *s);
+/* a time stamp for "since when", never 0 (0 = not running) and never in the future: (t | 1) was 1 ms ahead on an
+ * even ms, and the elapsed time then wrapped to ~49 days: a scene press stored at once, a GLO tap switched AUTO */
+static uint32_t stamp(uint32_t t) { return t ? t : 1u; }
 static void say(const char *a, const char *b, uint32_t hot)   /* a line over the mood for 2.5 s */
 {
     put_s(put_s(ui.msg, a), b);
@@ -346,7 +349,7 @@ static void button(uint32_t b)
     }
     for (s = 0; s < 3u; s++)                       /* SEL ARP SEQ: the scenes (tap: recall; hold: store) */
         if (b == SCENE_BT[s]) {
-            ui.sc_down[s] = fm1_ms | 1u;
+            ui.sc_down[s] = stamp(fm1_ms);
             return;
         }
     switch (b) {
@@ -375,7 +378,7 @@ static void button(uint32_t b)
         param_set(P_TRANS, (fm1_in.buttons & 3u) == 3u ? 0 : ny.p[P_TRANS] + (b == BT_OCTUP ? 1 : -1));
         show(P_TRANS);
         break;
-    case BT_GLO: ui.glo_down = fm1_ms | 1u; break;   /* tap: CLEAN; held 1 s: AUTO (glo_poll) */
+    case BT_GLO: ui.glo_down = stamp(fm1_ms); break;   /* tap: CLEAN; held 1 s: AUTO (glo_poll) */
     case BT_PLAY: ny.drone ^= 1u; break;
     }
 }
@@ -385,13 +388,13 @@ static void glo_poll(uint32_t rel)             /* GLO: a tap, CLEAN (the mood al
 {
     if (!ui.glo_down)
         return;
-    if (fm1_ms - ui.glo_down >= 1000u) {
-        ui.glo_down = 0;
-        auto_set(!ny.p[P_AUTO]);
-    } else if ((rel >> BT_GLO) & 1u) {
+    if (((rel >> BT_GLO) & 1u) || !((fm1_in.buttons >> BT_GLO) & 1u)) {   /* let go first: a tap */
         ui.glo_down = 0;
         ui.perf ^= 1u;
         ui.full = 1;
+    } else if (fm1_ms - ui.glo_down >= 1000u) {
+        ui.glo_down = 0;
+        auto_set(!ny.p[P_AUTO]);
     }
 }
 
@@ -443,7 +446,7 @@ static void auto_poll(void)
         return;
     if (!ny.drone) {                           /* PLAY stopped: the clocks wait */
         if (!ui.au_paused)
-            ui.au_paused = now | 1u;
+            ui.au_paused = stamp(now);
         return;
     }
     if (ui.au_paused) {
@@ -486,29 +489,49 @@ static void auto_poll(void)
     }
 }
 
-static void scenes_poll(uint32_t rel)          /* SEL ARP SEQ: held 0.8 s stores the sound, a tap recalls (MORPH) */
+/* SEL ARP SEQ: a tap (under 0.4 s) recalls the scene (MORPH); held, a bar fills and at 1 s the sound is stored;
+ * let go between the two: nothing (so a slow tap never stores, and a short hold never wipes the sound with a recall).
+ * The button's own debounced state decides, not only its release edge (a release seen late is still a release). */
+#define SC_TAP 400u
+#define SC_HOLD 1000u
+static void scenes_poll(uint32_t rel)
 {
     static const char *const N[3] = {"SCENE A", "SCENE B", "SCENE C"};
+    static const char *const BAR[5] = {"  .    ", "  ..   ", "  ...  ", "  .... ", "  ....."};
     uint32_t s;
     for (s = 0; s < 3u; s++) {
+        uint32_t held, t;
         if (!ui.sc_down[s])
             continue;
-        if (fm1_ms - ui.sc_down[s] >= 800u) {
-            ui.sc_down[s] = 0;
-            if (pr_save(NY_SCENE0 + s) == 0) {
-                ui.sc_on = (int8_t)s;
-                say(N[s], " STORED", 1);
+        held = (fm1_in.buttons >> SCENE_BT[s]) & 1u;
+        t = fm1_ms - ui.sc_down[s];
+        if (held && !((rel >> SCENE_BT[s]) & 1u)) {
+            if (t >= SC_HOLD) {
+                ui.sc_down[s] = 0;
+                if (pr_save(NY_SCENE0 + s) == 0) {
+                    ui.sc_on = (int8_t)s;
+                    say(N[s], " STORED", 1);
+                } else {
+                    say(N[s], " NOT STORED", 0);
+                }
+            } else if (t >= SC_TAP) {                /* holding: the bar to STORE */
+                char m[24];
+                uint32_t k = (t - SC_TAP) * 5u / (SC_HOLD - SC_TAP);
+                put_s(put_s(m, " STORE"), BAR[k > 4u ? 4u : k]);
+                say(N[s], m, 0);
             }
-        } else if ((rel >> SCENE_BT[s]) & 1u) {
-            ui.sc_down[s] = 0;
-            if (pr_used(NY_SCENE0 + s)) {
-                morph_to(pr_slot(NY_SCENE0 + s));
-                ui.pr_edited = 1;
-                ui.sc_on = (int8_t)s;
-                say(N[s], "", 1);
-            } else {
-                say(N[s], " EMPTY: HOLD TO STORE", 0);
-            }
+            continue;
+        }
+        ui.sc_down[s] = 0;                           /* let go */
+        if (t >= SC_TAP) {
+            say(N[s], "  -", 0);                     /* between a tap and a hold: nothing */
+        } else if (pr_used(NY_SCENE0 + s)) {
+            morph_to(pr_slot(NY_SCENE0 + s));
+            ui.pr_edited = 1;
+            ui.sc_on = (int8_t)s;
+            say(N[s], "", 1);
+        } else {
+            say(N[s], " EMPTY: HOLD TO STORE", 0);
         }
     }
 }
