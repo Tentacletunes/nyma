@@ -62,6 +62,12 @@ def main(out):
     L.append("static const uint16_t NY_XTONE_K[101] = {" + ",".join(
         str(min(32767, round(32768 * (1 - math.exp(-2 * math.pi * thz(t) / FS))))) for t in range(101)) + "};")
     L.append("static const uint32_t NY_XTONE_HZ[101] = {" + ",".join(f"{round(thz(t))}u" for t in range(101)) + "};")
+    # GRAINS: a fade time 0..100 -> 0.1 .. 15 s, as a Q15 step a block (32 samples), and in s x 10
+    ft = [0.1 * 150 ** (k / 100) for k in range(101)]
+    L.append("static const uint16_t NY_GFADE[101] = {" + ",".join(str(max(1, round(32767 / (t * FS / 32)))) for t in ft) + "};")
+    L.append("static const uint16_t NY_GFADE10[101] = {" + ",".join(str(round(t * 10)) for t in ft) + "};")
+    # a pitch ratio of -36 .. +36 semitones, Q16
+    L.append("static const uint32_t NY_SEMI_Q16[73] = {" + ",".join(f"{round(65536 * 2 ** ((s - 36) / 12))}u" for s in range(73)) + "};")
     open(out, "w").write("\n".join(L) + "\n")
     print(f"tables -> {out}")
 

@@ -15,6 +15,7 @@ enum {
     P_DTIME, P_DFB, P_DMOD, P_DMIX,          /* DELAY */
     P_XTYPE, P_XDRV, P_XTONE, P_XMIX,        /* DRIVE */
     P_ORDER,                                 /* FX CHAIN: the effects' order */
+    P_GLVL, P_GIN, P_GOUT, P_GLATCH,         /* GRAINS: the keys' granular layers */
     P_COUNT
 };
 
@@ -38,6 +39,8 @@ enum {                       /* how a value reads on the screen */
     FMT_DTIME,               /* 0..127 -> "250 ms", "1.20 s" */
     FMT_XTYPE, FMT_ORDER,    /* names */
     FMT_XTONE,               /* 0..100 -> "3.2 kHz" */
+    FMT_FADE,                /* 0..100 -> "2.5 s" */
+    FMT_LATCH,               /* 0 HOLD, 1 LATCH */
 };
 
 typedef struct {
@@ -87,6 +90,10 @@ static const ny_param_t NY_P[P_COUNT] = {
     [P_XTONE] = {"DRIVE TONE", "TONE", 0, 100, 80, FMT_XTONE, 0},
     [P_XMIX] = {"DRIVE MIX", "DRV MIX", 0, 100, 0, FMT_PCT, 0},
     [P_ORDER] = {"FX CHAIN", "ORDER", 0, O_COUNT - 1, O_XDR, FMT_ORDER, 1},
+    [P_GLVL] = {"GRAINS LEVEL", "LEVEL", 0, 100, 70, FMT_PCT, 0},
+    [P_GIN] = {"GRAINS FADE IN", "FADE IN", 0, 100, 64, FMT_FADE, 0},
+    [P_GOUT] = {"GRAINS FADE OUT", "FADE OUT", 0, 100, 74, FMT_FADE, 0},
+    [P_GLATCH] = {"KEYS", "KEYS", 0, 1, 0, FMT_LATCH, 1},
 };
 
 static const char *const NY_XTYPE_NAME[X_COUNT] = {"SOFT", "HARD", "FOLD", "FUZZ", "CRUSH", "DECIMATE"};

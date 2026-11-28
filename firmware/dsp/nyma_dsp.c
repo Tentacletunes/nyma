@@ -4,7 +4,7 @@
  *
  *   VOICE 1..4: oscillator (WAVE, PITCH, CROSS FM) ─ 2-pole low-pass (TONE, a little resonance) ─ LEVEL ─ pan ┐
  *   NOISE: white / pink / brown / wind / crackle / digital ─ TONE ─ LEVEL x MOTION ─────────────────┼─ PLAY fade
- *                                                       ─ FX CHAIN (REVERB, DELAY, DRIVE in any order) ─ soft clip ─ MASTER
+ *                                    ─ + GRAINS (the keys) ─ FX CHAIN (REVERB, DELAY, DRIVE in any order) ─ soft clip ─ MASTER
  * CROSS FM: each oscillator's phase is moved by the next one's output (1 by 2, 2 by 3, 3 by 4, 4 by 1), the raw
  * oscillator before its TONE and LEVEL (a silent voice can still be a modulator). 100 % = an index of 2 pi.
  * PLAY fades everything in (0.5 s) and out (1.5 s). The oscillators never restart: like an analog drone, their
@@ -20,6 +20,7 @@ typedef struct {
     int16_t p[P_COUNT];          /* written by the UI */
     volatile uint8_t drone;      /* PLAY: the four voices sound */
     volatile int16_t master;     /* Q15 output level (the MASTER pot) */
+    volatile uint32_t gkeys;     /* GRAINS: bit k, key k's layer is on (held or latched) */
 } ny_ctl_t;
 
 static ny_ctl_t ny;
@@ -143,6 +144,7 @@ static int32_t ny_cut_f(int32_t cut)             /* TONE in 1/256 knob steps -> 
 static int32_t ny_level_q15(int32_t pct) { return pct * pct * 32767 / 10000; }   /* 0..100 % -> an audio taper */
 
 #include "nyma_fx.c"
+#include "nyma_grain.c"
 
 /* ---------------------------------------------------------------- engine --- */
 static void dsp_init(void)
@@ -163,6 +165,8 @@ static void dsp_init(void)
     st.rng = 0x2545F491u;
     st.lfsr = 1u;
     fx_init();
+    grain_init();
+    ny.gkeys = 0;
 }
 
 /* the frequency voice k plays, in 0.1 Hz (the screen) */
@@ -349,6 +353,13 @@ static void dsp_render(int32_t *out, uint32_t n)        /* n == NY_BLOCK; out: L
         a = a0 + (((a1 - a0) * (int32_t)i) >> 5);
         ny_sum_l[i] = (ny_clamp(L, -65535, 65535) * (a >> 1)) >> 14;
         ny_sum_r[i] = (ny_clamp(R, -65535, 65535) * (a >> 1)) >> 14;
+    }
+
+    /* ---- the keys' grain layers (from the drone, into the effects with it) ---- */
+    grain_run(ny_sum_l, ny_sum_r, n);
+    for (i = 0; i < n; i++) {
+        ny_sum_l[i] = ny_clamp(ny_sum_l[i] + ny_grain_l[i], -65535, 65535);
+        ny_sum_r[i] = ny_clamp(ny_sum_r[i] + ny_grain_r[i], -65535, 65535);
     }
 
     /* ---- the effects (after the fade: their tails ring on when PLAY stops), the soft clip, MASTER ---- */

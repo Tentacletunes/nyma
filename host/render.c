@@ -156,6 +156,26 @@ int main(int argc, char **argv)
         snprintf(nm, sizeof nm, "12 chain %d all max", k); report(nm);
     }
 
+    /* 13: GRAINS: each key alone for 4 s (2.5 s in, then let go), dry (no reverb) */
+    for (k = 0; k < (int)GR_KEYS; k++) {
+        char nm[64];
+        start();
+        set(P_RMIX, 0); set(P_GIN, 40); set(P_GOUT, 40);
+        ny.gkeys = 1u << k;
+        snprintf(p, sizeof p, "%s/13_key%02d_%s.wav", dir, k, NY_CLOUD[k].name); f = wav_open(p);
+        for (i = 0; p[i]; i++) if (p[i] == ' ' || p[i] == '+') p[i] = '_';
+        run(f, 3.0); ny.gkeys = 0; run(f, 2.0); wav_close(f);
+        snprintf(nm, sizeof nm, "13 key %2d %s", k, NY_CLOUD[k].name); report(nm);
+    }
+    /* 14: all 27 keys at once, everything at max (the worst case for the grains) */
+    start();
+    set(P_GLVL, 100); set(P_GIN, 0); set(P_RMIX, 100); set(P_RSIZE, 99); set(P_DMIX, 100); set(P_DFB, 100);
+    for (k = 0; k < 4; k++) { set(P_LVL1 + k, 100); set(P_TONE1 + k, 127); set(P_WAV1 + k, W_NARROW); }
+    ny.gkeys = (1u << GR_KEYS) - 1u;
+    snprintf(p, sizeof p, "%s/14_all_keys.wav", dir); f = wav_open(p);
+    run(f, 5.0); wav_close(f); report("14 all keys, all max");
+    ny.gkeys = 0;
+
     /* 7: fuzz: random parameters every 50 ms for 60 s, PLAY toggled now and then */
     start();
     srand(1);

@@ -1,4 +1,4 @@
-/* NYMA user interface: six voice pages and four effect pages of four values each, on K1..K4. One value large,
+/* NYMA user interface: six voice pages and five effect pages of four values each, on K1..K4. One value large,
  * four small, the output's waveform dim behind them. Big type, few things on screen, one accent colour.
  *
  * Controls (matrix ids from felucca-bsp fm1_input.h):
@@ -6,12 +6,14 @@
  *               CROSS FM: K1 voice 2 modulates voice 1, K2 3 > 2, K3 4 > 3, K4 1 > 4
  *   ALGORITHM   ALL: the page's four values together (WAVE: all four to the same wave)
  *   SELECT      turns all the pages    HOME   the next voice page, round (from an FX page: back)
- *   FX          the effects: REVERB -> DELAY -> DRIVE -> FX CHAIN, round (from a voice page: the last one)
+ *   FX          the effects: REVERB -> DELAY -> DRIVE -> FX CHAIN -> GRAINS, round (from a voice page: the last one)
  *               FX CHAIN: K1 the order; K2 K3 K4 the mix of the 1st, 2nd, 3rd effect in it
  *   PLAY        the drone on / off (fades in 0.5 s, out 1.5 s)
  *   GLO         performance mode: the last touched value, huge
  *   MASTER pot  output level
- *   The keys, OCT-/OCT+ and the other buttons do nothing yet (kept for instant effects). OCT- + OCT+ held at
+ *   KEYS        each a granular layer (dsp/nyma_grain.c): held (or, KEYS LATCH, tapped on and off) it fades in, let
+ *               go it fades out; lit while it sounds. MIDI notes F3..G5 play them too.
+ *   OCT-/OCT+ and the other buttons do nothing yet. OCT- + OCT+ held at
  *   power-on: update mode; REC held at power-on: the boot log. */
 
 /* ------------------------------------------------------------- palette --- */
@@ -25,7 +27,7 @@
 
 /* ------------------------------------------------------------- pages --- */
 enum { PG_LEVEL, PG_TONE, PG_PITCH, PG_WAVE, PG_FM, PG_NOISE,      /* the voice pages (HOME) */
-       PG_REVERB, PG_DELAY, PG_DRIVE, PG_CHAIN, PG_COUNT };         /* the effects (FX) */
+       PG_REVERB, PG_DELAY, PG_DRIVE, PG_CHAIN, PG_GRAINS, PG_COUNT };   /* the effects (FX) */
 #define PG_NVOICE PG_REVERB
 #define PG_IS_FX(p) ((p) >= PG_NVOICE)
 typedef struct {
@@ -44,6 +46,7 @@ static const page_t PAGES[PG_COUNT] = {
     [PG_DELAY] = {"DELAY", {P_DTIME, P_DFB, P_DMOD, P_DMIX}, 0},
     [PG_DRIVE] = {"DRIVE", {P_XTYPE, P_XDRV, P_XTONE, P_XMIX}, 0},
     [PG_CHAIN] = {"FX CHAIN", {P_ORDER, P_XMIX, P_DMIX, P_RMIX}, 0},   /* (K2..K4 follow the order: slot_of) */
+    [PG_GRAINS] = {"GRAINS", {P_GLVL, P_GIN, P_GOUT, P_GLATCH}, 0},
 };
 /* the parameter on knob i (0..3) of page pg: FX CHAIN's K2..K4 are the mixes of its effects in order */
 static int32_t slot_of(uint32_t pg, uint32_t i)
@@ -72,6 +75,8 @@ static struct {
     uint8_t full;                         /* redraw and send everything */
     char sig[3][48];                      /* what each band last showed */
     uint32_t frames;
+    uint8_t gname;                        /* the key pressed last: its name shows until gname_ms */
+    uint32_t gname_ms;
     uint8_t live;                         /* the main loop runs: the keys are read */
     int32_t wave_gain;                    /* waveform display gain, Q8 */
 } ui;
@@ -121,6 +126,24 @@ static void button(uint32_t b)
     }
 }
 
+/* the keys: grain layers. HOLD: on while held; LATCH: a press turns it on or off */
+static void key_down(uint32_t k)
+{
+    if (k >= GR_KEYS)
+        return;
+    if (ny.p[P_GLATCH])
+        ny.gkeys ^= 1u << k;
+    else
+        ny.gkeys |= 1u << k;
+    ui.gname = (uint8_t)k;
+    ui.gname_ms = fm1_ms + 2500u;
+}
+static void key_up(uint32_t k)
+{
+    if (k < GR_KEYS && !ny.p[P_GLATCH])
+        ny.gkeys &= ~(1u << k);
+}
+
 /* a CC (0..127) onto parameter pi's whole range */
 static void cc_set(int32_t pi, uint32_t v)
 {
@@ -153,6 +176,14 @@ static void midi_poll(void)
             ny.drone = 0;
             continue;
         }
+        if (st == 0x90u && d2 && d1 >= 53u) {      /* notes F3 .. G5: the keys' layers */
+            key_down(d1 - 53u);
+            continue;
+        }
+        if ((st == 0x80u || st == 0x90u) && d1 >= 53u) {
+            key_up(d1 - 53u);
+            continue;
+        }
         if (st != 0xB0u)
             continue;
         if (d1 >= 16u && d1 <= 19u)
@@ -173,15 +204,24 @@ static void midi_poll(void)
             cc_set((int32_t)(P_RSIZE + d1 - 85u), d2);
         else if (d1 == 89u)
             cc_set(P_ORDER, d2);
-        else if (d1 == 120u || d1 == 123u)
+        else if (d1 == 120u || d1 == 123u) {
             ny.drone = 0;
+            ny.gkeys = 0;
+        }
     }
 }
 
 static void ui_poll(void)                      /* buttons, knobs, MIDI: often, also while the screen sends */
 {
-    uint32_t i, rel = 0, pressed;
-    ui.keys = fm1_in.notes;                        /* (the keys: kept for instant effects later) */
+    uint32_t i, rel = 0, pressed, keys = fm1_in.notes, d = keys ^ ui.keys;
+    for (i = 0; d && i < GR_KEYS; i++)             /* the keys: grain layers */
+        if ((d >> i) & 1u) {
+            if ((keys >> i) & 1u)
+                key_down(i);
+            else
+                key_up(i);
+        }
+    ui.keys = keys;
     pressed = fm1_input_edges(&rel);
     for (i = 0; i < 14u; i++)
         if ((pressed >> i) & 1u)
@@ -236,8 +276,8 @@ static void ui_leds(void)
                       (i == BT_PLAY && ny.drone) || (i == BT_GLO && ui.perf);
         fm1_led_key(i, (int)on);
     }
-    for (i = 0; i < 27u; i++)
-        fm1_led_key(14u + i, 0);
+    for (i = 0; i < 27u; i++)                      /* a key lit while its layer sounds (fading out too) */
+        fm1_led_key(14u + i, (int)(((ny.gkeys >> i) & 1u) || gr.fade[i] > 0));
 }
 
 /* ------------------------------------------------------------- values as text --- */
@@ -334,6 +374,8 @@ static void value_text(int32_t pi, char *num, char *unit, uint32_t brief)
         else { put_u(num, (m10 + 5u) / 10u); put_s(unit, brief ? "ms" : " ms"); }
         break;
     }
+    case FMT_FADE: put_fix(num, NY_GFADE10[v], 10u, NY_GFADE10[v] >= 100u ? 0u : 1u); put_s(unit, brief ? "s" : " s"); break;
+    case FMT_LATCH: put_s(num, v ? "LATCH" : "HOLD"); break;
     case FMT_XTYPE: put_s(num, brief ? NY_XTYPE_BRIEF[v] : NY_XTYPE_NAME[v]); break;
     case FMT_ORDER: {                              /* "DRV > DLY > REV" */
         uint32_t k;
@@ -391,6 +433,15 @@ static void draw_value(uint32_t y0)
     int32_t pi = focus_of(ui.page), all = pi == FOCUS_ALL;
     const ny_font_t *f;
     int32_t x, y, fits;
+    if (fm1_ms < ui.gname_ms) {                    /* a key was pressed: its layer's name */
+        char t[24];
+        uint32_t on = (ny.gkeys >> ui.gname) & 1u;
+        put_s(put_u(put_s(t, "KEY "), ui.gname + 1u), on ? "  IN" : "  OUT");
+        gfx_text(MX, (int32_t)y0 + 6, &F_LABEL, t, C_ACC);
+        f = gfx_text_w(&F_BIG, NY_CLOUD[ui.gname].name) <= 240 - 2 * MX ? &F_BIG : &F_MID;
+        gfx_text(MX - 1, (int32_t)y0 + (f == &F_BIG ? 18 : 28), f, NY_CLOUD[ui.gname].name, on ? C_INK : C_DIM);
+        return;
+    }
     if (all)
         pi = slot_of(ui.page, 0);
     value_text(pi, num, unit, 0);
@@ -523,6 +574,10 @@ static void band_sig(uint32_t b, char *s)
     *p++ = (char)('0' + ui.perf);
     if (b == B_HEAD) {
         *p++ = (char)('0' + ny.drone);
+    } else if (b == B_VALUE && fm1_ms < ui.gname_ms) {
+        *p++ = 'G';
+        *p++ = (char)('a' + ui.gname);
+        *p++ = (char)('0' + ((ny.gkeys >> ui.gname) & 1u));
     } else if (b == B_VALUE) {
         int32_t pi = f == FOCUS_ALL ? slot_of(ui.page, 0) : f;
         *p++ = (char)('a' + (f == FOCUS_ALL ? 40 : f));
