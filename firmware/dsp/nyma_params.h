@@ -120,7 +120,7 @@ static const ny_param_t NY_P[P_COUNT] = {
 };
 
 static const char *const NY_LWAVE_NAME[LW_COUNT] = {"SINE", "TRIANGLE", "SAW UP", "SAW DOWN", "SQUARE", "STEPS", "DRIFT"};
-static const char *const NY_LWAVE_BRIEF[LW_COUNT] = {"SINE", "TRI", "SAW UP", "SAW DN", "SQUARE", "STEPS", "DRIFT"};
+static const char *const NY_LWAVE_BRIEF[LW_COUNT] = {"SINE", "TRI", "SAW+", "SAW-", "SQR", "STEPS", "DRIFT"};
 static const char *const NY_LDEST_NAME[T_COUNT] = {"PITCH ALL", "PITCH V1", "PITCH V2", "PITCH V3", "PITCH V4",
     "LEVEL ALL", "LEVEL V1", "LEVEL V2", "LEVEL V3", "LEVEL V4", "TONE ALL", "TONE V1", "TONE V2", "TONE V3", "TONE V4",
     "CROSS FM", "NOISE LEVEL", "NOISE TONE", "REVERB MIX", "DELAY TIME", "DELAY MIX", "DRIVE"};
