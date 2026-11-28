@@ -942,9 +942,13 @@ static void draw_top(void)
     }
     int32_t xa = x + 6;
     if (ny.p[P_AUTO]) {                            /* the endless player: a small infinity sign after the PLAY mark */
-        gfx_ellipse(x + 15, 14, 3, 3, 0, 32, C_ACC, 15u);
-        gfx_ellipse(x + 21, 14, 3, 3, 0, 32, C_ACC, 15u);
-        xa = x + 25;
+        static const int8_t INF[48] = {7, 0, 6, 2, 5, 3, 3, 3, 2, 2, 1, 1, 0, 0, -1, -1, -2, -2, -3, -3, -5, -3, -6, -2, -7, 0, -6, 2, -5, 3, -3, 3, -2, 2, -1, 1, 0, 0, 1, -1, 2, -2, 3, -3, 5, -3, 6, -2};   /* (a lemniscate, 15 x 7) */
+        int32_t k, cx = x + 18, cy = 14;
+        for (k = 0; k < 24; k++) {
+            int32_t n = (k + 1) % 24;
+            gfx_aline(cx + INF[2 * k], cy + INF[2 * k + 1], cx + INF[2 * n], cy + INF[2 * n + 1], C_ACC, 15u);
+        }
+        xa = x + 27;
     }
     {
         char nb[16];
