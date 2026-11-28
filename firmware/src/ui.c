@@ -123,6 +123,7 @@ static struct {
     uint32_t glo_down;                    /* GLO: when pressed (held 1 s: AUTO on / off) */
     uint32_t au_next, au_key_next, au_key_end, au_rng, au_paused;   /* AUTO: its clocks, its dice */
     int8_t au_key;                        /* AUTO: the key layer it turned on (-1: none) */
+    uint32_t au_on_ms;                    /* AUTO: when it came on (its sign bright for 2.5 s) */
     uint8_t live;                         /* the main loop runs: the keys are read */
     int32_t wave_gain;                    /* waveform display gain, Q8 */
 } ui;
@@ -428,6 +429,7 @@ static void auto_poll(void)
                                                 * plays, the clocks start; off: its key layer goes */
         was = (uint8_t)ny.p[P_AUTO];
         if (was) {
+            ui.au_on_ms = now;
             ny.drone = 1;
             ui.au_paused = 0;
             ui.au_next = now + au_span((uint32_t)ny.p[P_ATIME] * 60000u);
@@ -941,17 +943,6 @@ static void draw_top(void)
         gfx_fill(x, 13, 1, 6, C_DIM); gfx_fill(x + 5, 13, 1, 6, C_DIM);
     }
     int32_t xa = x + 6;
-    if (ny.p[P_AUTO]) {                            /* the endless player: a loop sign */
-        static const int8_t LOOP[][4] = {
-            {6, 9, 2, 9}, {2, 9, 0, 7}, {0, 7, 0, 2}, {0, 2, 2, 0}, {2, 0, 11, 0},        /* left half, its arrow -> */
-            {9, -2, 11, 0}, {11, 0, 9, 2},
-            {13, 0, 16, 0}, {16, 0, 18, 2}, {18, 2, 18, 7}, {18, 7, 16, 9}, {16, 9, 7, 9}, /* right half, its arrow <- */
-            {9, 7, 7, 9}, {7, 9, 9, 11}};
-        int32_t k, lx = x + 11, ly = 11;            /* (19 x 10, centred on the letters) */
-        for (k = 0; k < (int32_t)(sizeof LOOP / sizeof LOOP[0]); k++)
-            gfx_aline(lx + LOOP[k][0], ly + LOOP[k][1], lx + LOOP[k][2], ly + LOOP[k][3], C_ACC, 15u);
-        xa = x + 31;
-    }
     {
         char nb[16];
         const char *nm = preset_name(ny.p[P_PRESET], nb);
@@ -1025,6 +1016,20 @@ static void draw_mood(int32_t y0, int32_t y1)
         text_mid(y1 - 18, &F_LABEL, t, C_ACC);
         gfx_text(10, (y0 + y1) / 2 - 12, &F_MID, "<", li ? C_DIM : C_RULE);
         gfx_text(218, (y0 + y1) / 2 - 12, &F_MID, ">", li + 1u < n ? C_DIM : C_RULE);
+    }
+    if (ny.p[P_AUTO]) {                            /* AUTO: a loop sign in the middle, bright as it comes on, then a
+                                                * faint watermark the mood shows through */
+        static const int8_t LOOP[][4] = {
+            {6, 9, 2, 9}, {2, 9, 0, 7}, {0, 7, 0, 2}, {0, 2, 2, 0}, {2, 0, 11, 0}, {9, -2, 11, 0}, {11, 0, 9, 2},
+            {13, 0, 16, 0}, {16, 0, 18, 2}, {18, 2, 18, 7}, {18, 7, 16, 9}, {16, 9, 7, 9}, {9, 7, 7, 9}, {7, 9, 9, 11}};
+        int32_t k, cx = 120 - 19, cy = (y0 + y1) / 2 - 9;
+        uint32_t a = now - ui.au_on_ms < 2500u ? 15u : 5u;
+        for (k = 0; k < (int32_t)(sizeof LOOP / sizeof LOOP[0]); k++) {
+            int32_t xa = cx + LOOP[k][0] * 2, ya = cy + LOOP[k][1] * 2, xb = cx + LOOP[k][2] * 2, yb = cy + LOOP[k][3] * 2;
+            gfx_aline(xa, ya, xb, yb, C_ACC, a);
+            gfx_aline(xa + 1, ya, xb + 1, yb, C_ACC, a);   /* (2 px strokes) */
+            gfx_aline(xa, ya + 1, xb, yb + 1, C_ACC, a);
+        }
     }
     if (now < ui.msg_ms) {                         /* a key's layer, a scene, a save */
         gfx_fill(0, y0 + 2, 240, 18, C_BG);
