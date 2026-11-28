@@ -36,6 +36,7 @@
 
 #include "nyma_tables.h"
 #include "nyma_fonts.h"
+#define NY_POOL __attribute__((section(".pool")))   /* the reverb and the delay: the big zeroed RAM */
 #include "../dsp/nyma_dsp.c"
 #include "gfx.c"
 #include "ui.c"

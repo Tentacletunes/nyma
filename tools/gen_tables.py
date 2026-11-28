@@ -31,6 +31,37 @@ def main(out):
         cf.append(round(f * 16384))
     L.append("static const uint16_t NY_CUT_F[129] = {" + ",".join(map(str, cf)) + "};")
     L.append("static const uint32_t NY_CUT_HZ10[129] = {" + ",".join(f"{round(cut_hz(k) * 10)}u" for k in range(129)) + "};")
+    # ---- effects. The reverb and the delay run at half rate (FS / 2)
+    FR = FS / 2
+    # the reverb's eight lines (half-rate samples), mutually prime-ish: ~80 .. 275 ms
+    RV_LEN = [1777, 2129, 2531, 3011, 3583, 4271, 5081, 6037]
+    L.append("static const uint16_t NY_RV_LEN[8] = {" + ",".join(map(str, RV_LEN)) + "};")
+    # SIZE 0..100 -> each line's loop gain (Q15) for a decay (RT60) of 0.8 s .. 60 s; 100 = FREEZE (no loss)
+    def rt(k):
+        return 0.8 * (60 / 0.8) ** (k / 99)
+    gains = []
+    for k in range(101):
+        for n in RV_LEN:
+            gains.append(32767 if k == 100 else round(32767 * 10 ** (-3 * n / (FR * rt(k)))))
+    L.append("static const uint16_t NY_RV_G[101 * 8] = {" + ",".join(map(str, gains)) + "};")
+    L.append("static const uint16_t NY_RV_RT10[101] = {" + ",".join(str(round(rt(k) * 10)) for k in range(101)) + "};")
+    # reverb TONE 0..100 -> the lines' damping one-pole (Q15) at FR: 500 Hz .. 10 kHz, 100 = open
+    def dhz(t):
+        return 500 * (10000 / 500) ** (t / 100)
+    L.append("static const uint16_t NY_RV_DAMP[101] = {" + ",".join(
+        str(32767 if t == 100 else min(32767, round(32768 * (1 - math.exp(-2 * math.pi * dhz(t) / FR))))) for t in range(101)) + "};")
+    L.append("static const uint32_t NY_RV_DAMP_HZ[101] = {" + ",".join(f"{round(dhz(t))}u" for t in range(101)) + "};")
+    # delay TIME 0..127 -> 20 ms .. 1400 ms, in half-rate samples Q16, and in ms x 10
+    dt = [0.020 * (1.400 / 0.020) ** (k / 127) for k in range(128)]
+    L.append("static const uint32_t NY_DT_Q16[128] = {" + ",".join(f"{round(t * FR * 65536)}u" for t in dt) + "};")
+    L.append("static const uint32_t NY_DT_MS10[128] = {" + ",".join(f"{round(t * 10000)}u" for t in dt) + "};")
+    # DRIVE 0..100 -> gain Q8, 1 .. ~47; drive TONE 0..100 -> one-pole Q15 at FS, 400 Hz .. 18 kHz
+    L.append("static const uint16_t NY_DRIVE_G[101] = {" + ",".join(str(round(256 * 2 ** (d / 18))) for d in range(101)) + "};")
+    def thz(t):
+        return 400 * (18000 / 400) ** (t / 100)
+    L.append("static const uint16_t NY_XTONE_K[101] = {" + ",".join(
+        str(min(32767, round(32768 * (1 - math.exp(-2 * math.pi * thz(t) / FS))))) for t in range(101)) + "};")
+    L.append("static const uint32_t NY_XTONE_HZ[101] = {" + ",".join(f"{round(thz(t))}u" for t in range(101)) + "};")
     open(out, "w").write("\n".join(L) + "\n")
     print(f"tables -> {out}")
 

@@ -122,6 +122,40 @@ int main(int argc, char **argv)
     for (k = 0; k < 4; k++) { set(P_WAV1 + k, W_NARROW); set(P_TONE1 + k, 127); set(P_LVL1 + k, 100); }
     run(f, 2.0); wav_close(f); report("08 cross fm sweep, max");
 
+    /* 9: REVERB: the default drone, a big reverb, PLAY off at 4 s: the tail; then FREEZE */
+    start();
+    set(P_RSIZE, 90); set(P_RMIX, 60); set(P_RMOD, 60); set(P_RTONE, 60);
+    snprintf(p, sizeof p, "%s/09_reverb.wav", dir); f = wav_open(p);
+    run(f, 4.0); ny.drone = 0; run(f, 6.0); report("09 reverb, tail");
+    ny.drone = 1; run(f, 3.0); set(P_RSIZE, 100); run(f, 0.5); ny.drone = 0; run(f, 6.0); wav_close(f); report("09 reverb freeze");
+    /* 10: DELAY: a short sound, feedback 90 %, time swept, mod up */
+    start();
+    set(P_DMIX, 50); set(P_DFB, 90); set(P_DMOD, 60); set(P_RMIX, 0); set(P_DTIME, 60);
+    snprintf(p, sizeof p, "%s/10_delay.wav", dir); f = wav_open(p);
+    run(f, 0.7); ny.drone = 0; run(f, 3.0);
+    for (i = 60; i <= 127; i++) { set(P_DTIME, i); run(f, 0.03); }
+    run(f, 3.0); set(P_DFB, 100); run(f, 4.0); wav_close(f); report("10 delay (fb 90..100)");
+    /* 11: DRIVE: each type at 70 %, mix 100 */
+    for (k = 0; k < X_COUNT; k++) {
+        char nm[64];
+        start();
+        set(P_XMIX, 100); set(P_XDRV, 70); set(P_XTYPE, k); set(P_RMIX, 0);
+        snprintf(p, sizeof p, "%s/11_drive_%s.wav", dir, NY_XTYPE_NAME[k]); f = wav_open(p);
+        run(f, 2.0); wav_close(f);
+        snprintf(nm, sizeof nm, "11 drive %s", NY_XTYPE_NAME[k]); report(nm);
+    }
+    /* 12: every chain order, everything at max (the worst case) */
+    for (k = 0; k < O_COUNT; k++) {
+        char nm[64];
+        start();
+        for (i = 0; i < 4; i++) { set(P_LVL1 + i, 100); set(P_TONE1 + i, 127); set(P_WAV1 + i, W_NARROW); set(P_FM1 + i, 100); }
+        set(P_NLVL, 100); set(P_XMIX, 100); set(P_XDRV, 100); set(P_XTYPE, X_FOLD); set(P_DMIX, 100); set(P_DFB, 100);
+        set(P_DMOD, 100); set(P_RMIX, 100); set(P_RSIZE, 99); set(P_RTONE, 100); set(P_RMOD, 100); set(P_ORDER, k);
+        snprintf(p, sizeof p, "%s/12_chain_%d.wav", dir, k); f = wav_open(p);
+        run(f, 5.0); wav_close(f);
+        snprintf(nm, sizeof nm, "12 chain %d all max", k); report(nm);
+    }
+
     /* 7: fuzz: random parameters every 50 ms for 60 s, PLAY toggled now and then */
     start();
     srand(1);

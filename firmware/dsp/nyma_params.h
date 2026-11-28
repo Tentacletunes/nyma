@@ -11,11 +11,18 @@ enum {
     P_WAV1, P_WAV2, P_WAV3, P_WAV4,          /* WAVE page */
     P_NTYPE, P_NLVL, P_NTONE, P_NMOT,        /* NOISE page */
     P_FM1, P_FM2, P_FM3, P_FM4,              /* CROSS FM page: voice k phase-modulated by voice k+1 (4 by 1) */
+    P_RSIZE, P_RTONE, P_RMOD, P_RMIX,        /* REVERB */
+    P_DTIME, P_DFB, P_DMOD, P_DMIX,          /* DELAY */
+    P_XTYPE, P_XDRV, P_XTONE, P_XMIX,        /* DRIVE */
+    P_ORDER,                                 /* FX CHAIN: the effects' order */
     P_COUNT
 };
 
 enum { W_SINE, W_TRI, W_SAW, W_SQR, W_PULSE, W_NARROW, W_FOLD, W_COUNT };
 enum { N_WHITE, N_PINK, N_BROWN, N_WIND, N_CRACKLE, N_DIGI, N_COUNT };
+enum { X_SOFT, X_HARD, X_FOLD, X_FUZZ, X_CRUSH, X_DECIM, X_COUNT };   /* drive types */
+enum { FX_REV, FX_DLY, FX_DRV };
+enum { O_XDR, O_XRD, O_DXR, O_DRX, O_RXD, O_RDX, O_COUNT };           /* the chain: X drive, D delay, R reverb */
 
 #define NY_PIT_UNIT 32                       /* pitch steps a semitone */
 #define NY_PIT_MIN (24 * NY_PIT_UNIT)        /* C1, 32.7 Hz */
@@ -26,6 +33,11 @@ enum {                       /* how a value reads on the screen */
     FMT_CUT,                 /* 0..127 -> "1.20 kHz" */
     FMT_PITCH,               /* "110.0 Hz"; brief: "A2 +12" */
     FMT_WAVE, FMT_NOISE,     /* names */
+    FMT_RSIZE,               /* 0..100 -> the reverb's decay "12 s"; 100 "FREEZE" */
+    FMT_RTONE,               /* 0..100 -> the reverb's damping "3.2 kHz"; 100 "OPEN" */
+    FMT_DTIME,               /* 0..127 -> "250 ms", "1.20 s" */
+    FMT_XTYPE, FMT_ORDER,    /* names */
+    FMT_XTONE,               /* 0..100 -> "3.2 kHz" */
 };
 
 typedef struct {
@@ -62,7 +74,30 @@ static const ny_param_t NY_P[P_COUNT] = {
     [P_FM2] = {"FM  VOICE 3 > 2", "FM 3 > 2", 0, 100, 0, FMT_PCT, 0},
     [P_FM3] = {"FM  VOICE 4 > 3", "FM 4 > 3", 0, 100, 0, FMT_PCT, 0},
     [P_FM4] = {"FM  VOICE 1 > 4", "FM 1 > 4", 0, 100, 0, FMT_PCT, 0},
+    [P_RSIZE] = {"REVERB SIZE", "SIZE", 0, 100, 70, FMT_RSIZE, 0},
+    [P_RTONE] = {"REVERB TONE", "TONE", 0, 100, 55, FMT_RTONE, 0},
+    [P_RMOD] = {"REVERB MOD", "MOD", 0, 100, 30, FMT_PCT, 0},
+    [P_RMIX] = {"REVERB MIX", "REV MIX", 0, 100, 30, FMT_PCT, 0},
+    [P_DTIME] = {"DELAY TIME", "TIME", 0, 127, 85, FMT_DTIME, 0},
+    [P_DFB] = {"DELAY FEEDBACK", "FEEDBACK", 0, 100, 45, FMT_PCT, 0},
+    [P_DMOD] = {"DELAY MOD", "MOD", 0, 100, 25, FMT_PCT, 0},
+    [P_DMIX] = {"DELAY MIX", "DLY MIX", 0, 100, 0, FMT_PCT, 0},
+    [P_XTYPE] = {"DRIVE TYPE", "TYPE", 0, X_COUNT - 1, X_SOFT, FMT_XTYPE, 1},
+    [P_XDRV] = {"DRIVE", "DRIVE", 0, 100, 30, FMT_PCT, 0},
+    [P_XTONE] = {"DRIVE TONE", "TONE", 0, 100, 80, FMT_XTONE, 0},
+    [P_XMIX] = {"DRIVE MIX", "DRV MIX", 0, 100, 0, FMT_PCT, 0},
+    [P_ORDER] = {"FX CHAIN", "ORDER", 0, O_COUNT - 1, O_XDR, FMT_ORDER, 1},
 };
+
+static const char *const NY_XTYPE_NAME[X_COUNT] = {"SOFT", "HARD", "FOLD", "FUZZ", "CRUSH", "DECIMATE"};
+static const char *const NY_XTYPE_BRIEF[X_COUNT] = {"SOFT", "HARD", "FOLD", "FUZZ", "CRUSH", "DECIM"};
+/* the chain: each order's three effects, first to last */
+static const uint8_t NY_ORDER_FX[O_COUNT][3] = {{FX_DRV, FX_DLY, FX_REV}, {FX_DRV, FX_REV, FX_DLY},
+                                                {FX_DLY, FX_DRV, FX_REV}, {FX_DLY, FX_REV, FX_DRV},
+                                                {FX_REV, FX_DRV, FX_DLY}, {FX_REV, FX_DLY, FX_DRV}};
+static const char *const NY_FX_NAME[3] = {"REVERB", "DELAY", "DRIVE"};
+static const char *const NY_FX_BRIEF[3] = {"REV", "DLY", "DRV"};
+static const uint8_t NY_FX_MIX[3] = {P_RMIX, P_DMIX, P_XMIX};
 
 static const char *const NY_WAVE_NAME[W_COUNT] = {"SINE", "TRIANGLE", "SAW", "SQUARE", "PULSE", "NARROW", "FOLD"};
 static const char *const NY_WAVE_BRIEF[W_COUNT] = {"SINE", "TRI", "SAW", "SQUARE", "PULSE", "NARROW", "FOLD"};

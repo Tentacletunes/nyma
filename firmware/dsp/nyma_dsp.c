@@ -4,7 +4,7 @@
  *
  *   VOICE 1..4: oscillator (WAVE, PITCH, CROSS FM) ─ 2-pole low-pass (TONE, a little resonance) ─ LEVEL ─ pan ┐
  *   NOISE: white / pink / brown / wind / crackle / digital ─ TONE ─ LEVEL x MOTION ─────────────────┼─ PLAY fade
- *                                                                                                   ─ soft clip ─ MASTER
+ *                                                       ─ FX CHAIN (REVERB, DELAY, DRIVE in any order) ─ soft clip ─ MASTER
  * CROSS FM: each oscillator's phase is moved by the next one's output (1 by 2, 2 by 3, 3 by 4, 4 by 1), the raw
  * oscillator before its TONE and LEVEL (a silent voice can still be a modulator). 100 % = an index of 2 pi.
  * PLAY fades everything in (0.5 s) and out (1.5 s). The oscillators never restart: like an analog drone, their
@@ -142,6 +142,8 @@ static int32_t ny_cut_f(int32_t cut)             /* TONE in 1/256 knob steps -> 
 
 static int32_t ny_level_q15(int32_t pct) { return pct * pct * 32767 / 10000; }   /* 0..100 % -> an audio taper */
 
+#include "nyma_fx.c"
+
 /* ---------------------------------------------------------------- engine --- */
 static void dsp_init(void)
 {
@@ -160,6 +162,7 @@ static void dsp_init(void)
     st.nf_cur = NY_CUT_F[NY_P[P_NTONE].def];
     st.rng = 0x2545F491u;
     st.lfsr = 1u;
+    fx_init();
 }
 
 /* the frequency voice k plays, in 0.1 Hz (the screen) */
@@ -344,10 +347,14 @@ static void dsp_render(int32_t *out, uint32_t n)        /* n == NY_BLOCK; out: L
         L = ((L >> 2) * NY_MIX) >> 13;
         R = ((R >> 2) * NY_MIX) >> 13;
         a = a0 + (((a1 - a0) * (int32_t)i) >> 5);
-        L = (ny_clamp(L, -65535, 65535) * (a >> 1)) >> 14;
-        R = (ny_clamp(R, -65535, 65535) * (a >> 1)) >> 14;
-        L = (ny_softclip(L) * master) >> 15;
-        R = (ny_softclip(R) * master) >> 15;
+        ny_sum_l[i] = (ny_clamp(L, -65535, 65535) * (a >> 1)) >> 14;
+        ny_sum_r[i] = (ny_clamp(R, -65535, 65535) * (a >> 1)) >> 14;
+    }
+
+    /* ---- the effects (after the fade: their tails ring on when PLAY stops), the soft clip, MASTER ---- */
+    fx_chain(ny_sum_l, ny_sum_r, n);
+    for (i = 0; i < n; i++) {
+        int32_t L = (ny_softclip(ny_sum_l[i]) * master) >> 15, R = (ny_softclip(ny_sum_r[i]) * master) >> 15;
         out[2u * i] = L;
         out[2u * i + 1u] = R;
         if (i & 1u)

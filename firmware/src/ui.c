@@ -1,11 +1,13 @@
-/* NYMA user interface: five pages of four values, one per voice (and the noise), on K1..K4. One value large,
+/* NYMA user interface: six voice pages and four effect pages of four values each, on K1..K4. One value large,
  * four small, the output's waveform dim behind them. Big type, few things on screen, one accent colour.
  *
  * Controls (matrix ids from felucca-bsp fm1_input.h):
  *   K1..K4      the page's four values (voice 1..4; NOISE: type, level, tone, motion)
  *               CROSS FM: K1 voice 2 modulates voice 1, K2 3 > 2, K3 4 > 3, K4 1 > 4
  *   ALGORITHM   ALL: the page's four values together (WAVE: all four to the same wave)
- *   SELECT      turns the pages        HOME   the next page, round
+ *   SELECT      turns all the pages    HOME   the next voice page, round (from an FX page: back)
+ *   FX          the effects: REVERB -> DELAY -> DRIVE -> FX CHAIN, round (from a voice page: the last one)
+ *               FX CHAIN: K1 the order; K2 K3 K4 the mix of the 1st, 2nd, 3rd effect in it
  *   PLAY        the drone on / off (fades in 0.5 s, out 1.5 s)
  *   GLO         performance mode: the last touched value, huge
  *   MASTER pot  output level
@@ -22,7 +24,10 @@
 #define MX 14                             /* side margin */
 
 /* ------------------------------------------------------------- pages --- */
-enum { PG_LEVEL, PG_TONE, PG_PITCH, PG_WAVE, PG_FM, PG_NOISE, PG_COUNT };
+enum { PG_LEVEL, PG_TONE, PG_PITCH, PG_WAVE, PG_FM, PG_NOISE,      /* the voice pages (HOME) */
+       PG_REVERB, PG_DELAY, PG_DRIVE, PG_CHAIN, PG_COUNT };         /* the effects (FX) */
+#define PG_NVOICE PG_REVERB
+#define PG_IS_FX(p) ((p) >= PG_NVOICE)
 typedef struct {
     const char *tag;                      /* the page's name, top right */
     int8_t slot[4];                       /* K1 K2 K3 K4 -> parameter */
@@ -35,7 +40,18 @@ static const page_t PAGES[PG_COUNT] = {
     [PG_WAVE] = {"WAVE", {P_WAV1, P_WAV2, P_WAV3, P_WAV4}, 1},
     [PG_FM] = {"CROSS FM", {P_FM1, P_FM2, P_FM3, P_FM4}, 1},
     [PG_NOISE] = {"NOISE", {P_NTYPE, P_NLVL, P_NTONE, P_NMOT}, 0},
+    [PG_REVERB] = {"REVERB", {P_RSIZE, P_RTONE, P_RMOD, P_RMIX}, 0},
+    [PG_DELAY] = {"DELAY", {P_DTIME, P_DFB, P_DMOD, P_DMIX}, 0},
+    [PG_DRIVE] = {"DRIVE", {P_XTYPE, P_XDRV, P_XTONE, P_XMIX}, 0},
+    [PG_CHAIN] = {"FX CHAIN", {P_ORDER, P_XMIX, P_DMIX, P_RMIX}, 0},   /* (K2..K4 follow the order: slot_of) */
 };
+/* the parameter on knob i (0..3) of page pg: FX CHAIN's K2..K4 are the mixes of its effects in order */
+static int32_t slot_of(uint32_t pg, uint32_t i)
+{
+    if (pg == PG_CHAIN && i)
+        return NY_FX_MIX[NY_ORDER_FX[ny.p[P_ORDER]][i - 1u]];
+    return PAGES[pg].slot[i];
+}
 #define FOCUS_ALL 100                     /* the large value: ALGORITHM was turned (all four voices) */
 
 /* store.c */
@@ -49,6 +65,7 @@ enum { EN_SELECT = 0, EN_ALGO = 1, EN_K1 = 2, EN_PRESETS = 6 };
 
 static struct {
     uint8_t page, perf;
+    uint8_t last_v, last_fx;              /* the voice page and the effect page shown last (HOME, FX go back) */
     int8_t focus[PG_COUNT];               /* the parameter shown large on each page */
     uint32_t enc_ms[FM1_NENC];            /* last click: acceleration */
     uint32_t keys;                        /* the note keys as last seen */
@@ -84,12 +101,21 @@ static int32_t accel(int32_t pi, int32_t s, uint32_t dt)
 static void page_go(uint32_t pg)
 {
     ui.page = (uint8_t)pg;
+    if (PG_IS_FX(pg))
+        ui.last_fx = (uint8_t)pg;
+    else
+        ui.last_v = (uint8_t)pg;
 }
 
 static void button(uint32_t b)
 {
     switch (b) {
-    case BT_HOME: page_go(ui.page + 1u >= PG_COUNT ? 0u : ui.page + 1u); break;   /* the next page, round */
+    case BT_HOME:                                  /* the next voice page, round; from an effect: back */
+        page_go(PG_IS_FX(ui.page) ? ui.last_v : ui.page + 1u >= PG_NVOICE ? 0u : ui.page + 1u);
+        break;
+    case BT_FX:                                    /* the next effect page, round; from a voice page: back */
+        page_go(!PG_IS_FX(ui.page) ? ui.last_fx : ui.page + 1u >= PG_COUNT ? PG_NVOICE : ui.page + 1u);
+        break;
     case BT_GLO: ui.perf ^= 1u; ui.full = 1; break;
     case BT_PLAY: ny.drone ^= 1u; break;
     }
@@ -106,7 +132,8 @@ static void cc_set(int32_t pi, uint32_t v)
 
 /* MIDI in, USB and the TRS jack alike (one queue, bsp usb.c), any channel. Notes do nothing (a drone).
  *   CC 16-19 the shown page's K1-K4, 20-23 LEVEL 1-4, 24-27 TONE 1-4, 28-31 PITCH 1-4, 102-105 WAVE 1-4,
- *   106-109 NOISE type, level, tone, motion, 110-113 CROSS FM 1-4; START / STOP and CC 120 / 123: the drone on / off */
+ *   106-109 NOISE type, level, tone, motion, 110-113 CROSS FM 1-4, 70-73 DRIVE type, drive, tone, mix,
+ *   75-78 DELAY time, feedback, mod, mix, 85-88 REVERB size, tone, mod, mix, 89 FX CHAIN order; START / STOP and CC 120 / 123: the drone on / off */
 static void midi_poll(void)
 {
     if (midi_in_overflow) {                        /* a broken stream: drop it */
@@ -129,7 +156,7 @@ static void midi_poll(void)
         if (st != 0xB0u)
             continue;
         if (d1 >= 16u && d1 <= 19u)
-            cc_set(PAGES[ui.page].slot[d1 - 16u], d2);
+            cc_set(slot_of(ui.page, d1 - 16u), d2);
         else if (d1 >= 20u && d1 <= 31u)
             cc_set((int32_t)(P_LVL1 + d1 - 20u), d2);   /* (LEVEL, TONE, PITCH are in that order) */
         else if (d1 >= 102u && d1 <= 105u)
@@ -138,6 +165,14 @@ static void midi_poll(void)
             cc_set((int32_t)(P_NTYPE + d1 - 106u), d2);
         else if (d1 >= 110u && d1 <= 113u)
             cc_set((int32_t)(P_FM1 + d1 - 110u), d2);
+        else if (d1 >= 70u && d1 <= 73u)
+            cc_set((int32_t)(P_XTYPE + d1 - 70u), d2);
+        else if (d1 >= 75u && d1 <= 78u)
+            cc_set((int32_t)(P_DTIME + d1 - 75u), d2);
+        else if (d1 >= 85u && d1 <= 88u)
+            cc_set((int32_t)(P_RSIZE + d1 - 85u), d2);
+        else if (d1 == 89u)
+            cc_set(P_ORDER, d2);
         else if (d1 == 120u || d1 == 123u)
             ny.drone = 0;
     }
@@ -174,14 +209,14 @@ static void ui_poll(void)                      /* buttons, knobs, MIDI: often, a
                 for (k = 0; k < 4; k++)
                     param_set(P_WAV1 + k, w);
             } else {
-                int32_t d = accel(pg->slot[0], s, dt);
+                int32_t d = accel(slot_of(ui.page, 0), s, dt);
                 for (k = 0; k < 4; k++)
-                    param_set(pg->slot[k], ny.p[pg->slot[k]] + d);
+                    param_set(slot_of(ui.page, k), ny.p[slot_of(ui.page, k)] + d);
             }
             ui.focus[ui.page] = FOCUS_ALL;
             continue;
         }
-        pi = pg->slot[i - EN_K1];
+        pi = slot_of(ui.page, i - EN_K1);
         param_set(pi, ny.p[pi] + accel(pi, s, dt));
         ui.focus[ui.page] = (int8_t)pi;
     }
@@ -197,7 +232,8 @@ static void ui_leds(void)
 {
     uint32_t i;
     for (i = 0; i < 14u; i++) {
-        uint32_t on = i == BT_HOME || (i == BT_PLAY && ny.drone) || (i == BT_GLO && ui.perf);
+        uint32_t on = (i == BT_HOME && !PG_IS_FX(ui.page)) || (i == BT_FX && PG_IS_FX(ui.page)) ||
+                      (i == BT_PLAY && ny.drone) || (i == BT_GLO && ui.perf);
         fm1_led_key(i, (int)on);
     }
     for (i = 0; i < 27u; i++)
@@ -281,6 +317,33 @@ static void value_text(int32_t pi, char *num, char *unit, uint32_t brief)
         break;
     case FMT_WAVE: put_s(num, brief ? NY_WAVE_BRIEF[v] : NY_WAVE_NAME[v]); break;
     case FMT_NOISE: put_s(num, brief ? NY_NOISE_BRIEF[v] : NY_NOISE_NAME[v]); break;
+    case FMT_RSIZE:
+        if (v >= 100) { put_s(num, "FREEZE"); break; }
+        if (NY_RV_RT10[v] >= 100u) put_u(num, (NY_RV_RT10[v] + 5u) / 10u);
+        else put_fix(num, NY_RV_RT10[v], 10u, 1u);
+        put_s(unit, brief ? "s" : " s");
+        break;
+    case FMT_RTONE:
+        if (v >= 100) { put_s(num, "OPEN"); break; }
+        hz_text(num, unit, NY_RV_DAMP_HZ[v] * 10u, brief);
+        break;
+    case FMT_XTONE: hz_text(num, unit, NY_XTONE_HZ[v] * 10u, brief); break;
+    case FMT_DTIME: {
+        uint32_t m10 = NY_DT_MS10[v];
+        if (m10 >= 10000u) { put_fix(num, m10, 10000u, 2u); put_s(unit, brief ? "s" : " s"); }
+        else { put_u(num, (m10 + 5u) / 10u); put_s(unit, brief ? "ms" : " ms"); }
+        break;
+    }
+    case FMT_XTYPE: put_s(num, brief ? NY_XTYPE_BRIEF[v] : NY_XTYPE_NAME[v]); break;
+    case FMT_ORDER: {                              /* "DRV > DLY > REV" */
+        uint32_t k;
+        for (k = 0; k < 3u; k++) {
+            num = put_s(num, NY_FX_BRIEF[NY_ORDER_FX[v][k]]);
+            if (k < 2u)
+                num = put_s(num, " > ");
+        }
+        break;
+    }
     }
 }
 
@@ -297,7 +360,7 @@ static const uint8_t BAND_P[NBAND][2] = {{0, 40}, {40, 150}, {150, 240}};
 static int32_t focus_of(uint32_t pg)
 {
     int32_t f = ui.focus[pg];
-    return f >= 0 ? f : PAGES[pg].slot[0];
+    return f >= 0 ? f : slot_of(pg, 0);
 }
 
 static void draw_head(uint32_t y)
@@ -307,9 +370,9 @@ static void draw_head(uint32_t y)
     int32_t x = 240 - MX - gfx_text_w(&F_LABEL, tag);
     gfx_text(MX, (int32_t)y + 6, &F_TITLE, "NYMA", C_INK);
     gfx_text(x, (int32_t)y + 11, &F_LABEL, tag, C_INK);
-    q = put_u(n, ui.page + 1u);                    /* where it is in the round: "3/5", dim, before the name */
+    q = put_u(n, PG_IS_FX(ui.page) ? ui.page - PG_NVOICE + 1u : ui.page + 1u);   /* where in its round: "3/6" */
     *q++ = '/';
-    put_u(q, PG_COUNT);
+    put_u(q, PG_IS_FX(ui.page) ? PG_COUNT - PG_NVOICE : PG_NVOICE);
     gfx_text(x - 8 - gfx_text_w(&F_LABEL, n), (int32_t)y + 11, &F_LABEL, n, C_DIM);
     x = MX + gfx_text_w(&F_TITLE, "NYMA") + 10;    /* PLAY: a lit mark, else a hollow one */
     if (ny.drone)
@@ -329,7 +392,7 @@ static void draw_value(uint32_t y0)
     const ny_font_t *f;
     int32_t x, y, fits;
     if (all)
-        pi = PAGES[ui.page].slot[0];
+        pi = slot_of(ui.page, 0);
     value_text(pi, num, unit, 0);
     put_s(lab, all ? (ui.page == PG_PITCH ? "ALL VOICES  (V1)" : "ALL VOICES") : NY_P[pi].label);
     x = gfx_text(MX, (int32_t)y0 + 6, &F_LABEL, lab, all ? C_ACC : C_DIM);
@@ -417,26 +480,51 @@ static void draw_cell(int32_t x, int32_t y, int32_t pi, int32_t focus)
 /* the page's four knobs, two by two: K1 K2 above, K3 K4 below; the waveform dim beneath */
 static void draw_lower(uint32_t y0)
 {
-    const page_t *pg = &PAGES[ui.page];
     int32_t f = focus_of(ui.page), i, y = (int32_t)y0;
     draw_wave(y + 122, 15, 2, C_WAVE_BG);          /* decoration, behind and below */
     gfx_fill(MX, y + 3, 240 - 2 * MX, 1, C_RULE);
+    if (ui.page == PG_CHAIN) {                     /* the chain: three boxes in their order, each with its mix */
+        gfx_text(MX, y + 12, &F_LABEL, "SIGNAL  >", f == P_ORDER ? C_ACC : C_DIM);
+        for (i = 0; i < 3; i++) {
+            uint32_t fx = NY_ORDER_FX[ny.p[P_ORDER]][i];
+            int32_t bx = MX + i * 74, pi = NY_FX_MIX[fx], on = ny.p[pi] > 0;
+            uint16_t c = pi == f ? C_ACC : on ? C_DIM : C_RULE;
+            char num[16], unit[8];
+            gfx_fill(bx, y + 32, 64, 1, c);
+            gfx_fill(bx, y + 87, 64, 1, c);
+            gfx_fill(bx, y + 32, 1, 56, c);
+            gfx_fill(bx + 63, y + 32, 1, 56, c);
+            gfx_text(bx + (64 - gfx_text_w(&F_LABEL, NY_FX_NAME[fx])) / 2, y + 40, &F_LABEL, NY_FX_NAME[fx],
+                     on ? C_INK : C_DIM);
+            value_text(pi, num, unit, 1);
+            {
+                char *e = num;
+                while (*e)
+                    e++;
+                put_s(e, unit);
+            }
+            gfx_text(bx + (64 - gfx_text_w(&F_MID, num)) / 2, y + 58, &F_MID, num, on ? C_INK : C_DIM);
+            if (i < 2)
+                gfx_text(bx + 66, y + 52, &F_LABEL, ">", C_DIM);
+            gfx_text(bx + 2, y + 94, &F_LABEL, i == 0 ? "K2" : i == 1 ? "K3" : "K4", C_RULE);
+        }
+        return;
+    }
     for (i = 0; i < 4; i++)
-        draw_cell(MX + (i & 1) * 108, y + 12 + (i >> 1) * 50, pg->slot[i], f);
+        draw_cell(MX + (i & 1) * 108, y + 12 + (i >> 1) * 50, slot_of(ui.page, (uint32_t)i), f);
 }
 
 /* a band's signature: what it shows; redrawn and sent only when that changes */
 static void band_sig(uint32_t b, char *s)
 {
     char *p = s, num[16], unit[8];
-    const page_t *pg = &PAGES[ui.page];
     int32_t f = focus_of(ui.page), i;
     *p++ = (char)('A' + ui.page);
     *p++ = (char)('0' + ui.perf);
     if (b == B_HEAD) {
         *p++ = (char)('0' + ny.drone);
     } else if (b == B_VALUE) {
-        int32_t pi = f == FOCUS_ALL ? pg->slot[0] : f;
+        int32_t pi = f == FOCUS_ALL ? slot_of(ui.page, 0) : f;
         *p++ = (char)('a' + (f == FOCUS_ALL ? 40 : f));
         value_text(pi, num, unit, 0);
         p = put_s(p, num);
@@ -448,7 +536,7 @@ static void band_sig(uint32_t b, char *s)
     } else if (b == B_LOWER && !ui.perf) {
         *p++ = (char)('a' + (f == FOCUS_ALL ? 40 : f));
         for (i = 0; i < 4; i++) {
-            value_text(pg->slot[i], num, unit, 1);
+            value_text(slot_of(ui.page, (uint32_t)i), num, unit, 1);
             p = put_s(p, num);
             *p++ = '|';
         }
@@ -502,4 +590,5 @@ static void ui_init(void)
         ui.focus[i] = -1;
     ui.full = 1;
     ui.wave_gain = 0;
+    ui.last_fx = PG_REVERB;
 }
