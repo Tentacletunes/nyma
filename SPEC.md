@@ -50,7 +50,7 @@ WAVE 1-4, 106-109 NOISE type, level, tone, motion. START / CONTINUE starts the d
 ## Later (not in v0.1)
 
 - Effects (e.g. reverb, delay, drive) on their own pages; the parameter list is append-only so saved sounds keep loading.
-- Instant effects on the keys (hold a key: a momentary effect). The keys, OCT-/OCT+, FX, ENV, LFO, EDIT, SAVE, SCL,
+- Instant effects on the keys (hold a key: a momentary effect). The keys, OCT-/OCT+, FX, ENV, LFO, EDIT, SAVE, SEL,
   ARP, SEQ and REC are left free for these.
 - Presets (the PRESETS knob is free).
 

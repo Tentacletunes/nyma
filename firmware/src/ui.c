@@ -10,7 +10,7 @@
  *   SELECT      turns all the pages; a group's button again: its next page
  *   PRESETS     the 20 moods, then the user presets: they glide in over MORPH TIME
  *   SAVE        a user preset: K1 (or PRESETS) the slot, SAVE again stores, any other button cancels
- *   SCL ARP SEQ scenes A B C: a tap recalls (MORPH), held 0.8 s stores the sound
+ *   SEL ARP SEQ scenes A B C: a tap recalls (MORPH), held 0.8 s stores the sound
  *   OCT- OCT+   TRANSPOSE a semitone; both: 0
  *   REC + K1..K4  mute (left) / unmute (right) a voice
  *   PLAY        the drone on / off          GLO   tap: CLEAN (the mood alone); held 1 s: AUTO on / off
@@ -91,9 +91,9 @@ static const int16_t *pr_slot(uint32_t k);
 static int pr_save(uint32_t k);
 
 /* matrix button ids (Felucca panel.c PANEL_DEFAULT, measured on hardware) */
-enum { BT_OCTDN = 0, BT_OCTUP = 1, BT_FX = 2, BT_SCL = 3, BT_ENV = 4, BT_LFO = 5, BT_EDIT = 6, BT_GLO = 7,
+enum { BT_OCTDN = 0, BT_OCTUP = 1, BT_FX = 2, BT_SEL = 3, BT_ENV = 4, BT_LFO = 5, BT_EDIT = 6, BT_GLO = 7,
        BT_HOME = 8, BT_SAVE = 9, BT_ARP = 10, BT_SEQ = 11, BT_PLAY = 12, BT_REC = 13 };
-static const uint8_t SCENE_BT[3] = {BT_SCL, BT_ARP, BT_SEQ};
+static const uint8_t SCENE_BT[3] = {BT_SEL, BT_ARP, BT_SEQ};
 /* matrix encoders: SELECT 0, ALGORITHM 1, K1..K4 2..5, PRESETS 6 */
 enum { EN_SELECT = 0, EN_ALGO = 1, EN_K1 = 2, EN_PRESETS = 6 };
 
@@ -117,7 +117,7 @@ static struct {
     uint32_t msg_ms;
     uint8_t msg_hot;                      /* the line in the accent */
     uint8_t save, save_slot;              /* SAVE: choosing a user slot */
-    uint32_t sc_down[3];                  /* SCL ARP SEQ: when pressed (0: not held) */
+    uint32_t sc_down[3];                  /* SEL ARP SEQ: when pressed (0: not held) */
     int8_t sc_on;                         /* the scene recalled last (-1: none) */
     uint32_t ck_ms[32], ck_n, ck_last;    /* MIDI clock: the last ticks' times */
     uint32_t glo_down;                    /* GLO: when pressed (held 1 s: AUTO on / off) */
@@ -344,7 +344,7 @@ static void button(uint32_t b)
         }
         return;
     }
-    for (s = 0; s < 3u; s++)                       /* SCL ARP SEQ: the scenes (tap: recall; hold: store) */
+    for (s = 0; s < 3u; s++)                       /* SEL ARP SEQ: the scenes (tap: recall; hold: store) */
         if (b == SCENE_BT[s]) {
             ui.sc_down[s] = fm1_ms | 1u;
             return;
@@ -486,7 +486,7 @@ static void auto_poll(void)
     }
 }
 
-static void scenes_poll(uint32_t rel)          /* SCL ARP SEQ: held 0.8 s stores the sound, a tap recalls (MORPH) */
+static void scenes_poll(uint32_t rel)          /* SEL ARP SEQ: held 0.8 s stores the sound, a tap recalls (MORPH) */
 {
     static const char *const N[3] = {"SCENE A", "SCENE B", "SCENE C"};
     uint32_t s;
@@ -725,7 +725,7 @@ static void ui_leds(void)
         case BT_ENV: m = g == GP_ENV ? LED_ON : LED_DIM; break;
         case BT_EDIT: m = g == GP_SETUP ? LED_ON : LED_DIM; break;
         case BT_SAVE: m = ui.save ? LED_BREATH : LED_DIM; break;
-        case BT_SCL: m = pr_used(NY_SCENE0) ? LED_ON : LED_DIM; break;
+        case BT_SEL: m = pr_used(NY_SCENE0) ? LED_ON : LED_DIM; break;
         case BT_ARP: m = pr_used(NY_SCENE0 + 1u) ? LED_ON : LED_DIM; break;
         case BT_SEQ: m = pr_used(NY_SCENE0 + 2u) ? LED_ON : LED_DIM; break;
         case BT_OCTDN: m = ny.p[P_TRANS] < 0 ? LED_ON : LED_DIM; break;

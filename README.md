@@ -42,12 +42,12 @@ Five groups of pages, one button each. Every page has four values on **K1–K4**
 | **EDIT** | SETUP · AUTO |
 | K1–K4 | the page's four values |
 | ALGORITHM | voice pages: all four voices at once (WAVE: all to one wave) · PITCH: **CHORD** · REVERB: **SHIMMER** |
-| SELECT | turn through all the pages |
+| SELECT knob | turn through all the pages |
 | PRESETS | the 20 moods, then your user presets (they glide in over MORPH TIME) |
 | MASTER | output level |
 | **PLAY** | the drone on / off (breathing while stopped) |
 | **SAVE** | a user preset: K1 picks USER 1–10, SAVE again stores, any other button cancels |
-| **SCL · ARP · SEQ** | scenes A · B · C: hold 0.8 s to store the sound, tap to recall it (it morphs) |
+| **SEL · ARP · SEQ** | scenes A · B · C: hold 0.8 s to store the sound, tap to recall it (it morphs) |
 | **OCT− / OCT+** | transpose a semitone (both: back to 0) |
 | **REC** + K1–K4 | mute (turn left) / unmute (right) a voice |
 | **GLO** | tap: CLEAN (the mood animation alone) · hold 1 s: AUTO on / off |
