@@ -379,6 +379,41 @@ static void update_mode_countdown(void)
     gfx_flush_rows(0, 240);
 }
 
+/* SAVE held at power-on: erase NYMA's memory (user presets, scenes, the kept sound) after a second press of SAVE;
+ * any other button: nothing erased */
+static void erase_screen(void)
+{
+    uint32_t b;
+    gfx_fill(0, 0, 240, 240, C_BG);
+    gfx_text(MX, 30, &F_LABEL, "ERASE NYMA MEMORY?", C_ACC);
+    gfx_text(MX, 70, &F_LABEL, "USER PRESETS 1-10", C_INK);
+    gfx_text(MX, 90, &F_LABEL, "SCENES A B C", C_INK);
+    gfx_text(MX, 110, &F_LABEL, "THE LAST SOUND", C_INK);
+    gfx_text(MX, 160, &F_LABEL, "SAVE AGAIN: ERASE", C_ACC);
+    gfx_text(MX, 182, &F_LABEL, "ANY OTHER BUTTON: KEEP", C_DIM);
+    gfx_flush_rows(0, 240);
+    while ((fm1_in.buttons >> BT_SAVE) & 1u)   /* let go of SAVE first */
+        fm1_wdt_feed();
+    while (!(b = fm1_in.buttons))
+        fm1_wdt_feed();
+    gfx_fill(0, 0, 240, 240, C_BG);
+    if (b == (1u << BT_SAVE)) {
+        int rc = store_erase_all();
+        gfx_text(MX, 100, &F_LABEL, rc ? "NOT ERASED" : "ERASED", rc ? C_DIM : C_ACC);
+        if (!rc)
+            gfx_text(MX, 125, &F_LABEL, "BACK TO PRESET 1", C_INK);
+    } else {
+        gfx_text(MX, 100, &F_LABEL, "NOTHING ERASED", C_DIM);
+    }
+    gfx_flush_rows(0, 240);
+    {
+        uint32_t t0 = fm1_ms;
+        while (fm1_ms - t0 < 1200u || fm1_in.buttons)
+            fm1_wdt_feed();
+    }
+    ui.full = 1;
+}
+
 /* the boot log's last bytes as hex on the screen (REC held at power-on), until any button */
 static void show_boot_log(void)
 {
@@ -447,6 +482,8 @@ static void app_main(void)
         fm1_wdt_feed();
     if ((fm1_in.buttons & 3u) == 3u)           /* OCT- and OCT+ held at power-on: update mode */
         update_mode_countdown();
+    if (fm1_in.buttons == (1u << BT_SAVE))     /* SAVE held at power-on: erase the memory (asks first) */
+        erase_screen();
     if ((fm1_in.buttons >> BT_REC) & 1u)       /* REC held at power-on: the boot log, until a key */
     {
         blog_flush();

@@ -251,3 +251,29 @@ static int pr_save(uint32_t k)
 }
 static uint32_t pr_used(uint32_t k) { return (pr.used >> k) & 1u; }
 static const int16_t *pr_slot(uint32_t k) { return pr.v[k]; }
+
+/* SAVE held at power-on, confirmed: the user presets, the scenes and the kept sound erased (the boot log stays);
+ * NYMA goes on as on its very first start: the defaults and preset 1. 0 = done */
+static int store_erase_all(void)
+{
+    static const uint32_t S[3] = {PR_SECT_A, PR_SECT_B, ST_SECT};
+    uint32_t i, took, f;
+    int rc = 0;
+    if (!flash_ok)
+        return -1;
+    for (i = 0; i < 3u; i++) {
+        fm1_wdt_feed();
+        f = irq_save();
+        audio_silence();
+        rc |= FL_FAR(fl_erase4k_ram)(S[i], &took);
+        irq_restore(f);
+    }
+    pr.used = 0;
+    pr_sector = 0;
+    st_at = 0;
+    st_dirty = 0;
+    for (i = 0; i < P_COUNT; i++)
+        ny.p[i] = NY_P[i].def;
+    ny_preset_apply(0);
+    return rc;
+}

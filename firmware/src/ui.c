@@ -17,7 +17,8 @@
  *   KEYS        granular layers (HOLD or LATCH, GRAINS page); MIDI notes F3..G5 too
  *   Screen: a thin top bar (NYMA, PLAY, the preset), the preset's mood animation (scenes.c), a thin bottom bar (the
  *   page's four values). Turning a knob shows its value full screen for 1.6 s.
- *   OCT- + OCT+ held at power-on: update mode; REC held at power-on: the boot log. */
+ *   OCT- + OCT+ held at power-on: update mode; REC held at power-on: the boot log;
+ *   SAVE held at power-on: erase the memory (asks first). */
 
 /* ------------------------------------------------------------- palette --- */
 #define C_BG RGB(0x06, 0x06, 0x08)

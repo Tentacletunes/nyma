@@ -40,6 +40,7 @@ Your sound, user presets (USER 1–10), scenes and settings stay through updates
 | A black screen after switching on, every time | NYMA stops itself after three starts in a row that crash before the main screen and waits in update mode (black). Install again (step 2), or run the rescue below. |
 | Stuck in update mode, the installer can't reach it | Run the rescue (below). |
 | It starts, but behaves oddly | Hold **REC** while switching on: the boot log (below). Send a photo. |
+| Start with a clean memory | Hold **SAVE** while switching on, then press **SAVE** again: the user presets, scenes and the last sound are erased (any other button: nothing erased). |
 
 **Update mode by hand:** switch off, hold **OCT−** and **OCT+** together, switch on, and keep them held through
 the 3 s countdown until the screen goes black. Any installer or the rescue tool can reach it then. Let go during

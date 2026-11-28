@@ -53,7 +53,8 @@ Five groups of pages, one button each. Every page has four values on **K1–K4**
 | **GLO** | tap: CLEAN (the mood animation alone) · hold 1 s: AUTO on / off |
 | Keys | 27 granular layers (HOLD or LATCH on the GRAINS page) |
 
-Buttons with a job glow; the one that is on is lit. OCT− + OCT+ held at power-on: update mode (see Install).
+Buttons with a job glow; the one that is on is lit. Held while switching on: **OCT− + OCT+** update mode (see Install) · **SAVE** erase the memory (user presets,
+scenes, the last sound; press SAVE again to erase, any other button keeps everything) · **REC** the boot log.
 
 | Page | K1 | K2 | K3 | K4 |
 |---|---|---|---|---|
@@ -149,6 +150,7 @@ Host DSP test (any C compiler): `cc -O2 -Ibuild/gen -Ifirmware/dsp host/render.c
 NYMA keeps its sound, user presets, scenes and boot log in flash 0xF0000–0xF3FFF (Felucca's area for a firmware's
 own data). A firmware installed after it may use the same area, so **back up first** (the rescue tool in
 `docs/INSTALL.md` saves the whole flash). If NYMA finds data that is not its own there, it starts afresh.
+Reinstalling NYMA keeps its memory; to clear it, hold **SAVE** while switching on and press SAVE again.
 
 ## Licence
 

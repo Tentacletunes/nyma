@@ -2,6 +2,7 @@
 
 ## 1.0
 
+- SAVE held at power-on: erase the memory (user presets, scenes, the last sound), after a second press of SAVE.
 - Scenes: a tap recalls, a 1 s hold stores (a bar fills; letting go in between does nothing). Fixed: a press on
   an even millisecond stored the scene at once (and a GLO tap could switch AUTO).
 
