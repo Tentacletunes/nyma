@@ -8,5 +8,6 @@
   "color": "#F2B25C",
   "sounds": "none",
   "cheat": "https://tentacletunes.github.io/nyma/docs/cheatsheet.html",
-  "play": "https://tentacletunes.github.io/nyma/emu/"
+  "play": "https://tentacletunes.github.io/nyma/emu/",
+  "verify": "hub-cbedbbf6"
 }
