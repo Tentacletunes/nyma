@@ -2,7 +2,7 @@
 
 > The original v0.1 design document. The current behaviour is described in README.md and CHANGELOG.md.
 
-A four-voice drone synthesizer firmware for the M-VAVE FM-1, inspired by the Crows Electromusic OVUM. It is built on the
+A four-voice drone synthesizer firmware for the M-VAVE FM-1. It is built on the
 ABYSS base (boot, guard, boot log, update mode, packaging); only the instrument is new.
 
 - Name: **NYMA**. USB port: `NYMA FM-1`. Identity: **FM-1_1350** (the short form `FM-1_135` for M-UPGRADE). It is not used

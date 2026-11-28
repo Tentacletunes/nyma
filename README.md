@@ -2,7 +2,7 @@
 
 <h3 align="center">Four-voice drone synthesizer firmware for the M-VAVE FM-1</h3>
 
-<p align="center">Inspired by the Crows Electromusic OVUM · built on <a href="https://github.com/hugelton/felucca-bsp">felucca-bsp</a> and the <a href="https://github.com/Tentacletunes/abyss">ABYSS</a> base</p>
+<p align="center">Built on <a href="https://github.com/hugelton/felucca-bsp">felucca-bsp</a> and the <a href="https://github.com/Tentacletunes/abyss">ABYSS</a> base</p>
 
 <p align="center">
   <a href="https://tentacletunes.github.io/nyma/emu/">Play in your browser</a> ·
