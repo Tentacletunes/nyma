@@ -449,16 +449,24 @@ static void app_main(void)
         blog_flush();
         show_boot_log();
     }
-    {                                          /* the intro: waves, N Y M A (any button: skip) */
-        uint32_t t0 = fm1_ms, held = fm1_in.buttons;
+    {                                          /* the intro: waves, N Y M A (any button: skip); the keys' light
+                                                * runs over them twice (felucca-bsp's sweep, from the scan): as the
+                                                * waves rise, and as the title settles, ending in a glow */
+        uint32_t t0 = fm1_ms, held = fm1_in.buttons, second = 0;
+        fm1_led_anim_start(0);
         while (fm1_ms - t0 < 2700u) {
             fm1_wdt_feed();
             if (fm1_in.buttons & ~held)
                 break;
             held &= fm1_in.buttons;
+            if (!second && fm1_ms - t0 >= 1500u) {
+                second = 1;
+                fm1_led_anim_start(1);
+            }
             scene_intro((int32_t)(fm1_ms - t0), NYMA_BUILD);
             gfx_flush_rows(0, 240);
         }
+        fm1_led_anim_stop();                   /* (the UI's lights from here: ui_leds) */
     }
     {                                          /* what the scan settled on meanwhile is not a turn, nor a press */
         uint32_t i, rel;
