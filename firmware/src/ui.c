@@ -83,6 +83,9 @@ static struct {
     uint32_t edit_ms, pr_ms;              /* the edit view until; the preset's name over the mood until */
     int32_t lvl;                          /* the output level, smoothed (the moods breathe with it), 256 = quiet */
     uint8_t was_edit;                     /* the last frame was the edit view */
+    uint32_t vt, vt_ms;                   /* the moods' own time (it slows, stops on FREEZE), its last step */
+    int32_t vspeed, vbright, kick;        /* 256 = as drawn; kick: a knob was turned */
+    uint32_t trail;                       /* the reverb's light trails: what stays of the last frame, /256 */
     uint8_t gname;                        /* the key pressed last: its name shows until gname_ms */
     uint32_t gname_ms;
     uint8_t live;                         /* the main loop runs: the keys are read */
@@ -285,12 +288,14 @@ static void ui_poll(void)                      /* buttons, knobs, MIDI: often, a
             }
             ui.edit_pi = FOCUS_ALL;
             ui.edit_ms = now + 1600u;
+            ui.kick = 160;
             continue;
         }
         pi = slot_of(ui.page, i - EN_K1);
         param_set(pi, ny.p[pi] + accel(pi, s, dt));
         ui.edit_pi = pi;
         ui.edit_ms = now + 1600u;
+        ui.kick = 160;
     }
     midi_poll();
 }
@@ -514,8 +519,13 @@ static void draw_bottom(void)
 static void draw_mood(int32_t y0, int32_t y1)
 {
     uint32_t now = fm1_ms;
-    gfx_fill(0, y0, 240, y1 - y0, C_BG);
-    scene_draw((uint32_t)ny.p[P_PRESET], y0, y1, (int32_t)(now & 0xFFFFFFu), ui.lvl);
+    if (ui.trail && !ui.full)                      /* REVERB: what was there fades out slowly */
+        gfx_fade(y0, y1, ui.trail, C_BG);
+    else
+        gfx_fill(0, y0, 240, y1 - y0, C_BG);
+    gfx_amul = (uint32_t)ui.vbright;
+    scene_draw((uint32_t)ny.p[P_PRESET], y0, y1, (int32_t)(ui.vt & 0xFFFFFFu), ui.lvl + ui.kick);
+    gfx_amul = 256;
     if (now < ui.pr_ms) {
         char t[16], *q = t;
         const char *nm = NY_PRESETS[ny.p[P_PRESET]].name;
@@ -704,6 +714,41 @@ static int band_changed(uint32_t b)
     return 1;
 }
 
+/* the moods follow the sound: levels, waves, tones, pitches, FM, noise, the effects (scenes.c vis) */
+static void vis_update(void)
+{
+    uint32_t k, now = fm1_ms, dt = now - ui.vt_ms;
+    int32_t freeze = ny.p[P_RSIZE] >= 100 && ny.p[P_RMIX] > 0, sp, br, tr;
+    for (k = 0; k < 4u; k++) {
+        int32_t l = ny_level_q15(ny.p[P_LVL1 + k]) >> 7;                     /* 0..256 */
+        vis.vlvl[k] = l;
+        vis.vbr[k] = ((64 + l * 3 / 4) * (150 + ny.p[P_TONE1 + k])) >> 8;    /* (TONE 0..127) */
+        vis.freqk[k] = 150 + (ny.p[P_PIT1 + k] - NY_PIT_MIN) * 260 / (NY_PIT_MAX - NY_PIT_MIN);
+        vis.shape[k] = (uint8_t)ny.p[P_WAV1 + k];
+        vis.wob[k] = ny.p[P_FM1 + k] * 256 / 100;
+    }
+    vis.jag = ny.p[P_XMIX] * ny.p[P_XDRV] / 100;                             /* 0..100 */
+    vis.jq = (ny.p[P_XTYPE] == X_CRUSH || ny.p[P_XTYPE] == X_DECIM) ? 1 + vis.jag / 12 : 0;
+    if (vis.jq)
+        vis.jag /= 3;
+    vis.dust = ny.p[P_NLVL];
+    vis.ntype = ny.p[P_NTYPE];
+    vis.nmot = ny.p[P_NMOT];
+    vis.echo = ny.p[P_DMIX];
+    vis.echo_dt = (int32_t)(NY_DT_MS10[ny.p[P_DTIME]] / 10u);
+    sp = freeze ? 0 : ny.drone ? 256 : 90;                                  /* PLAY off: slower; FREEZE: still */
+    br = ny.drone || st.amp ? 256 : 150;
+    tr = ny.p[P_RMIX] * ny.p[P_RSIZE] / 100;                                 /* 0..100 */
+    ui.vspeed += (sp - ui.vspeed) / 6;
+    ui.vbright += (br - ui.vbright) / 6;
+    ui.trail = freeze ? 215u : (uint32_t)(tr * 190 / 100);
+    if (dt > 200u)
+        dt = 200u;
+    ui.vt += dt * (uint32_t)ui.vspeed / 256u;
+    ui.vt_ms = now;
+    ui.kick -= ui.kick / 5 + (ui.kick > 0);
+}
+
 static void ui_frame(void)
 {
     uint32_t now = fm1_ms, k, w = ny_scope_w;
@@ -715,6 +760,7 @@ static void ui_frame(void)
     }
     m = 256 + ny_clamp(m / 64 / 24, 0, 200);
     ui.lvl += (m - ui.lvl) / 4;
+    vis_update();
     if (now < ui.edit_ms) {                        /* a knob turned: its value full screen */
         if (!ui.was_edit)
             ui.full = 1;
@@ -757,4 +803,6 @@ static void ui_init(void)
     ui.full = 1;
     ui.lvl = 256;
     ui.last_fx = PG_REVERB;
+    ui.vspeed = 256;
+    ui.vbright = 256;
 }

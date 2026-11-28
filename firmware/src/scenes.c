@@ -42,6 +42,18 @@ static const sc_t SCENES[20] = {
     SC(S_VOID,    0xD8, 0xD8, 0xE8, 0x80, 0x70, 0xB0, 0,   4,  0),   /* VOID: a black hole */
 };
 
+/* what the sound is doing, for the moods (ui.c sets it each frame; neutral for the intro) */
+static struct {
+    int32_t vlvl[4];              /* each voice's level, 0..256 (its wave rows' height) */
+    int32_t vbr[4];               /* each voice's brightness from level and TONE, 256 = as drawn */
+    int32_t freqk[4];             /* crests from PITCH, 256 = as drawn */
+    uint8_t shape[4];             /* each voice's WAVE: its rows' shape */
+    int32_t wob[4];               /* CROSS FM: ripple, 0..256 */
+    int32_t jag, jq;              /* DRIVE: jagged by, stepped into (px) */
+    int32_t dust, ntype, nmot;    /* NOISE: level, type, motion */
+    int32_t echo, echo_dt;        /* DELAY: mix 0..100, time (ms) */
+} vis = {{256, 256, 256, 256}, {256, 256, 256, 256}, {256, 256, 256, 256}, {0, 0, 0, 0}, {0, 0, 0, 0}, 0, 0, 0, 0, 0, 0, 0};
+
 static uint16_t sc_mix(uint16_t a, uint16_t b, int32_t k)   /* k 0..256: a -> b */
 {
     int32_t ar = a >> 11, ag = (a >> 5) & 63, ab = a & 31, br = b >> 11, bg = (b >> 5) & 63, bb = b & 31;
@@ -52,20 +64,31 @@ static uint16_t sc_mix(uint16_t a, uint16_t b, int32_t k)   /* k 0..256: a -> b 
 static void sc_waves(const sc_t *s, int32_t hz, int32_t y1, int32_t t, int32_t lvl, int32_t n, int32_t ampk,
                      uint16_t cfar, uint16_t cnear, int32_t cyc)
 {
-    int32_t j, i;
+    int32_t j, i, pass;
     for (j = 0; j < n; j++) {
+        int32_t v = j & 3;                                     /* each row is a voice's */
         int32_t z = j * 256 / (n - 1);                         /* 0 far .. 256 near */
         int32_t base = hz + (((y1 - 8 - hz) * ((z * z) >> 8)) >> 8);
         int32_t amp = ((4 + ((s->amp * z) >> 8)) * lvl * ampk) >> 16;
+        int32_t fq = s->freq * vis.freqk[v] >> 8, al = ((3 + ((z * 12) >> 8)) * vis.vbr[v]) >> 8;
         uint16_t c = cyc >= 0 ? sc_mix(cfar, cnear, (sc_sin(t / 8 + j * 60 + cyc) + 32768) >> 8) : sc_mix(cfar, cnear, z);
-        int32_t px = 0, py = 0;
-        for (i = 0; i <= 40; i++) {
-            int32_t x = i * 6, a1 = i * s->freq * 3 + t * s->speed / 64 + j * 47, a2 = i * s->freq * 5 - t * s->speed / 90 + j * 91;
-            int32_t y = base - ((((sc_sin(a1) * 5 + sc_sin(a2) * 3) >> 3) * amp) >> 15);
-            if (i)
-                gfx_aline(px, py, x, y, c, 3u + (uint32_t)((z * 12) >> 8));
-            px = x;
-            py = y;
+        amp = amp * (40 + vis.vlvl[v]) / 296;                  /* a silent voice: a flat row */
+        for (pass = 0; pass < (vis.echo ? 2 : 1); pass++) {    /* DELAY: a ghost, its time behind */
+            int32_t tt = pass ? t - vis.echo_dt * 3 : t, px = 0, py = 0, a = pass ? al * vis.echo / 160 : al;
+            for (i = 0; i <= 40; i++) {
+                int32_t x = i * 6, a1 = i * fq * 3 + tt * s->speed / 64 + j * 47, a2 = i * fq * 5 - tt * s->speed / 90 + j * 91;
+                int32_t sh = ny_clamp(ny_osc(vis.shape[v], (uint32_t)a1 << 22, 1u, 1u), -32767, 32767);
+                int32_t w = (sc_sin(i * 41 + tt / 3 + j * 13) * vis.wob[v]) >> 8;   /* CROSS FM: a ripple */
+                int32_t y = base - ((((sh * 5 + sc_sin(a2) * 3 + w * 4) >> 3) * amp) >> 15) + pass * 3;
+                if (vis.jag)                                   /* DRIVE: broken lines */
+                    y += (((int32_t)(sc_hash((uint32_t)(i * 131 + j * 7 + tt / 70)) & 31u) - 16) * vis.jag) >> 7;
+                if (vis.jq > 1)
+                    y = y / vis.jq * vis.jq;
+                if (i)
+                    gfx_aline(px, py, x, y, c, (uint32_t)ny_clamp(a, 0, 15));
+                px = x;
+                py = y;
+            }
         }
     }
 }
@@ -101,6 +124,89 @@ static void sc_ridge(int32_t base, int32_t height, int32_t step, int32_t off, ui
             gfx_aline(px, py, x, y, c, a);
         px = x;
         py = y;
+    }
+}
+
+/* NOISE in the picture: dust, a behaviour for each type */
+static void sc_dust(const sc_t *s, int32_t y0, int32_t y1, int32_t t)
+{
+    int32_t i, n = vis.dust * 7 / 10, h = y1 - y0;
+    uint16_t c = sc_mix(s->c1, RGB(0xFF, 0xFF, 0xFF), 120);
+    for (i = 0; i < n; i++) {
+        uint32_t r = sc_hash((uint32_t)i * 977u + 5u), x = r % 240u;
+        int32_t y = y0 + (int32_t)((r >> 9) % (uint32_t)h), sp = 8 + (int32_t)((r >> 20) & 15) + vis.nmot / 4;
+        switch (vis.ntype) {
+        case N_WHITE: {                                       /* twinkling at random */
+            uint32_t q = sc_hash((uint32_t)i + (uint32_t)(t / 50) * 131u);
+            gfx_pix((int32_t)(q % 240u), y0 + (int32_t)((q >> 9) % (uint32_t)h), c, 5u + (q >> 28));
+            break;
+        }
+        case N_PINK:                                          /* drifting */
+            gfx_pix(((int32_t)x + t * sp / 900) % 240, y, c, 6u);
+            break;
+        case N_BROWN:                                         /* slow, heavy, sinking */
+            y = y0 + (y - y0 + t * sp / 1500) % h;
+            gfx_pix((int32_t)x, y, c, 6u); gfx_pix((int32_t)x + 1, y, c, 5u); gfx_pix((int32_t)x, y + 1, c, 4u);
+            break;
+        case N_WIND: {                                        /* streaks blowing across */
+            int32_t xx = ((int32_t)x + t * sp / 120) % 280 - 20, len = 6 + (int32_t)((r >> 4) & 15);
+            gfx_aline(xx, y, xx + len, y + ((sc_sin(t / 7 + i * 50) * 2) >> 15), c, 5u);
+            break;
+        }
+        case N_CRACKLE:                                       /* sparks, here and there */
+            if (((r >> 3) + (uint32_t)t / 40u) % 23u == 0u) {
+                gfx_pix((int32_t)x, y, c, 15u); gfx_pix((int32_t)x + 1, y, c, 9u); gfx_pix((int32_t)x - 1, y, c, 9u);
+                gfx_pix((int32_t)x, y + 1, c, 9u); gfx_pix((int32_t)x, y - 1, c, 9u);
+            }
+            break;
+        default: {                                            /* DIGITAL: blocks on a grid, flickering */
+            uint32_t q = sc_hash((uint32_t)i * 31u + (uint32_t)(t / 90));
+            if (q & 1u) {
+                int32_t bx = (int32_t)(x & ~7u), by = y0 + ((y - y0) & ~7);
+                gfx_aline(bx, by, bx + 3, by, c, 9u); gfx_aline(bx, by + 1, bx + 3, by + 1, c, 9u);
+            }
+            break;
+        }
+        }
+    }
+}
+
+/* the keys' grain layers: sparks while each sounds; up for intervals up, down for down, sideways when reversed,
+ * swirling in place for the textures */
+static void sc_grains(int32_t y0, int32_t y1, int32_t t)
+{
+    uint32_t k;
+    int32_t h = y1 - y0;
+    for (k = 0; k < GR_KEYS; k++) {
+        const ny_cloud_t *c = &NY_CLOUD[k];
+        int32_t f = gr.fade[k], n, i, semi = 0;
+        uint16_t col;
+        if (!f)
+            continue;
+        for (i = 0; i < c->nsemi; i++)
+            semi += c->semi[i];
+        semi /= c->nsemi;
+        col = sc_mix(RGB(0xF2, 0xB2, 0x5C), RGB(0xFF, 0xFF, 0xFF), ny_clamp(128 + semi * 8, 0, 256));
+        n = 3 + ((f * 12) >> 15);
+        for (i = 0; i < n; i++) {
+            uint32_t r = sc_hash(k * 1000u + (uint32_t)i);
+            int32_t x = (int32_t)(r % 240u), y = y0 + (int32_t)((r >> 9) % (uint32_t)h), v = 20 + (int32_t)((r >> 20) & 31);
+            uint32_t a = (uint32_t)(f >> 11);
+            if (c->rev >= 50)                                /* reversed: sideways */
+                x = ((x - t * v / 200) % 240 + 240) % 240;
+            else if (semi > 0)                               /* up */
+                y = y0 + ((y - y0 - t * v * semi / 2400) % h + h) % h;
+            else if (semi < 0)                               /* down */
+                y = y0 + ((y - y0 - t * v * semi / 2400) % h + h) % h;
+            else {                                           /* in place, swirling */
+                int32_t ang = t * v / 60 + (int32_t)(r & 1023);
+                x += (sc_cos(ang) * (6 + (int32_t)(r & 7))) >> 15;
+                y += (sc_sin(ang) * (4 + (int32_t)((r >> 3) & 7))) >> 15;
+            }
+            gfx_pix(x, y, col, a);
+            gfx_pix(x + 1, y, col, a / 2u); gfx_pix(x - 1, y, col, a / 2u);
+            gfx_pix(x, y + 1, col, a / 2u); gfx_pix(x, y - 1, col, a / 2u);
+        }
     }
 }
 
@@ -308,6 +414,9 @@ static void scene_draw(uint32_t preset, int32_t y0, int32_t y1, int32_t t, int32
         sc_waves(s, hz, y1, t, lvl, 14, 256, s->c2, s->c1, 0);       /* colours cycling through the lines */
         break;
     }
+    if (vis.dust)
+        sc_dust(s, y0, y1, t);
+    sc_grains(y0, y1, t);
     gfx_clip_lo = 0;
     gfx_clip_hi = (int32_t)H;
 }

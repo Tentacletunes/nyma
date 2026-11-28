@@ -176,10 +176,31 @@ static void gfx_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t t, 
 }
 
 /* ---------------------------------------------------------------- line art (the moods, the intro) --- */
+static uint32_t gfx_amul = 256;                 /* the line art's brightness, 256 = as drawn */
 static inline void gfx_pix(int32_t x, int32_t y, uint16_t c, uint32_t a)   /* a: 0..15 */
 {
+    a = (a * gfx_amul) >> 8;
     if ((uint32_t)x < W && (uint32_t)y < H && a)
         gfx_blend(&fb[(uint32_t)y * W + (uint32_t)x], c, a > 15u ? 15u : a);
+}
+
+/* rows y0..y1-1 faded towards bg, keeping k / 256 of what is there: light trails */
+static void gfx_fade(int32_t y0, int32_t y1, uint32_t k, uint16_t bg)
+{
+    int32_t br = bg >> 11, bgg = (bg >> 5) & 63, bb = bg & 31;
+    uint32_t i, n = (uint32_t)(y1 - y0) * W;
+    uint16_t *p = &fb[(uint32_t)y0 * W], sbg = SWAP16(bg);
+    for (i = 0; i < n; i++) {
+        uint32_t d;
+        int32_t r, g, b;
+        if (p[i] == sbg)
+            continue;
+        d = SWAP16(p[i]);
+        r = br + (((int32_t)(d >> 11) - br) * (int32_t)k >> 8);
+        g = bgg + (((int32_t)((d >> 5) & 63u) - bgg) * (int32_t)k >> 8);
+        b = bb + (((int32_t)(d & 31u) - bb) * (int32_t)k >> 8);
+        p[i] = SWAP16((uint16_t)(r << 11 | g << 5 | b));
+    }
 }
 
 /* a 1 px line, blended at a (0..15) and clipped to rows y_lo..y_hi-1 */
