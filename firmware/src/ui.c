@@ -941,15 +941,15 @@ static void draw_top(void)
         gfx_fill(x, 13, 1, 6, C_DIM); gfx_fill(x + 5, 13, 1, 6, C_DIM);
     }
     int32_t xa = x + 6;
-    if (ny.p[P_AUTO]) {                            /* the endless player: a loop sign, 17 x 11, as tall as the letters */
+    if (ny.p[P_AUTO]) {                            /* the endless player: a loop sign */
         static const int8_t LOOP[][4] = {
-            {5, 10, 2, 10}, {2, 10, 0, 8}, {0, 8, 0, 2}, {0, 2, 2, 0}, {2, 0, 9, 0},   /* left half, its arrow -> */
-            {7, -2, 9, 0}, {9, 0, 7, 2},
-            {11, 0, 14, 0}, {14, 0, 16, 2}, {16, 2, 16, 8}, {16, 8, 14, 10}, {14, 10, 7, 10},   /* right half, <- */
-            {9, 8, 7, 10}, {7, 10, 9, 12}};
-        int32_t k, lx = x + 12, ly = 10;
+            {6, 9, 2, 9}, {2, 9, 0, 7}, {0, 7, 0, 2}, {0, 2, 2, 0}, {2, 0, 11, 0},        /* left half, its arrow -> */
+            {9, -2, 11, 0}, {11, 0, 9, 2},
+            {13, 0, 16, 0}, {16, 0, 18, 2}, {18, 2, 18, 7}, {18, 7, 16, 9}, {16, 9, 7, 9}, /* right half, its arrow <- */
+            {9, 7, 7, 9}, {7, 9, 9, 11}};
+        int32_t k, lx = x + 11, ly = 11;            /* (19 x 10, centred on the letters) */
         for (k = 0; k < (int32_t)(sizeof LOOP / sizeof LOOP[0]); k++)
-            gfx_line(lx + LOOP[k][0], ly + LOOP[k][1], lx + LOOP[k][2], ly + LOOP[k][3], 2, C_ACC);
+            gfx_aline(lx + LOOP[k][0], ly + LOOP[k][1], lx + LOOP[k][2], ly + LOOP[k][3], C_ACC, 15u);
         xa = x + 31;
     }
     {
