@@ -28,7 +28,26 @@ static struct {
     uint32_t lfo[4];
     int32_t m[4];                                    /* the wobble this block, Q8 samples */
     int32_t prev_l, prev_r;                          /* the last half-rate output (for the upsampling) */
+    uint32_t sh_w, sh_p;                             /* SHIMMER: the octave-up shifter's write point, its phase */
+    int32_t sh_lp, sh_dc;                            /* SHIMMER: its tone, its DC blocker */
 } rv;
+#define SH_N 2048u                                   /* SHIMMER: 93 ms at half rate, two taps crossfaded */
+static int16_t ny_shim[SH_N] NY_POOL;
+
+/* SHIMMER: the reverb's output an octave up (a delay line read at twice the speed, two taps half a line apart,
+ * each faded in and out with a triangle so the jumps are never heard) */
+static inline int32_t rv_shimmer(int32_t x)
+{
+    uint32_t p = rv.sh_p, p2 = (p + SH_N / 2u) & (SH_N - 1u), w = rv.sh_w;
+    int32_t s1 = ny_shim[(w - (SH_N - p)) & (SH_N - 1u)], s2 = ny_shim[(w - (SH_N - p2)) & (SH_N - 1u)];
+    int32_t w1 = (int32_t)(p < SH_N / 2u ? p : SH_N - p) * 32, w2 = (int32_t)(p2 < SH_N / 2u ? p2 : SH_N - p2) * 32;
+    ny_shim[w & (SH_N - 1u)] = (int16_t)ny_clamp(x, -32767, 32767);
+    rv.sh_w = w + 1u;
+    rv.sh_p = (p + 1u) & (SH_N - 1u);
+    rv.sh_lp += (((s1 * w1 + s2 * w2) >> 15) - rv.sh_lp) >> 1;   /* (w1 + w2 = 1: Q15 32768) */
+    rv.sh_dc += (rv.sh_lp * 256 - rv.sh_dc) >> 8;                /* a DC blocker (~14 Hz; its state in Q8): the */
+    return rv.sh_lp - (rv.sh_dc >> 8);                           /* loop must not pump up the rounding's offset */
+}
 
 static void fx_init(void)
 {
@@ -47,12 +66,14 @@ static void fx_init(void)
     }
     for (i = 0; i < RV_MEM; i++)
         ny_rv_mem[i] = 0;
+    for (i = 0; i < SH_N; i++)
+        ny_shim[i] = 0;
     for (i = 0; i < 4u; i++)
         rv.lfo[i] = i * 0x40000000u;
 }
 
 /* one half-rate sample: mono x in (|x| <= 65535), a stereo pair out */
-static inline void rv_tick(int32_t x, int32_t apg, int32_t ing, int32_t kd, const int32_t *g, int32_t *yl, int32_t *yr)
+static inline void rv_tick(int32_t x, int32_t apg, int32_t ing, int32_t kd, const int32_t *g, int32_t sh, int32_t *yl, int32_t *yr)
 {
     int32_t v = ny_clamp(x >> 1, -32767, 32767), s[8], h[8], a, b;
     uint32_t j;
@@ -96,6 +117,7 @@ static inline void rv_tick(int32_t x, int32_t apg, int32_t ing, int32_t kd, cons
         int32_t f = ny_clamp(((h[j] >> 2) * 11585) >> 13, -65535, 65535);
         f = ((f >> 1) * g[j]) >> 14;
         f += (j & 1u ? -v : v) * ing >> 15;
+        f += j & 2u ? -sh : sh;                      /* SHIMMER: straight into the lines */
         base[w] = (int16_t)ny_clamp(f, -32767, 32767);
         rv.wp[j] = (uint16_t)(w + 1u == rv.size[j] ? 0u : w + 1u);
     }
@@ -107,7 +129,7 @@ static __attribute__((noinline)) void fx_reverb(int32_t *bl, int32_t *br, uint32
 {
     static const uint32_t LFO_INC[4] = {1270000u, 1760000u, 2150000u, 2900000u};   /* ~0.1 .. 0.25 Hz a block */
     int32_t size = ny_clamp(ny.p[P_RSIZE], 0, 100), mix = ny_modv(ny.p[P_RMIX], T_RMIX, 50, 0, 100), freeze = size == 100;
-    int32_t g[8], kd, apg, ing, dry, wet, depth;
+    int32_t g[8], kd, apg, ing, dry, wet, depth, shim = ny_clamp(ny.p[P_RSHIM], 0, 100) * 98;   /* 100 %: 0.3 into each line */
     uint32_t i, j;
     for (j = 0; j < 8u; j++)
         g[j] = NY_RV_G[size * 8 + (int32_t)j];
@@ -123,7 +145,8 @@ static __attribute__((noinline)) void fx_reverb(int32_t *bl, int32_t *br, uint32
     wet = mix >= 50 ? 32767 : mix * 32767 / 50;
     for (i = 0; i < n; i += 2u) {
         int32_t yl, yr, x = (bl[i] + br[i] + bl[i + 1u] + br[i + 1u]) >> 2;
-        rv_tick(x, apg, ing, kd, g, &yl, &yr);
+        int32_t sh = shim ? (rv_shimmer((rv.prev_l + rv.prev_r) >> 1) * shim) >> 15 : 0;   /* SHIMMER: the tail an octave up */
+        rv_tick(x, apg, ing, kd, g, freeze ? 0 : sh, &yl, &yr);
         for (j = 0; j < 2u; j++) {                   /* back to full rate: halfway, then the new sample */
             int32_t wl = j ? yl : (rv.prev_l + yl) >> 1, wr = j ? yr : (rv.prev_r + yr) >> 1;
             bl[i + j] = ny_clamp(((bl[i + j] * dry) >> 15) + ((wl * wet) >> 15), -65535, 65535);
@@ -159,8 +182,16 @@ static __attribute__((noinline)) void fx_delay(int32_t *bl, int32_t *br, uint32_
     dl.wph += 1500000u;                              /* wow ~0.5 Hz */
     dl.wrnd += (((int32_t)ny_rand() >> 16) - dl.wrnd) >> 3;   /* flutter */
     off = (NY_SINE[dl.wph >> 22] * md + ((dl.wrnd * md) >> 2)) * 2;   /* Q16 samples */
-    tgt = (uint32_t)ny_clamp((int32_t)(NY_DT_Q16[ny_modv(ny.p[P_DTIME], T_DTIME, 40, 0, 127)] >> 1) + (off >> 1), 2 << 15,
-                             (int32_t)((DL_N - 600u) << 15)) << 1;
+    {
+        int32_t tk = ny_modv(ny.p[P_DTIME], T_DTIME, 40, 0, 127), base;
+        if (ny_synced()) {                           /* MIDI CLOCK: a note division (half-rate samples, Q15) */
+            uint32_t hs = ny.spq * NY_DDIV_U[(uint32_t)tk * NY_DDIV_N / 128u] / 192u;
+            base = (int32_t)((hs > DL_N - 600u ? DL_N - 600u : hs) << 15);
+        } else {
+            base = (int32_t)(NY_DT_Q16[tk] >> 1);
+        }
+        tgt = (uint32_t)ny_clamp(base + (off >> 1), 2 << 15, (int32_t)((DL_N - 600u) << 15)) << 1;
+    }
     dry = mix <= 50 ? 32767 : (100 - mix) * 32767 / 50;
     wet = mix >= 50 ? 32767 : mix * 32767 / 50;
     for (i = 0; i < n; i += 2u) {

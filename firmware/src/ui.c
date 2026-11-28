@@ -1,24 +1,21 @@
-/* NYMA user interface: six voice pages and five effect pages of four values each, on K1..K4. One value large,
- * four small, the output's waveform dim behind them. Big type, few things on screen, one accent colour.
+/* NYMA user interface. Five groups of pages of four values on K1..K4, one button each; one value large, four small.
  *
- * Controls (matrix ids from felucca-bsp fm1_input.h):
- *   K1..K4      the page's four values (voice 1..4; NOISE: type, level, tone, motion)
- *               CROSS FM: K1 voice 2 modulates voice 1, K2 3 > 2, K3 4 > 3, K4 1 > 4
- *   ALGORITHM   ALL: the page's four values together (WAVE: all four to the same wave)
- *   SELECT      turns all the pages    HOME   the next voice page, round (from an FX page: back)
- *   FX          the effects: REVERB -> DELAY -> DRIVE -> FX CHAIN -> GRAINS, round
- *   LFO         LFO 1 -> 2 -> 3: RATE, DEPTH, WAVE, TARGET (pitch, level, tone of all or one voice, FM, noise, effects) (from a voice page: the last one)
- *               FX CHAIN: K1 the order; K2 K3 K4 the mix of the 1st, 2nd, 3rd effect in it
- *   PLAY        the drone on / off (fades in 0.5 s, out 1.5 s)
- *   PRESETS     the 20 presets, loaded as they come (MIDI program change too); EDITED once a value moves
- *   GLO         CLEAN: the bars hidden, the mood animation full screen
- *   Screen: a thin top bar (NYMA, PLAY, the page; the preset), the preset's mood animation (scenes.c), a thin bottom
- *   bar (the page's four values). Turning a knob shows its value full screen for 1.6 s.
- *   MASTER pot  output level
- *   KEYS        each a granular layer (dsp/nyma_grain.c): held (or, KEYS LATCH, tapped on and off) it fades in, let
- *               go it fades out; lit while it sounds. MIDI notes F3..G5 play them too.
- *   OCT-/OCT+ and the other buttons do nothing yet. OCT- + OCT+ held at
- *   power-on: update mode; REC held at power-on: the boot log. */
+ *   HOME        LEVEL, TONE, PITCH, WAVE, SUB, DETUNE, CROSS FM, NOISE (voice pages: ALGORITHM moves all four)
+ *   FX          REVERB (ALGORITHM: SHIMMER), DELAY, DRIVE, FX CHAIN (K1 the order; K2..K4 the mixes in it), GRAINS
+ *   LFO         LFO 1, 2, 3: RATE, DEPTH, WAVE, TARGET
+ *   ENV         SWELL: the tone opening with PLAY, PLAY's FADE IN / OUT
+ *   EDIT        SETUP: MORPH TIME, TUNING (FREE / SEMITONES / JUST), MIDI CLOCK SYNC, CC OUT (settings)
+ *   SELECT      turns all the pages; a group's button again: its next page
+ *   PRESETS     the 20 moods, then the user presets: they glide in over MORPH TIME
+ *   SAVE        a user preset: K1 (or PRESETS) the slot, SAVE again stores, any other button cancels
+ *   SCL ARP SEQ scenes A B C: a tap recalls (MORPH), held 0.8 s stores the sound
+ *   OCT- OCT+   TRANSPOSE a semitone; both: 0
+ *   REC + K1..K4  mute (left) / unmute (right) a voice
+ *   PLAY        the drone on / off          GLO   CLEAN: the mood animation alone
+ *   KEYS        granular layers (HOLD or LATCH, GRAINS page); MIDI notes F3..G5 too
+ *   Screen: a thin top bar (NYMA, PLAY, the preset), the preset's mood animation (scenes.c), a thin bottom bar (the
+ *   page's four values). Turning a knob shows its value full screen for 1.6 s.
+ *   OCT- + OCT+ held at power-on: update mode; REC held at power-on: the boot log. */
 
 /* ------------------------------------------------------------- palette --- */
 #define C_BG RGB(0x06, 0x06, 0x08)
@@ -30,34 +27,48 @@
 #define MX 14                             /* side margin */
 
 /* ------------------------------------------------------------- pages --- */
-enum { PG_LEVEL, PG_TONE, PG_PITCH, PG_WAVE, PG_FM, PG_NOISE,      /* the voice pages (HOME) */
-       PG_REVERB, PG_DELAY, PG_DRIVE, PG_CHAIN, PG_GRAINS,               /* the effects (FX) */
-       PG_LFO1, PG_LFO2, PG_LFO3, PG_COUNT };                            /* the LFOs (LFO) */
+enum { PG_LEVEL, PG_TONE, PG_PITCH, PG_WAVE, PG_SUB, PG_DET, PG_FM, PG_NOISE,   /* the voice pages (HOME) */
+       PG_REVERB, PG_DELAY, PG_DRIVE, PG_CHAIN, PG_GRAINS,                     /* the effects (FX) */
+       PG_LFO1, PG_LFO2, PG_LFO3,                                              /* the LFOs (LFO) */
+       PG_SWELL,                                                               /* ENV */
+       PG_SETUP,                                                               /* EDIT */
+       PG_COUNT };
 #define PG_NVOICE PG_REVERB
-/* the three groups of pages, one button each: HOME the voices, FX the effects, LFO the LFOs */
-enum { GP_VOICE, GP_FX, GP_LFO, GP_N };
-static const uint8_t GP_FIRST[GP_N + 1] = {0, PG_REVERB, PG_LFO1, PG_COUNT};
-static uint32_t pg_group(uint32_t p) { return p >= PG_LFO1 ? GP_LFO : p >= PG_REVERB ? GP_FX : GP_VOICE; }
+/* the groups of pages, one button each: HOME, FX, LFO, ENV, EDIT */
+enum { GP_VOICE, GP_FX, GP_LFO, GP_ENV, GP_SETUP, GP_N };
+static const uint8_t GP_FIRST[GP_N + 1] = {0, PG_REVERB, PG_LFO1, PG_SWELL, PG_SETUP, PG_COUNT};
+static uint32_t pg_group(uint32_t p)
+{
+    uint32_t g = 0;
+    while (g + 1u < GP_N && p >= GP_FIRST[g + 1u])
+        g++;
+    return g;
+}
 typedef struct {
-    const char *tag;                      /* the page's name, top right */
+    const char *tag;                      /* the page's name */
     int8_t slot[4];                       /* K1 K2 K3 K4 -> parameter */
     uint8_t voices;                       /* 1: the four slots are the voices (ALGORITHM moves them all) */
+    int8_t alg;                           /* else: the parameter on ALGORITHM (-1: none) */
 } page_t;
 static const page_t PAGES[PG_COUNT] = {
-    [PG_LEVEL] = {"LEVEL", {P_LVL1, P_LVL2, P_LVL3, P_LVL4}, 1},
-    [PG_TONE] = {"TONE", {P_TONE1, P_TONE2, P_TONE3, P_TONE4}, 1},
-    [PG_PITCH] = {"PITCH", {P_PIT1, P_PIT2, P_PIT3, P_PIT4}, 1},
-    [PG_WAVE] = {"WAVE", {P_WAV1, P_WAV2, P_WAV3, P_WAV4}, 1},
-    [PG_FM] = {"CROSS FM", {P_FM1, P_FM2, P_FM3, P_FM4}, 1},
-    [PG_NOISE] = {"NOISE", {P_NTYPE, P_NLVL, P_NTONE, P_NMOT}, 0},
-    [PG_REVERB] = {"REVERB", {P_RSIZE, P_RTONE, P_RMOD, P_RMIX}, 0},
-    [PG_DELAY] = {"DELAY", {P_DTIME, P_DFB, P_DMOD, P_DMIX}, 0},
-    [PG_DRIVE] = {"DRIVE", {P_XTYPE, P_XDRV, P_XTONE, P_XMIX}, 0},
-    [PG_CHAIN] = {"FX CHAIN", {P_ORDER, P_XMIX, P_DMIX, P_RMIX}, 0},   /* (K2..K4 follow the order: slot_of) */
-    [PG_GRAINS] = {"GRAINS", {P_GLVL, P_GIN, P_GOUT, P_GLATCH}, 0},
-    [PG_LFO1] = {"LFO 1", {P_L1RATE, P_L1DEPTH, P_L1WAVE, P_L1DEST}, 0},
-    [PG_LFO2] = {"LFO 2", {P_L2RATE, P_L2DEPTH, P_L2WAVE, P_L2DEST}, 0},
-    [PG_LFO3] = {"LFO 3", {P_L3RATE, P_L3DEPTH, P_L3WAVE, P_L3DEST}, 0},
+    [PG_LEVEL] = {"LEVEL", {P_LVL1, P_LVL2, P_LVL3, P_LVL4}, 1, -1},
+    [PG_TONE] = {"TONE", {P_TONE1, P_TONE2, P_TONE3, P_TONE4}, 1, -1},
+    [PG_PITCH] = {"PITCH", {P_PIT1, P_PIT2, P_PIT3, P_PIT4}, 1, -1},
+    [PG_WAVE] = {"WAVE", {P_WAV1, P_WAV2, P_WAV3, P_WAV4}, 1, -1},
+    [PG_SUB] = {"SUB", {P_SUB1, P_SUB2, P_SUB3, P_SUB4}, 1, -1},
+    [PG_DET] = {"DETUNE", {P_DET1, P_DET2, P_DET3, P_DET4}, 1, -1},
+    [PG_FM] = {"CROSS FM", {P_FM1, P_FM2, P_FM3, P_FM4}, 1, -1},
+    [PG_NOISE] = {"NOISE", {P_NTYPE, P_NLVL, P_NTONE, P_NMOT}, 0, -1},
+    [PG_REVERB] = {"REVERB", {P_RSIZE, P_RTONE, P_RMOD, P_RMIX}, 0, P_RSHIM},
+    [PG_DELAY] = {"DELAY", {P_DTIME, P_DFB, P_DMOD, P_DMIX}, 0, -1},
+    [PG_DRIVE] = {"DRIVE", {P_XTYPE, P_XDRV, P_XTONE, P_XMIX}, 0, -1},
+    [PG_CHAIN] = {"FX CHAIN", {P_ORDER, P_XMIX, P_DMIX, P_RMIX}, 0, -1},   /* (K2..K4 follow the order: slot_of) */
+    [PG_GRAINS] = {"GRAINS", {P_GLVL, P_GIN, P_GOUT, P_GLATCH}, 0, -1},
+    [PG_LFO1] = {"LFO 1", {P_L1RATE, P_L1DEPTH, P_L1WAVE, P_L1DEST}, 0, -1},
+    [PG_LFO2] = {"LFO 2", {P_L2RATE, P_L2DEPTH, P_L2WAVE, P_L2DEST}, 0, -1},
+    [PG_LFO3] = {"LFO 3", {P_L3RATE, P_L3DEPTH, P_L3WAVE, P_L3DEST}, 0, -1},
+    [PG_SWELL] = {"SWELL", {P_SWTIME, P_SWDEPTH, P_FADEIN, P_FADEOUT}, 0, -1},
+    [PG_SETUP] = {"SETUP", {P_MORPH, P_SNAP, P_SYNC, P_CCOUT}, 0, -1},
 };
 /* the parameter on knob i (0..3) of page pg: FX CHAIN's K2..K4 are the mixes of its effects in order */
 static int32_t slot_of(uint32_t pg, uint32_t i)
@@ -67,14 +78,19 @@ static int32_t slot_of(uint32_t pg, uint32_t i)
     return PAGES[pg].slot[i];
 }
 #define FOCUS_ALL 100                     /* the large value: ALGORITHM was turned (all four voices) */
-#define FOCUS_PRESET 101                  /* the large value: the preset's name (PRESETS was turned) */
 
 /* store.c */
+#define NY_USER 10u                       /* user presets: slots 0..9 */
+#define NY_SCENE0 10u                     /* scenes A B C: slots 10..12 */
 static void store_mark(void);
+static uint32_t pr_used(uint32_t k);
+static const int16_t *pr_slot(uint32_t k);
+static int pr_save(uint32_t k);
 
 /* matrix button ids (Felucca panel.c PANEL_DEFAULT, measured on hardware) */
 enum { BT_OCTDN = 0, BT_OCTUP = 1, BT_FX = 2, BT_SCL = 3, BT_ENV = 4, BT_LFO = 5, BT_EDIT = 6, BT_GLO = 7,
        BT_HOME = 8, BT_SAVE = 9, BT_ARP = 10, BT_SEQ = 11, BT_PLAY = 12, BT_REC = 13 };
+static const uint8_t SCENE_BT[3] = {BT_SCL, BT_ARP, BT_SEQ};
 /* matrix encoders: SELECT 0, ALGORITHM 1, K1..K4 2..5, PRESETS 6 */
 enum { EN_SELECT = 0, EN_ALGO = 1, EN_K1 = 2, EN_PRESETS = 6 };
 
@@ -94,23 +110,184 @@ static struct {
     uint32_t vt, vt_ms;                   /* the moods' own time (it slows, stops on FREEZE), its last step */
     int32_t vspeed, vbright, kick;        /* 256 = as drawn; kick: a knob was turned */
     uint32_t trail;                       /* the reverb's light trails: what stays of the last frame, /256 */
-    uint8_t gname;                        /* the key pressed last: its name shows until gname_ms */
-    uint32_t gname_ms;
+    char msg[40];                         /* a line over the mood (a key's layer, a scene) until msg_ms */
+    uint32_t msg_ms;
+    uint8_t msg_hot;                      /* the line in the accent */
+    uint8_t save, save_slot;              /* SAVE: choosing a user slot */
+    uint32_t sc_down[3];                  /* SCL ARP SEQ: when pressed (0: not held) */
+    int8_t sc_on;                         /* the scene recalled last (-1: none) */
+    uint32_t ck_ms[32], ck_n, ck_last;    /* MIDI clock: the last ticks' times */
     uint8_t live;                         /* the main loop runs: the keys are read */
     int32_t wave_gain;                    /* waveform display gain, Q8 */
 } ui;
+
+static char *put_u(char *b, uint32_t v);
+static char *put_s(char *b, const char *s);
+static void say(const char *a, const char *b, uint32_t hot)   /* a line over the mood for 2.5 s */
+{
+    put_s(put_s(ui.msg, a), b);
+    ui.msg_ms = fm1_ms + 2500u;
+    ui.msg_hot = (uint8_t)hot;
+}
+
+/* ------------------------------------------------------------- MIDI CC map (in and out) --- */
+static const uint8_t CCMAP[][3] = {      /* first CC, first parameter, how many */
+    {20, P_LVL1, 12}, {102, P_WAV1, 4}, {106, P_NTYPE, 4}, {110, P_FM1, 4}, {70, P_XTYPE, 4}, {75, P_DTIME, 4},
+    {85, P_RSIZE, 4}, {89, P_ORDER, 1}, {90, P_RSHIM, 1}, {40, P_SUB1, 4}, {44, P_DET1, 4}, {48, P_SWTIME, 4},
+    {52, P_L1RATE, 12}, {14, P_TRANS, 1}, {80, P_MUTE1, 4}, {9, P_GLVL, 1}};
+static int32_t cc_param(uint32_t cc)
+{
+    uint32_t i;
+    for (i = 0; i < sizeof CCMAP / sizeof CCMAP[0]; i++)
+        if (cc >= CCMAP[i][0] && cc < (uint32_t)CCMAP[i][0] + CCMAP[i][2])
+            return CCMAP[i][1] + (int32_t)(cc - CCMAP[i][0]);
+    return -1;
+}
+static int32_t param_cc(int32_t pi)
+{
+    uint32_t i;
+    for (i = 0; i < sizeof CCMAP / sizeof CCMAP[0]; i++)
+        if (pi >= CCMAP[i][1] && pi < CCMAP[i][1] + CCMAP[i][2])
+            return CCMAP[i][0] + (pi - CCMAP[i][1]);
+    return -1;
+}
+static void cc_out(int32_t pi)                 /* CC OUT: a knob turned sends its CC (USB, channel 1) */
+{
+    const ny_param_t *p = &NY_P[pi];
+    int32_t cc = param_cc(pi), v;
+    if (!ny.p[P_CCOUT] || cc < 0)
+        return;
+    v = (ny.p[pi] - p->min) * 127 / (p->max - p->min);
+    midi_out_event(0x0Bu | 0xB0u << 8 | (uint32_t)cc << 16 | (uint32_t)v << 24);
+}
+
+/* ------------------------------------------------------------- MORPH --- */
+/* a new sound (a preset, a scene) glides in over MORPH TIME: amounts, tones, pitches, times slide; choices (waves,
+ * types, targets) change half way. A knob turned meanwhile takes its value out of the glide */
+static struct { int16_t from[P_COUNT], to[P_COUNT]; uint32_t t0, dur, done[(P_COUNT + 31) / 32]; uint8_t on; } mo;
+static int morph_slides(uint32_t i)
+{
+    switch (NY_P[i].fmt) {
+    case FMT_PCT: case FMT_CUT: case FMT_PITCH: case FMT_RSIZE: case FMT_RTONE: case FMT_XTONE: case FMT_DTIME:
+    case FMT_FADE: case FMT_LRATE: case FMT_SEMI:
+        return 1;
+    }
+    return 0;
+}
+static void morph_step(void)
+{
+    uint32_t i, k, el;
+    if (!mo.on)
+        return;
+    el = fm1_ms - mo.t0;
+    k = el >= mo.dur ? 256u : el * 256u / mo.dur;
+    for (i = 0; i < P_COUNT; i++) {
+        if (ny_is_setting(i) || ((mo.done[i >> 5] >> (i & 31u)) & 1u))
+            continue;
+        ny.p[i] = morph_slides(i) ? (int16_t)(mo.from[i] + (mo.to[i] - mo.from[i]) * (int32_t)k / 256)
+                                  : (k >= 128u ? mo.to[i] : mo.from[i]);
+    }
+    if (k >= 256u) {
+        mo.on = 0;
+        store_mark();
+    }
+}
+static void morph_to(const int16_t *v)
+{
+    uint32_t i;
+    for (i = 0; i < P_COUNT; i++) {
+        mo.from[i] = ny.p[i];
+        mo.to[i] = v[i];
+    }
+    for (i = 0; i < (P_COUNT + 31) / 32; i++)
+        mo.done[i] = 0;
+    ny.p[P_MOOD] = v[P_MOOD];                      /* (the mood changes at once) */
+    mo.t0 = fm1_ms;
+    mo.dur = ny.p[P_MORPH] ? NY_GFADE10[ny.p[P_MORPH]] * 100u : 1u;   /* (MORPH at 0: at once) */
+    mo.on = 1;
+    morph_step();
+}
+
+/* ------------------------------------------------------------- presets --- */
+/* the PRESETS list: the 20 factory moods, then the user slots that hold a sound. P_PRESET is the entry: 0..19
+ * factory, 20 + k user slot k */
+static uint32_t pl_count(void)
+{
+    uint32_t n = NY_NPRESET, k;
+    for (k = 0; k < NY_USER; k++)
+        n += pr_used(k);
+    return n;
+}
+static int32_t pl_entry(uint32_t i)
+{
+    uint32_t k;
+    if (i < NY_NPRESET)
+        return (int32_t)i;
+    i -= NY_NPRESET;
+    for (k = 0; k < NY_USER; k++)
+        if (pr_used(k)) {
+            if (!i)
+                return (int32_t)(NY_NPRESET + k);
+            i--;
+        }
+    return 0;
+}
+static uint32_t pl_index(int32_t e)
+{
+    uint32_t i, n = pl_count();
+    for (i = 0; i < n; i++)
+        if (pl_entry(i) == e)
+            return i;
+    return 0;
+}
+static const char *preset_name(int32_t e, char *b)   /* "ARCTIC SPRING", "USER 3" */
+{
+    if (e < (int32_t)NY_NPRESET)
+        return NY_PRESETS[e].name;
+    put_u(put_s(b, "USER "), (uint32_t)(e - (int32_t)NY_NPRESET + 1));
+    return b;
+}
+static void preset_load(int32_t e)
+{
+    int16_t v[P_COUNT];
+    uint32_t i;
+    if (e < (int32_t)NY_NPRESET)
+        ny_preset_values((uint32_t)e, v);
+    else
+        for (i = 0; i < P_COUNT; i++)
+            v[i] = pr_slot((uint32_t)(e - (int32_t)NY_NPRESET))[i];
+    morph_to(v);
+    ny.p[P_PRESET] = (int16_t)e;
+    ui.pr_edited = 0;
+    ui.pr_ms = fm1_ms + 2500u;
+    ui.edit_ms = 0;
+    store_mark();
+}
+static void preset_step(int32_t d)             /* PRESETS: the next in the list (at either end: the same, unedited) */
+{
+    int32_t i = (int32_t)pl_index(ny.p[P_PRESET]) + d, n = (int32_t)pl_count();
+    preset_load(pl_entry((uint32_t)(i < 0 ? 0 : i >= n ? n - 1 : i)));
+}
 
 /* ------------------------------------------------------------- input --- */
 static void param_set(int32_t pi, int32_t v)
 {
     const ny_param_t *p = &NY_P[pi];
     v = v < p->min ? p->min : v > p->max ? p->max : v;
+    mo.done[pi >> 5] |= 1u << (pi & 31);           /* (out of a running MORPH) */
     if (v != ny.p[pi]) {
         ny.p[pi] = (int16_t)v;
         if (!ny_is_setting((uint32_t)pi))
             ui.pr_edited = 1;
         store_mark();                              /* (kept over a power-off, 3 s after the last change) */
+        cc_out(pi);
     }
+}
+static void show(int32_t pi)                   /* the value full screen for 1.6 s */
+{
+    ui.edit_pi = pi;
+    ui.edit_ms = fm1_ms + 1600u;
+    ui.kick = 160;
 }
 
 /* clicks s of a knob on parameter pi, turned dt ms after its last click: the step */
@@ -132,33 +309,98 @@ static void page_go(uint32_t pg)
 
 static void button(uint32_t b)
 {
+    uint32_t s;
+    if (ui.save) {                                 /* SAVE: SAVE again stores; any other button cancels */
+        ui.save = 0;
+        ui.full = 1;
+        if (b == BT_SAVE) {
+            char t[16];
+            if (pr_save(ui.save_slot) == 0) {
+                ny.p[P_PRESET] = (int16_t)(NY_NPRESET + ui.save_slot);
+                ui.pr_edited = 0;
+                store_mark();
+                say("SAVED TO ", preset_name(ny.p[P_PRESET], t), 1);
+            } else {
+                say("NOT SAVED", "", 1);
+            }
+        }
+        return;
+    }
+    for (s = 0; s < 3u; s++)                       /* SCL ARP SEQ: the scenes (tap: recall; hold: store) */
+        if (b == SCENE_BT[s]) {
+            ui.sc_down[s] = fm1_ms | 1u;
+            return;
+        }
     switch (b) {
-    case BT_HOME:                                  /* a group's button: its next page, round; from another group: */
-    case BT_FX:                                    /* back to its page shown last */
-    case BT_LFO: {
-        uint32_t g = b == BT_HOME ? GP_VOICE : b == BT_FX ? GP_FX : GP_LFO;
-        if (pg_group(ui.page) != g)
+    case BT_HOME: case BT_FX: case BT_LFO: case BT_ENV: case BT_EDIT: {   /* a group: its next page, round; */
+        uint32_t g = b == BT_HOME ? GP_VOICE : b == BT_FX ? GP_FX : b == BT_LFO ? GP_LFO : b == BT_ENV ? GP_ENV : GP_SETUP;
+        if (pg_group(ui.page) != g)                /* from another group: back to its page shown last */
             page_go(ui.last[g]);
         else
             page_go(ui.page + 1u >= GP_FIRST[g + 1u] ? GP_FIRST[g] : ui.page + 1u);
         break;
     }
+    case BT_SAVE: {                                /* the slot: this user preset's, else the first empty one */
+        uint32_t k = 0;
+        if (ny.p[P_PRESET] >= (int32_t)NY_NPRESET)
+            k = (uint32_t)(ny.p[P_PRESET] - (int32_t)NY_NPRESET);
+        else
+            while (k + 1u < NY_USER && pr_used(k))
+                k++;
+        ui.save = 1;
+        ui.save_slot = (uint8_t)k;
+        ui.full = 1;
+        break;
+    }
+    case BT_OCTDN:
+    case BT_OCTUP:                                 /* TRANSPOSE a semitone; both: back to 0 */
+        param_set(P_TRANS, (fm1_in.buttons & 3u) == 3u ? 0 : ny.p[P_TRANS] + (b == BT_OCTUP ? 1 : -1));
+        show(P_TRANS);
+        break;
     case BT_GLO: ui.perf ^= 1u; ui.full = 1; break;   /* CLEAN: the mood alone, full screen */
     case BT_PLAY: ny.drone ^= 1u; break;
+    }
+}
+
+static void scenes_poll(uint32_t rel)          /* SCL ARP SEQ: held 0.8 s stores the sound, a tap recalls (MORPH) */
+{
+    static const char *const N[3] = {"SCENE A", "SCENE B", "SCENE C"};
+    uint32_t s;
+    for (s = 0; s < 3u; s++) {
+        if (!ui.sc_down[s])
+            continue;
+        if (fm1_ms - ui.sc_down[s] >= 800u) {
+            ui.sc_down[s] = 0;
+            if (pr_save(NY_SCENE0 + s) == 0) {
+                ui.sc_on = (int8_t)s;
+                say(N[s], " STORED", 1);
+            }
+        } else if ((rel >> SCENE_BT[s]) & 1u) {
+            ui.sc_down[s] = 0;
+            if (pr_used(NY_SCENE0 + s)) {
+                morph_to(pr_slot(NY_SCENE0 + s));
+                ui.pr_edited = 1;
+                ui.sc_on = (int8_t)s;
+                say(N[s], "", 1);
+            } else {
+                say(N[s], " EMPTY: HOLD TO STORE", 0);
+            }
+        }
     }
 }
 
 /* the keys: grain layers. HOLD: on while held; LATCH: a press turns it on or off */
 static void key_down(uint32_t k)
 {
+    char t[20];
     if (k >= GR_KEYS)
         return;
     if (ny.p[P_GLATCH])
         ny.gkeys ^= 1u << k;
     else
         ny.gkeys |= 1u << k;
-    ui.gname = (uint8_t)k;
-    ui.gname_ms = fm1_ms + 2500u;
+    put_s(put_u(put_s(t, "KEY "), k + 1u), (ny.gkeys >> k) & 1u ? "  +  " : "  -  ");
+    say(t, NY_CLOUD[k].name, (ny.gkeys >> k) & 1u);
 }
 static void key_up(uint32_t k)
 {
@@ -166,27 +408,23 @@ static void key_up(uint32_t k)
         ny.gkeys &= ~(1u << k);
 }
 
-static void preset_go(int32_t k)
-{
-    k = k < 0 ? 0 : k >= (int32_t)NY_NPRESET ? (int32_t)NY_NPRESET - 1 : k;
-    ny_preset_apply((uint32_t)k);
-    ui.pr_edited = 0;
-    store_mark();
-}
-
 /* a CC (0..127) onto parameter pi's whole range */
 static void cc_set(int32_t pi, uint32_t v)
 {
     const ny_param_t *p = &NY_P[pi];
+    int32_t was;
     if (pi < 0)
         return;
+    was = ny.p[P_CCOUT];                           /* (a CC in is not echoed out) */
+    ny.p[P_CCOUT] = 0;
     param_set(pi, p->min + ((int32_t)v * (p->max - p->min) + 63) / 127);
+    ny.p[P_CCOUT] = (int16_t)was;
 }
 
-/* MIDI in, USB and the TRS jack alike (one queue, bsp usb.c), any channel. Notes do nothing (a drone).
- *   CC 16-19 the shown page's K1-K4, 20-23 LEVEL 1-4, 24-27 TONE 1-4, 28-31 PITCH 1-4, 102-105 WAVE 1-4,
- *   106-109 NOISE type, level, tone, motion, 110-113 CROSS FM 1-4, 70-73 DRIVE type, drive, tone, mix,
- *   75-78 DELAY time, feedback, mod, mix, 85-88 REVERB size, tone, mod, mix, 89 FX CHAIN order; START / STOP and CC 120 / 123: the drone on / off */
+/* MIDI in, USB and the TRS jack alike (one queue, bsp usb.c), any channel:
+ *   notes F3..G5: the keys' grain layers; program change: the PRESETS list; CC 16-19 the shown page's K1-K4 and
+ *   the CCMAP above (the same numbers go out with CC OUT); clock (F8): MIDI CLOCK SYNC; START / CONTINUE: the drone
+ *   on (and the LFOs from the top), STOP and CC 120 / 123: off */
 static void midi_poll(void)
 {
     if (midi_in_overflow) {                        /* a broken stream: drop it */
@@ -196,22 +434,33 @@ static void midi_poll(void)
     }
     while (mi_r != mi_w) {
         uint32_t pkt = midi_in_q[mi_r % MQ], st = (pkt >> 8) & 0xF0u, b0 = (pkt >> 8) & 0xFFu;
-        uint32_t d1 = (pkt >> 16) & 0x7Fu, d2 = pkt >> 24 & 0x7Fu;
+        uint32_t d1 = (pkt >> 16) & 0x7Fu, d2 = pkt >> 24 & 0x7Fu, t = midi_in_ms[mi_r % MQ];
         mi_r++;
+        if (b0 == 0xF8u) {                         /* MIDI clock, 24 a beat: the tempo over the last beat */
+            ui.ck_ms[ui.ck_n++ & 31u] = t;
+            ui.ck_last = t;
+            if (ui.ck_n > 24u) {
+                uint32_t dt = t - ui.ck_ms[(ui.ck_n - 25u) & 31u], q;
+                if (dt >= 100u && dt <= 3000u) {   /* 20 .. 600 BPM */
+                    q = dt * NY_FS / 1000u;
+                    ny.spq = ny.spq && (q > ny.spq ? q - ny.spq : ny.spq - q) < ny.spq / 8u ? (ny.spq * 3u + q) / 4u : q;
+                }
+            }
+            continue;
+        }
         if (b0 == 0xFAu || b0 == 0xFBu) {          /* START, CONTINUE */
             ny.drone = 1;
+            if (b0 == 0xFAu)
+                ny.clk_start++;
             continue;
         }
         if (b0 == 0xFCu) {                         /* STOP */
             ny.drone = 0;
             continue;
         }
-        if (st == 0xC0u) {                         /* program change: preset d1 + 1 */
-            if (d1 < NY_NPRESET) {
-                preset_go((int32_t)d1);
-                ui.pr_ms = fm1_ms + 2500u;
-                ui.edit_ms = 0;
-            }
+        if (st == 0xC0u) {                         /* program change: the PRESETS list */
+            if (d1 < pl_count())
+                preset_load(pl_entry(d1));
             continue;
         }
         if (st == 0x90u && d2 && d1 >= 53u) {      /* notes F3 .. G5: the keys' layers */
@@ -226,32 +475,17 @@ static void midi_poll(void)
             continue;
         if (d1 >= 16u && d1 <= 19u)
             cc_set(slot_of(ui.page, d1 - 16u), d2);
-        else if (d1 >= 20u && d1 <= 31u)
-            cc_set((int32_t)(P_LVL1 + d1 - 20u), d2);   /* (LEVEL, TONE, PITCH are in that order) */
-        else if (d1 >= 102u && d1 <= 105u)
-            cc_set((int32_t)(P_WAV1 + d1 - 102u), d2);
-        else if (d1 >= 106u && d1 <= 109u)
-            cc_set((int32_t)(P_NTYPE + d1 - 106u), d2);
-        else if (d1 >= 110u && d1 <= 113u)
-            cc_set((int32_t)(P_FM1 + d1 - 110u), d2);
-        else if (d1 >= 70u && d1 <= 73u)
-            cc_set((int32_t)(P_XTYPE + d1 - 70u), d2);
-        else if (d1 >= 75u && d1 <= 78u)
-            cc_set((int32_t)(P_DTIME + d1 - 75u), d2);
-        else if (d1 >= 85u && d1 <= 88u)
-            cc_set((int32_t)(P_RSIZE + d1 - 85u), d2);
-        else if (d1 == 89u)
-            cc_set(P_ORDER, d2);
         else if (d1 == 120u || d1 == 123u) {
             ny.drone = 0;
             ny.gkeys = 0;
-        }
+        } else
+            cc_set(cc_param(d1), d2);
     }
 }
 
 static void ui_poll(void)                      /* buttons, knobs, MIDI: often, also while the screen sends */
 {
-    uint32_t i, rel = 0, pressed, keys = fm1_in.notes, d = keys ^ ui.keys;
+    uint32_t i, rel = 0, pressed, keys = fm1_in.notes, d = keys ^ ui.keys, rec = (fm1_in.buttons >> BT_REC) & 1u;
     for (i = 0; d && i < GR_KEYS; i++)             /* the keys: grain layers */
         if ((d >> i) & 1u) {
             if ((keys >> i) & 1u)
@@ -264,49 +498,65 @@ static void ui_poll(void)                      /* buttons, knobs, MIDI: often, a
     for (i = 0; i < 14u; i++)
         if ((pressed >> i) & 1u)
             button(i);
+    scenes_poll(rel);
+    if (ny.spq && fm1_ms - ui.ck_last > 600u) {    /* the clock stopped: free running again */
+        ny.spq = 0;
+        ui.ck_n = 0;
+    }
     for (i = 0; i < FM1_NENC; i++) {
         int32_t s = fm1_enc_take(i), pi, k;
         uint32_t now = fm1_ms, dt;
         const page_t *pg = &PAGES[ui.page];
         if (!s)
             continue;
+        if (ui.save) {                             /* SAVE: K1 or PRESETS choose the slot */
+            if (i == EN_K1 || i == EN_PRESETS) {
+                k = (int32_t)ui.save_slot + (s > 0 ? 1 : -1);
+                ui.save_slot = (uint8_t)(k < 0 ? 0 : k >= (int32_t)NY_USER ? NY_USER - 1u : (uint32_t)k);
+            }
+            continue;
+        }
         if (i == EN_SELECT) {                      /* SELECT: the pages, one a click */
             int32_t n = (int32_t)ui.page + (s > 0 ? 1 : -1);
             page_go((uint32_t)(n < 0 ? 0 : n >= PG_COUNT ? PG_COUNT - 1 : n));
             continue;
         }
         if (i == EN_PRESETS) {                     /* the presets, one a click, loaded as they come */
-            preset_go(ny.p[P_PRESET] + (s > 0 ? 1 : -1));   /* (at either end: the preset again, unedited) */
-            ui.pr_ms = fm1_ms + 2500u;
-            ui.edit_ms = 0;
+            preset_step(s > 0 ? 1 : -1);
             continue;
         }
         dt = now - ui.enc_ms[i];
         ui.enc_ms[i] = now;
-        if (i == EN_ALGO) {                        /* ALL: the four voices together */
-            if (!pg->voices)
-                continue;
-            if (ui.page == PG_WAVE) {              /* the next wave for all four */
-                int32_t w = ny.p[P_WAV1] + (s > 0 ? 1 : -1);
-                for (k = 0; k < 4; k++)
-                    param_set(P_WAV1 + k, w);
-            } else {
-                int32_t d = accel(slot_of(ui.page, 0), s, dt);
-                for (k = 0; k < 4; k++)
-                    param_set(slot_of(ui.page, k), ny.p[slot_of(ui.page, k)] + d);
+        if (rec && i >= EN_K1 && i < EN_K1 + 4) {  /* REC held: K1..K4 mute (left) or unmute (right) a voice */
+            pi = P_MUTE1 + (int32_t)(i - EN_K1);
+            param_set(pi, s < 0);
+            show(pi);
+            continue;
+        }
+        if (i == EN_ALGO) {
+            if (pg->voices) {                      /* ALL: the four voices together */
+                if (ui.page == PG_WAVE) {          /* (WAVE: the next wave for all four) */
+                    int32_t w = ny.p[P_WAV1] + (s > 0 ? 1 : -1);
+                    for (k = 0; k < 4; k++)
+                        param_set(P_WAV1 + k, w);
+                } else {
+                    int32_t dd = accel(slot_of(ui.page, 0), s, dt);
+                    for (k = 0; k < 4; k++)
+                        param_set(slot_of(ui.page, (uint32_t)k), ny.p[slot_of(ui.page, (uint32_t)k)] + dd);
+                }
+                show(FOCUS_ALL);
+            } else if (pg->alg >= 0) {             /* a page's fifth value (REVERB: SHIMMER) */
+                param_set(pg->alg, ny.p[pg->alg] + accel(pg->alg, s, dt));
+                show(pg->alg);
             }
-            ui.edit_pi = FOCUS_ALL;
-            ui.edit_ms = now + 1600u;
-            ui.kick = 160;
             continue;
         }
         pi = slot_of(ui.page, i - EN_K1);
         param_set(pi, ny.p[pi] + accel(pi, s, dt));
-        ui.edit_pi = pi;
-        ui.edit_ms = now + 1600u;
-        ui.kick = 160;
+        show(pi);
     }
     midi_poll();
+    morph_step();
 }
 static void gfx_poll(void)                     /* (not before the main loop: the splash is sent before the scan runs) */
 {
@@ -329,16 +579,26 @@ static void led_set(uint32_t id, uint32_t m)
             }
 }
 
-/* the buttons with a job glow; the one that is on is lit; PLAY breathes while the drone is stopped */
+/* every button has a job: it glows; on (its pages, PLAY, a stored scene, a transpose, a mute) it is lit; PLAY
+ * breathes while the drone is stopped, SAVE while it waits for the second press */
 static void ui_leds(void)
 {
     uint32_t i, g = pg_group(ui.page);
     for (i = 0; i < 14u; i++) {
-        uint32_t m = LED_OFF;
+        uint32_t m = LED_DIM;
         switch (i) {
         case BT_HOME: m = g == GP_VOICE ? LED_ON : LED_DIM; break;
         case BT_FX: m = g == GP_FX ? LED_ON : LED_DIM; break;
         case BT_LFO: m = g == GP_LFO ? LED_ON : LED_DIM; break;
+        case BT_ENV: m = g == GP_ENV ? LED_ON : LED_DIM; break;
+        case BT_EDIT: m = g == GP_SETUP ? LED_ON : LED_DIM; break;
+        case BT_SAVE: m = ui.save ? LED_BREATH : LED_DIM; break;
+        case BT_SCL: m = pr_used(NY_SCENE0) ? LED_ON : LED_DIM; break;
+        case BT_ARP: m = pr_used(NY_SCENE0 + 1u) ? LED_ON : LED_DIM; break;
+        case BT_SEQ: m = pr_used(NY_SCENE0 + 2u) ? LED_ON : LED_DIM; break;
+        case BT_OCTDN: m = ny.p[P_TRANS] < 0 ? LED_ON : LED_DIM; break;
+        case BT_OCTUP: m = ny.p[P_TRANS] > 0 ? LED_ON : LED_DIM; break;
+        case BT_REC: m = ny.p[P_MUTE1] | ny.p[P_MUTE2] | ny.p[P_MUTE3] | ny.p[P_MUTE4] ? LED_ON : LED_DIM; break;
         case BT_PLAY: m = ny.drone ? LED_ON : LED_BREATH; break;
         case BT_GLO: m = ui.perf ? LED_ON : LED_DIM; break;
         }
@@ -437,14 +697,30 @@ static void value_text_v(int32_t pi, int32_t v, char *num, char *unit, uint32_t 
     case FMT_XTONE: hz_text(num, unit, NY_XTONE_HZ[v] * 10u, brief); break;
     case FMT_DTIME: {
         uint32_t m10 = NY_DT_MS10[v];
+        if (ny_synced()) {
+            put_s(num, NY_DDIV_NAME[(uint32_t)v * NY_DDIV_N / 128u]);
+            break;
+        }
         if (m10 >= 10000u) { put_fix(num, m10, 10000u, 2u); put_s(unit, brief ? "s" : " s"); }
         else { put_u(num, (m10 + 5u) / 10u); put_s(unit, brief ? "ms" : " ms"); }
         break;
     }
     case FMT_FADE: put_fix(num, NY_GFADE10[v], 10u, NY_GFADE10[v] >= 100u ? 0u : 1u); put_s(unit, brief ? "s" : " s"); break;
     case FMT_LATCH: put_s(num, v ? "LATCH" : "HOLD"); break;
+    case FMT_SEMI:
+        if (v > 0) *num++ = '+'; else if (v < 0) { *num++ = '-'; v = -v; }
+        put_u(num, (uint32_t)v);
+        put_s(unit, brief ? "st" : " st");
+        break;
+    case FMT_MUTE: put_s(num, v ? "MUTED" : "ON"); break;
+    case FMT_SNAP: put_s(num, brief ? NY_SNAP_BRIEF[v] : NY_SNAP_NAME[v]); break;
+    case FMT_ONOFF: put_s(num, v ? "ON" : "OFF"); break;
     case FMT_LRATE: {
         uint32_t h = NY_LFO_HZ100[v];
+        if (ny_synced()) {                         /* MIDI CLOCK: a note division */
+            put_s(num, NY_LDIV_NAME[(uint32_t)v >> 3]);
+            break;
+        }
         if (h < 100u) put_fix(num, h, 100u, 2u);
         else if (h < 1000u) put_fix(num, h, 100u, 1u);
         else put_u(num, (h + 50u) / 100u);
@@ -501,7 +777,8 @@ static const char *tiny_label(uint32_t pg, uint32_t i)
         [PG_NOISE] = {"TYPE", "LEVEL", "TONE", "MOTION"}, [PG_REVERB] = {"SIZE", "TONE", "MOD", "MIX"},
         [PG_DELAY] = {"TIME", "FDBK", "MOD", "MIX"}, [PG_DRIVE] = {"TYPE", "DRIVE", "TONE", "MIX"},
         [PG_GRAINS] = {"LEVEL", "IN", "OUT", "KEYS"}, [PG_LFO1] = {"RATE", "DEPTH", "WAVE", "TARGET"},
-        [PG_LFO2] = {"RATE", "DEPTH", "WAVE", "TARGET"}, [PG_LFO3] = {"RATE", "DEPTH", "WAVE", "TARGET"}};
+        [PG_LFO2] = {"RATE", "DEPTH", "WAVE", "TARGET"}, [PG_LFO3] = {"RATE", "DEPTH", "WAVE", "TARGET"},
+        [PG_SWELL] = {"SWELL", "DEPTH", "FADE IN", "OUT"}, [PG_SETUP] = {"MORPH", "TUNING", "SYNC", "CC OUT"}};
     if (PAGES[pg].voices)
         return V[i];
     if (pg == PG_CHAIN)
@@ -524,13 +801,18 @@ static void draw_top(void)
         gfx_fill(x, 11, 6, 1, C_DIM); gfx_fill(x, 16, 6, 1, C_DIM);
         gfx_fill(x, 11, 1, 6, C_DIM); gfx_fill(x + 5, 11, 1, 6, C_DIM);
     }
-    q = t;
-    if (ny.p[P_PRESET] < 9)
-        *q++ = '0';
-    q = put_u(q, (uint32_t)ny.p[P_PRESET] + 1u);
-    put_s(q, ui.pr_edited ? "*" : "");
-    x = 240 - 12 - gfx_text_w(&F_LABEL, NY_PRESETS[ny.p[P_PRESET]].name);
-    gfx_text(x, 9, &F_LABEL, NY_PRESETS[ny.p[P_PRESET]].name, C_INK);
+    {
+        char nb[16];
+        const char *nm = preset_name(ny.p[P_PRESET], nb);
+        uint32_t li = pl_index(ny.p[P_PRESET]) + 1u;
+        q = t;
+        if (li < 10u)
+            *q++ = '0';
+        q = put_u(q, li);
+        put_s(q, ui.pr_edited ? "*" : "");
+        x = 240 - 12 - gfx_text_w(&F_LABEL, nm);
+        gfx_text(x, 9, &F_LABEL, nm, C_INK);
+    }
     gfx_text(x - 6 - gfx_text_w(&F_LABEL, t), 9, &F_LABEL, t, C_ACC);
     gfx_fill(12, Y_TOP - 2, 216, 1, C_RULE);
 }
@@ -545,8 +827,17 @@ static void draw_bottom(void)
     put_u(q, (uint32_t)(GP_FIRST[pg_group(ui.page) + 1u] - GP_FIRST[pg_group(ui.page)]));
     nw = gfx_text_w(&F_LABEL, n);
     gfx_text(12, Y_BOT + 1, &F_LABEL, PAGES[ui.page].tag, C_ACC);
+    if (PAGES[ui.page].alg >= 0) {                 /* the page's fifth value (ALGORITHM), on the rule: "SHIMMER 30%" */
+        char an[16], au[8], at[40];
+        int32_t aw;
+        value_text(PAGES[ui.page].alg, an, au, 1);
+        put_s(put_s(put_s(put_s(at, NY_P[PAGES[ui.page].alg].brief), " "), an), au);
+        aw = gfx_text_w(&F_LABEL, at);
+        gfx_text(228 - nw - 10 - aw, Y_BOT + 1, &F_LABEL, at, C_DIM);
+        nw += aw + 10;
+    }
     gfx_fill(12 + tw + 6, Y_BOT + 7, 216 - tw - nw - 12, 1, C_RULE);
-    gfx_text(228 - nw, Y_BOT + 1, &F_LABEL, n, C_DIM);
+    gfx_text(228 - (gfx_text_w(&F_LABEL, n)), Y_BOT + 1, &F_LABEL, n, C_DIM);
     for (i = 0; i < 4u; i++) {
         char num[16], unit[8];
         int32_t pi = slot_of(ui.page, i), x = 12 + (int32_t)i * 56;
@@ -566,28 +857,26 @@ static void draw_mood(int32_t y0, int32_t y1)
     else
         gfx_fill(0, y0, 240, y1 - y0, C_BG);
     gfx_amul = (uint32_t)ui.vbright;
-    scene_draw((uint32_t)ny.p[P_PRESET], y0, y1, (int32_t)(ui.vt & 0xFFFFFFu), ui.lvl + ui.kick);
+    scene_draw((uint32_t)ny.p[P_MOOD], y0, y1, (int32_t)(ui.vt & 0xFFFFFFu), ui.lvl + ui.kick);
     gfx_amul = 256;
     if (now < ui.pr_ms) {
-        char t[16], *q = t;
-        const char *nm = NY_PRESETS[ny.p[P_PRESET]].name;
-        if (ny.p[P_PRESET] < 9)
+        char t[16], nb[16], *q = t;
+        const char *nm = preset_name(ny.p[P_PRESET], nb);
+        uint32_t li = pl_index(ny.p[P_PRESET]), n = pl_count();
+        if (li < 9u)
             *q++ = '0';
-        q = put_u(q, (uint32_t)ny.p[P_PRESET] + 1u);
+        q = put_u(q, li + 1u);
         q = put_s(q, " / ");
-        put_u(q, NY_NPRESET);
+        put_u(q, n);
         gfx_fill(0, y1 - 46, 240, 44, C_BG);
         text_mid(y1 - 42, &F_WIDE, nm, C_INK);
         text_mid(y1 - 18, &F_LABEL, t, C_ACC);
-        gfx_text(10, (y0 + y1) / 2 - 12, &F_MID, "<", ny.p[P_PRESET] ? C_DIM : C_RULE);
-        gfx_text(218, (y0 + y1) / 2 - 12, &F_MID, ">", ny.p[P_PRESET] + 1 < (int32_t)NY_NPRESET ? C_DIM : C_RULE);
+        gfx_text(10, (y0 + y1) / 2 - 12, &F_MID, "<", li ? C_DIM : C_RULE);
+        gfx_text(218, (y0 + y1) / 2 - 12, &F_MID, ">", li + 1u < n ? C_DIM : C_RULE);
     }
-    if (now < ui.gname_ms) {
-        char t[32];
-        uint32_t on = (ny.gkeys >> ui.gname) & 1u;
-        put_s(put_s(put_u(put_s(t, "KEY "), ui.gname + 1u), on ? "  +  " : "  -  "), NY_CLOUD[ui.gname].name);
+    if (now < ui.msg_ms) {                         /* a key's layer, a scene, a save */
         gfx_fill(0, y0 + 2, 240, 18, C_BG);
-        text_mid(y0 + 5, &F_LABEL, t, on ? C_ACC : C_DIM);
+        text_mid(y0 + 5, &F_LABEL, ui.msg, ui.msg_hot ? C_ACC : C_DIM);
     }
 }
 
@@ -604,6 +893,11 @@ static void edit_titles(int32_t pi, int32_t all, char *who, char *what)
     if (pi == P_ORDER) {
         put_s(who, "FX CHAIN");
         put_s(what, "ORDER");
+        return;
+    }
+    if (pi == P_TRANS || pi == P_SNAP) {
+        put_s(who, l);
+        what[0] = 0;
         return;
     }
     if (pi >= P_FM1 && pi <= P_FM4) {
@@ -719,6 +1013,27 @@ static void draw_edit(void)
     }
 }
 
+/* SAVE: which user slot (K1 or PRESETS), SAVE again stores it, any other button cancels */
+static void draw_save(void)
+{
+    char t[16];
+    gfx_fill(0, 0, 240, 240, C_BG);
+    gfx_text(16, 16, &F_WIDE, "SAVE", C_ACC);
+    gfx_text(240 - 16 - gfx_text_w(&F_LABEL, "USER PRESET"), 19, &F_LABEL, "USER PRESET", C_INK);
+    put_u(put_s(t, "USER "), ui.save_slot + 1u);
+    text_mid(70, &F_BIG, t, C_INK);
+    text_mid(126, &F_WIDE, pr_used(ui.save_slot) ? "REPLACES" : "EMPTY", pr_used(ui.save_slot) ? C_ACC : C_DIM);
+    {                                              /* the ten slots as dots: filled = used, the chosen one large */
+        uint32_t k;
+        for (k = 0; k < NY_USER; k++) {
+            int32_t x = 120 - 81 + (int32_t)k * 18, on = k == ui.save_slot, sz = on ? 8 : 4;
+            gfx_fill(x - sz / 2, 160 - sz / 2, sz, sz, on ? C_ACC : pr_used(k) ? C_DIM : C_RULE);
+        }
+    }
+    text_mid(184, &F_LABEL, "K1  CHOOSE THE SLOT", C_DIM);
+    text_mid(200, &F_LABEL, "SAVE  STORE      OTHER  CANCEL", C_DIM);
+}
+
 /* the signature of what a band shows: redrawn and sent only when it changes */
 static void band_sig(uint32_t b, char *s)
 {
@@ -736,6 +1051,10 @@ static void band_sig(uint32_t b, char *s)
             p = put_s(p, num);
             *p++ = '|';
         }
+    } else if (ui.save) {                          /* the SAVE view */
+        *p++ = 'S';
+        *p++ = (char)('a' + ui.save_slot);
+        *p++ = (char)('0' + pr_used(ui.save_slot));
     } else {                                       /* the edit view */
         int32_t pi = ui.edit_pi == FOCUS_ALL ? slot_of(ui.page, 0) : ui.edit_pi;
         *p++ = (char)('a' + (ui.edit_pi == FOCUS_ALL ? 50 : pi));
@@ -768,18 +1087,22 @@ static void vis_update(void)
     uint32_t k, now = fm1_ms, dt = now - ui.vt_ms;
     int32_t freeze = ny.p[P_RSIZE] >= 100 && ny.p[P_RMIX] > 0, sp, br, tr;
     for (k = 0; k < 4u; k++) {
-        int32_t l = ny_level_q15(ny.p[P_LVL1 + k]) >> 7;                     /* 0..256 */
+        /* (as the sound has them now: the LFOs' movement included, a muted voice flat) */
+        int32_t lv = ny_modv(ny_modv(ny.p[P_LVL1 + k], T_LVLALL, 50, 0, 100), T_LVL1 + k, 50, 0, 100);
+        int32_t tn = ny_modv(ny_modv(ny.p[P_TONE1 + k], T_TONEALL, 64, 0, 127), T_TONE1 + k, 64, 0, 127);
+        int32_t pt = ny.p[P_PIT1 + k] + ny.p[P_TRANS] * NY_PIT_UNIT + (((ny_mod[T_PITALL] + ny_mod[T_PIT1 + k]) >> 4) * 384 >> 11);
+        int32_t l = ny.p[P_MUTE1 + k] ? 0 : ny_level_q15(lv) >> 7;          /* 0..256 */
         vis.vlvl[k] = l;
-        vis.vbr[k] = ((96 + l) * (170 + ny.p[P_TONE1 + k])) >> 8;          /* (TONE 0..127): ~256 at 60 %, 100 */
-        vis.freqk[k] = 150 + (ny.p[P_PIT1 + k] - NY_PIT_MIN) * 260 / (NY_PIT_MAX - NY_PIT_MIN);
+        vis.vbr[k] = ((96 + l) * (170 + tn)) >> 8;                          /* (TONE 0..127): ~256 at 60 %, 100 */
+        vis.freqk[k] = ny_clamp(150 + (pt - NY_PIT_MIN) * 260 / (NY_PIT_MAX - NY_PIT_MIN), 100, 500);
         vis.shape[k] = (uint8_t)ny.p[P_WAV1 + k];
-        vis.wob[k] = ny.p[P_FM1 + k] * 256 / 100;
+        vis.wob[k] = ny_modv(ny.p[P_FM1 + k], T_FMALL, 50, 0, 100) * 256 / 100;
     }
     vis.jag = ny.p[P_XMIX] * ny.p[P_XDRV] / 100;                             /* 0..100 */
     vis.jq = (ny.p[P_XTYPE] == X_CRUSH || ny.p[P_XTYPE] == X_DECIM) ? 1 + vis.jag / 12 : 0;
     if (vis.jq)
         vis.jag /= 3;
-    vis.dust = ny.p[P_NLVL];
+    vis.dust = ny_modv(ny.p[P_NLVL], T_NLVL, 50, 0, 100);
     vis.ntype = ny.p[P_NTYPE];
     vis.nmot = ny.p[P_NMOT];
     vis.echo = ny.p[P_DMIX];
@@ -809,6 +1132,18 @@ static void ui_frame(void)
     m = 256 + ny_clamp(m / 64 / 24, 0, 200);
     ui.lvl += (m - ui.lvl) / 4;
     vis_update();
+    if (ui.save) {                                 /* SAVE: the slot, full screen */
+        if (!ui.was_edit)
+            ui.full = 1;
+        ui.was_edit = 1;
+        if (band_changed(2)) {
+            draw_save();
+            gfx_flush_rows(0, 240);
+        }
+        ui.full = 0;
+        ui.frames++;
+        return;
+    }
     if (now < ui.edit_ms) {                        /* a knob turned: its value full screen */
         if (!ui.was_edit)
             ui.full = 1;
@@ -852,6 +1187,9 @@ static void ui_init(void)
     ui.lvl = 256;
     ui.last[GP_FX] = PG_REVERB;
     ui.last[GP_LFO] = PG_LFO1;
+    ui.last[GP_ENV] = PG_SWELL;
+    ui.last[GP_SETUP] = PG_SETUP;
+    ui.sc_on = -1;
     ui.vspeed = 256;
     ui.vbright = 256;
 }

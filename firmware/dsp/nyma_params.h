@@ -20,6 +20,14 @@ enum {
     P_L1RATE, P_L1DEPTH, P_L1WAVE, P_L1DEST, /* LFO 1..3 */
     P_L2RATE, P_L2DEPTH, P_L2WAVE, P_L2DEST,
     P_L3RATE, P_L3DEPTH, P_L3WAVE, P_L3DEST,
+    P_SUB1, P_SUB2, P_SUB3, P_SUB4,          /* SUB: a sine an octave below each voice */
+    P_DET1, P_DET2, P_DET3, P_DET4,          /* DETUNE: a second oscillator per voice, detuned */
+    P_SWTIME, P_SWDEPTH, P_FADEIN, P_FADEOUT,/* SWELL (ENV): the tone opening with PLAY; PLAY's fades */
+    P_RSHIM,                                 /* REVERB shimmer (ALGORITHM on the REVERB page) */
+    P_TRANS,                                 /* transpose (OCT- / OCT+), semitones */
+    P_MUTE1, P_MUTE2, P_MUTE3, P_MUTE4,      /* voice mutes (REC + K1..K4) */
+    P_MORPH, P_SNAP, P_SYNC, P_CCOUT,        /* SETUP (EDIT): settings */
+    P_MOOD,                                  /* the mood (animation) of the sound: the factory preset it came from */
     P_COUNT
 };
 
@@ -27,6 +35,7 @@ enum { W_SINE, W_TRI, W_SAW, W_SQR, W_PULSE, W_NARROW, W_FOLD, W_COUNT };
 enum { N_WHITE, N_PINK, N_BROWN, N_WIND, N_CRACKLE, N_DIGI, N_COUNT };
 enum { X_SOFT, X_HARD, X_FOLD, X_FUZZ, X_CRUSH, X_DECIM, X_COUNT };   /* drive types */
 enum { FX_REV, FX_DLY, FX_DRV };
+enum { SN_FREE, SN_SEMI, SN_JUST, SN_COUNT };                          /* TUNING */
 enum { LW_SINE, LW_TRI, LW_SAWUP, LW_SAWDN, LW_SQR, LW_STEP, LW_DRIFT, LW_COUNT };   /* LFO waves */
 enum { T_PITALL, T_PIT1, T_PIT2, T_PIT3, T_PIT4, T_LVLALL, T_LVL1, T_LVL2, T_LVL3, T_LVL4,   /* LFO targets */
        T_TONEALL, T_TONE1, T_TONE2, T_TONE3, T_TONE4, T_FMALL, T_NLVL, T_NTONE, T_RMIX, T_DTIME, T_DMIX, T_XDRV,
@@ -51,6 +60,10 @@ enum {                       /* how a value reads on the screen */
     FMT_LATCH,               /* 0 HOLD, 1 LATCH */
     FMT_LRATE,               /* 0..127 -> "0.18 Hz" */
     FMT_LWAVE, FMT_LDEST,    /* names */
+    FMT_SEMI,                /* -24..24 -> "+3 st" */
+    FMT_MUTE,                /* 0 ON, 1 MUTED */
+    FMT_SNAP,                /* FREE, SEMITONES, JUST */
+    FMT_ONOFF,               /* 0 OFF, 1 ON */
 };
 
 typedef struct {
@@ -104,7 +117,7 @@ static const ny_param_t NY_P[P_COUNT] = {
     [P_GIN] = {"GRAINS FADE IN", "FADE IN", 0, 100, 64, FMT_FADE, 0},
     [P_GOUT] = {"GRAINS FADE OUT", "FADE OUT", 0, 100, 74, FMT_FADE, 0},
     [P_GLATCH] = {"KEYS", "KEYS", 0, 1, 0, FMT_LATCH, 1},
-    [P_PRESET] = {"PRESET", "PRESET", 0, 19, 0, FMT_PCT, 1},   /* (max = NY_NPRESET - 1) */
+    [P_PRESET] = {"PRESET", "PRESET", 0, 29, 0, FMT_PCT, 1},   /* 0..19 factory, 20..29 user slot 1..10 */
     [P_L1RATE] = {"LFO 1 RATE", "RATE", 0, 127, 40, FMT_LRATE, 0},
     [P_L1DEPTH] = {"LFO 1 DEPTH", "DEPTH", 0, 100, 0, FMT_PCT, 0},
     [P_L1WAVE] = {"LFO 1 WAVE", "WAVE", 0, LW_COUNT - 1, LW_SINE, FMT_LWAVE, 1},
@@ -117,7 +130,43 @@ static const ny_param_t NY_P[P_COUNT] = {
     [P_L3DEPTH] = {"LFO 3 DEPTH", "DEPTH", 0, 100, 0, FMT_PCT, 0},
     [P_L3WAVE] = {"LFO 3 WAVE", "WAVE", 0, LW_COUNT - 1, LW_DRIFT, FMT_LWAVE, 1},
     [P_L3DEST] = {"LFO 3 TARGET", "TARGET", 0, T_COUNT - 1, T_LVLALL, FMT_LDEST, 1},
+    [P_SUB1] = {"VOICE 1 SUB", "VOICE 1", 0, 100, 0, FMT_PCT, 0},
+    [P_SUB2] = {"VOICE 2 SUB", "VOICE 2", 0, 100, 0, FMT_PCT, 0},
+    [P_SUB3] = {"VOICE 3 SUB", "VOICE 3", 0, 100, 0, FMT_PCT, 0},
+    [P_SUB4] = {"VOICE 4 SUB", "VOICE 4", 0, 100, 0, FMT_PCT, 0},
+    [P_DET1] = {"VOICE 1 DETUNE", "VOICE 1", 0, 100, 0, FMT_PCT, 0},
+    [P_DET2] = {"VOICE 2 DETUNE", "VOICE 2", 0, 100, 0, FMT_PCT, 0},
+    [P_DET3] = {"VOICE 3 DETUNE", "VOICE 3", 0, 100, 0, FMT_PCT, 0},
+    [P_DET4] = {"VOICE 4 DETUNE", "VOICE 4", 0, 100, 0, FMT_PCT, 0},
+    [P_SWTIME] = {"SWELL TIME", "TIME", 0, 100, 74, FMT_FADE, 0},
+    [P_SWDEPTH] = {"SWELL DEPTH", "DEPTH", 0, 100, 0, FMT_PCT, 0},
+    [P_FADEIN] = {"PLAY FADE IN", "FADE IN", 0, 100, 32, FMT_FADE, 0},
+    [P_FADEOUT] = {"PLAY FADE OUT", "FADE OUT", 0, 100, 54, FMT_FADE, 0},
+    [P_RSHIM] = {"REVERB SHIMMER", "SHIMMER", 0, 100, 0, FMT_PCT, 0},
+    [P_TRANS] = {"TRANSPOSE", "TRANSPOSE", -24, 24, 0, FMT_SEMI, 1},
+    [P_MUTE1] = {"VOICE 1 MUTE", "V1 MUTE", 0, 1, 0, FMT_MUTE, 1},
+    [P_MUTE2] = {"VOICE 2 MUTE", "V2 MUTE", 0, 1, 0, FMT_MUTE, 1},
+    [P_MUTE3] = {"VOICE 3 MUTE", "V3 MUTE", 0, 1, 0, FMT_MUTE, 1},
+    [P_MUTE4] = {"VOICE 4 MUTE", "V4 MUTE", 0, 1, 0, FMT_MUTE, 1},
+    [P_MORPH] = {"MORPH TIME", "MORPH", 0, 100, 60, FMT_FADE, 0},
+    [P_SNAP] = {"TUNING", "TUNING", 0, SN_COUNT - 1, SN_FREE, FMT_SNAP, 1},
+    [P_SYNC] = {"MIDI CLOCK SYNC", "SYNC", 0, 1, 0, FMT_ONOFF, 1},
+    [P_CCOUT] = {"MIDI CC OUT", "CC OUT", 0, 1, 0, FMT_ONOFF, 1},
+    [P_MOOD] = {"MOOD", "MOOD", 0, 19, 0, FMT_PCT, 1},
 };
+
+static const char *const NY_SNAP_NAME[SN_COUNT] = {"FREE", "SEMITONES", "JUST"};
+static const char *const NY_SNAP_BRIEF[SN_COUNT] = {"FREE", "SEMI", "JUST"};
+
+/* MIDI CLOCK SYNC: LFO rates (slow .. fast, RATE / 8) and delay times (short .. long), in 1/96 of a quarter note */
+#define NY_LDIV_N 16u
+static const uint16_t NY_LDIV_U[NY_LDIV_N] = {3072, 1536, 768, 384, 288, 192, 144, 128, 96, 72, 64, 48, 32, 24, 16, 12};
+static const char *const NY_LDIV_NAME[NY_LDIV_N] = {"8 BARS", "4 BARS", "2 BARS", "1 BAR", "1/2.", "1/2", "1/4.",
+                                                    "1/2T", "1/4", "1/8.", "1/4T", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
+#define NY_DDIV_N 13u
+static const uint16_t NY_DDIV_U[NY_DDIV_N] = {12, 16, 24, 32, 36, 48, 64, 72, 96, 128, 144, 192, 384};
+static const char *const NY_DDIV_NAME[NY_DDIV_N] = {"1/32", "1/16T", "1/16", "1/8T", "1/16.", "1/8", "1/4T", "1/8.",
+                                                    "1/4", "1/2T", "1/4.", "1/2", "1/1"};
 
 static const char *const NY_LWAVE_NAME[LW_COUNT] = {"SINE", "TRIANGLE", "SAW UP", "SAW DOWN", "SQUARE", "STEPS", "DRIFT"};
 static const char *const NY_LWAVE_BRIEF[LW_COUNT] = {"SINE", "TRI", "SAW+", "SAW-", "SQR", "STEPS", "DRIFT"};

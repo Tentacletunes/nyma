@@ -16,23 +16,23 @@ static const ny_preset_t NY_PRESETS[] = {
         V4(P_PIT1, PIT(57, 0), PIT(64, 1), PIT(71, 0), PIT(73, -1)), V4(P_WAV1, W_SINE, W_TRI, W_SINE, W_TRI),
         V4(P_LVL1, 72, 57, 47, 41), V4(P_TONE1, 100, 95, 105, 100), V4(P_FM1, 6, 0, 4, 0),
         {P_NTYPE, N_WIND}, {P_NLVL, 30}, {P_NTONE, 100}, {P_NMOT, 70},
-        {P_RSIZE, 85}, {P_RTONE, 80}, {P_RMOD, 50}, {P_RMIX, 55}, {P_DMIX, 15}, {P_DTIME, 95}, {P_DFB, 40}, LFO(1, 35, 25, LW_SINE, T_TONEALL), LFO(2, 60, 8, LW_TRI, T_PITALL), END}},
+        {P_RSIZE, 85}, {P_RTONE, 80}, {P_RMOD, 50}, {P_RMIX, 55}, {P_DMIX, 15}, {P_DTIME, 95}, {P_DFB, 40}, LFO(1, 35, 25, LW_SINE, T_TONEALL), LFO(2, 60, 8, LW_TRI, T_PITALL), {P_RSHIM, 35}, END}},
     {"DEEP OCEAN", {                                     /* D minor, low and slow, brown noise swells */
         V4(P_PIT1, PIT(26, 0), PIT(33, 0), PIT(38, 1), PIT(41, 0)), V4(P_WAV1, W_TRI, W_SINE, W_TRI, W_SAW),
         V4(P_LVL1, 72, 59, 47, 25), V4(P_TONE1, 55, 50, 60, 45),
         {P_NTYPE, N_BROWN}, {P_NLVL, 40}, {P_NTONE, 60}, {P_NMOT, 80},
         {P_RSIZE, 92}, {P_RTONE, 25}, {P_RMOD, 40}, {P_RMIX, 50},
-        {P_DMIX, 20}, {P_DTIME, 120}, {P_DFB, 50}, {P_DMOD, 40}, LFO(1, 22, 30, LW_SINE, T_LVLALL), LFO(2, 40, 30, LW_DRIFT, T_TONE1), END}},
+        {P_DMIX, 20}, {P_DTIME, 120}, {P_DFB, 50}, {P_DMOD, 40}, LFO(1, 22, 30, LW_SINE, T_LVLALL), LFO(2, 40, 30, LW_DRIFT, T_TONE1), {P_SUB1, 50}, END}},
     {"DESERT HEAT", {                                    /* E phrygian, hot saws, a little fold and grit */
         V4(P_PIT1, PIT(40, 0), PIT(47, 0), PIT(52, 0), PIT(53, 2)), V4(P_WAV1, W_SAW, W_NARROW, W_SAW, W_TRI),
         V4(P_LVL1, 64, 41, 46, 32), V4(P_TONE1, 80, 70, 85, 90), V4(P_FM1, 10, 0, 0, 8),
         {P_NTYPE, N_PINK}, {P_NLVL, 15}, {P_NTONE, 90}, {P_NMOT, 50},
         {P_XTYPE, X_SOFT}, {P_XDRV, 40}, {P_XMIX, 50}, {P_XTONE, 70},
-        {P_DMIX, 25}, {P_DTIME, 80}, {P_DFB, 35}, {P_RSIZE, 70}, {P_RTONE, 70}, {P_RMIX, 35}, {P_ORDER, O_XDR}, LFO(1, 50, 10, LW_DRIFT, T_PITALL), LFO(2, 30, 20, LW_TRI, T_TONEALL), END}},
+        {P_DMIX, 25}, {P_DTIME, 80}, {P_DFB, 35}, {P_RSIZE, 70}, {P_RTONE, 70}, {P_RMIX, 35}, {P_ORDER, O_XDR}, LFO(1, 50, 10, LW_DRIFT, T_PITALL), LFO(2, 30, 20, LW_TRI, T_TONEALL), {P_DET1, 20}, {P_DET3, 20}, END}},
     {"NORTHERN LIGHTS", {                                /* C add9, sines and folds shimmering in a near-endless hall */
         V4(P_PIT1, PIT(48, 0), PIT(55, 0), PIT(62, 1), PIT(64, -1)), V4(P_WAV1, W_SINE, W_FOLD, W_SINE, W_SINE),
         V4(P_LVL1, 84, 60, 60, 54), V4(P_TONE1, 95, 85, 100, 105), V4(P_FM1, 15, 0, 10, 0),
-        {P_NLVL, 0}, {P_RSIZE, 97}, {P_RTONE, 65}, {P_RMOD, 80}, {P_RMIX, 65}, LFO(1, 45, 40, LW_DRIFT, T_TONEALL), LFO(2, 20, 25, LW_SINE, T_FMALL), END}},
+        {P_NLVL, 0}, {P_RSIZE, 97}, {P_RTONE, 65}, {P_RMOD, 80}, {P_RMIX, 65}, LFO(1, 45, 40, LW_DRIFT, T_TONEALL), LFO(2, 20, 25, LW_SINE, T_FMALL), {P_RSHIM, 45}, V4(P_DET1, 20, 20, 20, 20), END}},
     {"IRON FOUNDRY", {                                   /* clashing low saws, cross FM, fuzz, digital hiss */
         V4(P_PIT1, PIT(33, 0), PIT(34, 0), PIT(40, 0), PIT(45, 3)), V4(P_WAV1, W_SAW, W_SQR, W_SAW, W_PULSE),
         V4(P_LVL1, 59, 46, 42, 34), V4(P_TONE1, 75, 65, 80, 70), V4(P_FM1, 40, 25, 0, 30),
@@ -42,7 +42,7 @@ static const ny_preset_t NY_PRESETS[] = {
     {"MONASTERY", {                                      /* open fifths, stone and candle light */
         V4(P_PIT1, PIT(38, 0), PIT(45, 0), PIT(50, 1), PIT(57, -1)), V4(P_WAV1, W_TRI, W_SINE, W_TRI, W_SINE),
         V4(P_LVL1, 86, 74, 57, 46), V4(P_TONE1, 70, 75, 80, 85),
-        {P_NLVL, 0}, {P_RSIZE, 95}, {P_RTONE, 45}, {P_RMOD, 25}, {P_RMIX, 60}, LFO(1, 18, 35, LW_SINE, T_LVL3), LFO(2, 24, 35, LW_SINE, T_LVL4), END}},
+        {P_NLVL, 0}, {P_RSIZE, 95}, {P_RTONE, 45}, {P_RMOD, 25}, {P_RMIX, 60}, LFO(1, 18, 35, LW_SINE, T_LVL3), LFO(2, 24, 35, LW_SINE, T_LVL4), V4(P_DET1, 25, 25, 25, 25), {P_SWDEPTH, 40}, {P_SWTIME, 80}, END}},
     {"RAIN FOREST", {                                    /* G major 7, crackling rain, echoes between the trees */
         V4(P_PIT1, PIT(43, 0), PIT(50, 0), PIT(59, 0), PIT(66, 1)), V4(P_WAV1, W_TRI, W_SINE, W_TRI, W_SINE),
         V4(P_LVL1, 72, 62, 46, 36), V4(P_TONE1, 80, 85, 95, 100),
@@ -57,7 +57,7 @@ static const ny_preset_t NY_PRESETS[] = {
         V4(P_PIT1, PIT(52, 0), PIT(59, 0), PIT(66, 0), PIT(70, 2)), V4(P_WAV1, W_SINE, W_SINE, W_TRI, W_SINE),
         V4(P_LVL1, 85, 78, 64, 57), V4(P_TONE1, 105, 110, 100, 110), V4(P_FM1, 20, 15, 25, 10),
         {P_NTYPE, N_CRACKLE}, {P_NLVL, 25}, {P_NTONE, 120}, {P_NMOT, 50},
-        {P_RSIZE, 99}, {P_RTONE, 75}, {P_RMOD, 100}, {P_RMIX, 70}, LFO(1, 55, 40, LW_STEP, T_FMALL), LFO(2, 45, 15, LW_SINE, T_PIT4), LFO(3, 20, 20, LW_SINE, T_RMIX), END}},
+        {P_RSIZE, 99}, {P_RTONE, 75}, {P_RMOD, 100}, {P_RMIX, 70}, LFO(1, 55, 40, LW_STEP, T_FMALL), LFO(2, 45, 15, LW_SINE, T_PIT4), LFO(3, 20, 20, LW_SINE, T_RMIX), {P_RSHIM, 40}, END}},
     {"BROKEN RADIO", {                                   /* detuned F, crushed, wobbling echoes, static */
         V4(P_PIT1, PIT(41, 0), PIT(42, 6), PIT(48, 0), PIT(53, 0)), V4(P_WAV1, W_SQR, W_PULSE, W_SAW, W_NARROW),
         V4(P_LVL1, 58, 43, 48, 34), V4(P_TONE1, 85, 80, 90, 75), V4(P_FM1, 0, 20, 0, 0),
@@ -68,12 +68,12 @@ static const ny_preset_t NY_PRESETS[] = {
         V4(P_PIT1, PIT(29, 0), PIT(36, 0), PIT(41, 1), PIT(43, -1)), V4(P_WAV1, W_SINE, W_TRI, W_SINE, W_TRI),
         V4(P_LVL1, 73, 52, 43, 30), V4(P_TONE1, 60, 65, 70, 75),
         {P_NTYPE, N_WIND}, {P_NLVL, 55}, {P_NTONE, 85}, {P_NMOT, 100},
-        {P_RSIZE, 98}, {P_RTONE, 30}, {P_RMOD, 60}, {P_RMIX, 60}, LFO(1, 40, 50, LW_DRIFT, T_NLVL), LFO(2, 15, 25, LW_SINE, T_TONEALL), END}},
+        {P_RSIZE, 98}, {P_RTONE, 30}, {P_RMOD, 60}, {P_RMIX, 60}, LFO(1, 40, 50, LW_DRIFT, T_NLVL), LFO(2, 15, 25, LW_SINE, T_TONEALL), {P_SUB1, 60}, END}},
     {"SUNRISE", {                                        /* D add9 opening up, warm saws, bright air */
         V4(P_PIT1, PIT(50, 0), PIT(54, 0), PIT(57, 1), PIT(64, 0)), V4(P_WAV1, W_SAW, W_SAW, W_TRI, W_SINE),
         V4(P_LVL1, 71, 59, 59, 53), V4(P_TONE1, 70, 75, 85, 100),
         {P_NTYPE, N_PINK}, {P_NLVL, 12}, {P_NTONE, 105}, {P_NMOT, 40},
-        {P_DMIX, 20}, {P_DTIME, 90}, {P_DFB, 40}, {P_RSIZE, 80}, {P_RTONE, 85}, {P_RMIX, 45}, LFO(1, 10, 35, LW_SAWUP, T_TONEALL), LFO(2, 30, 25, LW_SINE, T_LVL4), END}},
+        {P_DMIX, 20}, {P_DTIME, 90}, {P_DFB, 40}, {P_RSIZE, 80}, {P_RTONE, 85}, {P_RMIX, 45}, LFO(1, 10, 35, LW_SAWUP, T_TONEALL), LFO(2, 30, 25, LW_SINE, T_LVL4), {P_SWDEPTH, 70}, {P_SWTIME, 88}, {P_FADEIN, 70}, END}},
     {"HAUNTED HOUSE", {                                  /* a tritone and a minor third, wobbling FM, long echoes */
         V4(P_PIT1, PIT(36, 0), PIT(42, 0), PIT(48, 1), PIT(51, -2)), V4(P_WAV1, W_PULSE, W_TRI, W_SINE, W_FOLD),
         V4(P_LVL1, 63, 58, 53, 42), V4(P_TONE1, 65, 70, 80, 75), V4(P_FM1, 0, 0, 30, 15),
@@ -89,17 +89,17 @@ static const ny_preset_t NY_PRESETS[] = {
         V4(P_PIT1, PIT(45, 0), PIT(52, 0), PIT(60, 1), PIT(67, 0)), V4(P_WAV1, W_SINE, W_TRI, W_SINE, W_SINE),
         V4(P_LVL1, 74, 58, 48, 37), V4(P_TONE1, 75, 80, 90, 95),
         {P_NLVL, 0}, {P_DMIX, 25}, {P_DTIME, 100}, {P_DFB, 45}, {P_DMOD, 30},
-        {P_RSIZE, 85}, {P_RTONE, 60}, {P_RMIX, 50}, {P_ORDER, O_DRX}, LFO(1, 25, 20, LW_SINE, T_LVLALL), LFO(2, 18, 30, LW_SINE, T_DMIX), END}},
+        {P_RSIZE, 85}, {P_RTONE, 60}, {P_RMIX, 50}, {P_ORDER, O_DRX}, LFO(1, 25, 20, LW_SINE, T_LVLALL), LFO(2, 18, 30, LW_SINE, T_DMIX), {P_DET1, 15}, {P_DET2, 15}, END}},
     {"STORM", {                                          /* E and F grinding, howling wind, drive */
         V4(P_PIT1, PIT(28, 0), PIT(35, 0), PIT(40, 0), PIT(41, 0)), V4(P_WAV1, W_SAW, W_SAW, W_NARROW, W_SAW),
         V4(P_LVL1, 56, 44, 36, 32), V4(P_TONE1, 70, 75, 80, 65), V4(P_FM1, 15, 0, 15, 0),
         {P_NTYPE, N_WIND}, {P_NLVL, 60}, {P_NTONE, 80}, {P_NMOT, 100},
         {P_XTYPE, X_SOFT}, {P_XDRV, 55}, {P_XMIX, 45},
-        {P_RSIZE, 88}, {P_RTONE, 40}, {P_RMIX, 45}, LFO(1, 60, 60, LW_DRIFT, T_NLVL), LFO(2, 55, 40, LW_DRIFT, T_NTONE), LFO(3, 50, 10, LW_DRIFT, T_PITALL), END}},
+        {P_RSIZE, 88}, {P_RTONE, 40}, {P_RMIX, 45}, LFO(1, 60, 60, LW_DRIFT, T_NLVL), LFO(2, 55, 40, LW_DRIFT, T_NTONE), LFO(3, 50, 10, LW_DRIFT, T_PITALL), {P_SUB1, 40}, END}},
     {"TEMPLE BELLS", {                                   /* C major, heavy cross FM: bell-like, ringing out */
         V4(P_PIT1, PIT(48, 0), PIT(55, 0), PIT(60, 0), PIT(64, 0)), V4(P_WAV1, W_SINE, W_SINE, W_SINE, W_SINE),
         V4(P_LVL1, 69, 58, 53, 48), V4(P_TONE1, 110, 110, 115, 115), V4(P_FM1, 55, 45, 60, 40),
-        {P_NLVL, 0}, {P_RSIZE, 90}, {P_RTONE, 70}, {P_RMOD, 40}, {P_RMIX, 55}, {P_DMIX, 15}, {P_DTIME, 85}, LFO(1, 30, 40, LW_SINE, T_FMALL), LFO(2, 50, 20, LW_SINE, T_LVLALL), END}},
+        {P_NLVL, 0}, {P_RSIZE, 90}, {P_RTONE, 70}, {P_RMOD, 40}, {P_RMIX, 55}, {P_DMIX, 15}, {P_DTIME, 85}, LFO(1, 30, 40, LW_SINE, T_FMALL), LFO(2, 50, 20, LW_SINE, T_LVLALL), {P_RSHIM, 20}, END}},
     {"SUBMARINE", {                                      /* dark pulses, a sonar of digital noise, long echoes */
         V4(P_PIT1, PIT(26, 0), PIT(33, 0), PIT(38, 0), PIT(57, 0)), V4(P_WAV1, W_NARROW, W_PULSE, W_TRI, W_SINE),
         V4(P_LVL1, 64, 50, 46, 23), V4(P_TONE1, 40, 45, 55, 70),
@@ -109,13 +109,13 @@ static const ny_preset_t NY_PRESETS[] = {
         V4(P_PIT1, PIT(41, 0), PIT(48, 0), PIT(57, 0), PIT(64, 0)), V4(P_WAV1, W_FOLD, W_FOLD, W_TRI, W_SINE),
         V4(P_LVL1, 71, 59, 59, 53), V4(P_TONE1, 80, 85, 90, 95), V4(P_FM1, 8, 8, 0, 0),
         {P_NTYPE, N_PINK}, {P_NLVL, 10}, {P_NTONE, 90},
-        {P_DMIX, 30}, {P_DTIME, 88}, {P_DFB, 50}, {P_DMOD, 85}, {P_RSIZE, 90}, {P_RMOD, 90}, {P_RMIX, 55}, LFO(1, 40, 30, LW_SINE, T_DTIME), LFO(2, 70, 8, LW_SINE, T_PITALL), LFO(3, 30, 25, LW_TRI, T_TONEALL), END}},
+        {P_DMIX, 30}, {P_DTIME, 88}, {P_DFB, 50}, {P_DMOD, 85}, {P_RSIZE, 90}, {P_RMOD, 90}, {P_RMIX, 55}, LFO(1, 40, 30, LW_SINE, T_DTIME), LFO(2, 70, 8, LW_SINE, T_PITALL), LFO(3, 30, 25, LW_TRI, T_TONEALL), {P_DET1, 45}, {P_DET2, 45}, END}},
     {"VOID", {                                           /* almost nothing: C sub and a semitone, a black space */
         V4(P_PIT1, PIT(24, 0), PIT(25, 0), PIT(31, 0), PIT(36, 1)), V4(P_WAV1, W_SINE, W_TRI, W_SINE, W_TRI),
         V4(P_LVL1, 100, 60, 66, 42), V4(P_TONE1, 45, 50, 55, 50),
         {P_NTYPE, N_BROWN}, {P_NLVL, 30}, {P_NTONE, 45}, {P_NMOT, 100},
         {P_XTYPE, X_DECIM}, {P_XDRV, 25}, {P_XMIX, 30},
-        {P_RSIZE, 99}, {P_RTONE, 10}, {P_RMOD, 60}, {P_RMIX, 70}, {P_ORDER, O_XRD}, LFO(1, 12, 40, LW_SINE, T_LVL1), LFO(2, 35, 40, LW_DRIFT, T_NTONE), LFO(3, 10, 20, LW_SINE, T_RMIX), END}},
+        {P_RSIZE, 99}, {P_RTONE, 10}, {P_RMOD, 60}, {P_RMIX, 70}, {P_ORDER, O_XRD}, LFO(1, 12, 40, LW_SINE, T_LVL1), LFO(2, 35, 40, LW_DRIFT, T_NTONE), LFO(3, 10, 20, LW_SINE, T_RMIX), {P_SUB1, 70}, END}},
 };
 #define NY_NPRESET ((uint32_t)(sizeof NY_PRESETS / sizeof NY_PRESETS[0]))
 typedef char ny_preset_count_check[(sizeof NY_PRESETS / sizeof NY_PRESETS[0]) == 20u ? 1 : -1];   /* = P_PRESET's max + 1 */
@@ -124,7 +124,10 @@ static void ny_preset_values(uint32_t k, int16_t *p);
 static void ny_preset_apply(uint32_t k);          /* (below) */
 
 /* settings, not sound: a preset leaves them as they are */
-static int ny_is_setting(uint32_t i) { return i == P_GLATCH || i == P_PRESET; }
+static int ny_is_setting(uint32_t i)
+{
+    return i == P_GLATCH || i == P_PRESET || i == P_MORPH || i == P_SNAP || i == P_SYNC || i == P_CCOUT;
+}
 
 static void ny_preset_values(uint32_t k, int16_t *p)   /* preset k as a full set of values */
 {
@@ -134,6 +137,7 @@ static void ny_preset_values(uint32_t k, int16_t *p)   /* preset k as a full set
         p[i] = NY_P[i].def;
     for (s = NY_PRESETS[k].set; s->p >= 0; s++)
         p[s->p] = s->v;
+    p[P_MOOD] = (int16_t)k;                      /* (its animation) */
 }
 
 static void ny_preset_apply(uint32_t k)            /* load preset k into the sound (the settings stay) */

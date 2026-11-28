@@ -1,36 +1,43 @@
-/* NYMA sound memory: the sound as you left it comes back after a power-off.
+/* NYMA memory, in felucca-bsp's FL_XDATA1 (the firmware's own flash). Bytes 0xE00.. of each sector stay erased (the
+ * update loader looks at 0xF00..). Values are stored by parameter index, and parameters are only ever appended
+ * (nyma_params.h): an older record loads with the new ones at their defaults.
  *
- * Records of 128 bytes appended to one 4 KiB flash sector (0xF3000, in felucca-bsp's FL_XDATA1, the firmware's own
- * data); the last valid one wins. A record: 'N' 'Y' np 01, np values (int16, by parameter index), zeros, a 16-bit
- * checksum in its last two bytes. Parameters are only ever appended (nyma_params.h), so an older record loads with
- * the new ones at their defaults.
- * An erase stops the audio for ~20 ms: it is done at start-up (before the audio runs) when the sector is nearly full or
- * holds someone else's data, and otherwise only while the drone is silent. Written 3 s after the last change.
- * Bytes 0xE00.. of the sector stay erased (the update loader looks at 0xF00..). */
+ * THE SOUND (0xF3000): the sound as you left it, back after a power-off. Records appended to the sector, the last
+ * valid one wins: v2 'N' 'Y' np 02, np values (int16), zeros, a 16-bit checksum, 256 bytes (v1, 128 bytes, is read
+ * too: a sector holding v1 records is rewritten as v2 at start-up). An erase stops the audio for ~20 ms: done at
+ * start-up (before the audio runs) when the sector is nearly full or holds someone else's data, and otherwise only
+ * while the drone is silent. Written 3 s after the last change.
+ *
+ * USER PRESETS AND SCENES (0xF0000 / 0xF1000): 10 user presets and the 3 scenes in one record, written to the two
+ * sectors in turn (magic, sequence, np, which slots are used, the values, a checksum): at start-up the valid record
+ * with the higher sequence wins; a save writes the other sector, so a power cut loses that save only. */
 #define ST_SECT 0x000F3000u
 #define ST_END 0xE00u
-#define ST_REC 128u
+#define ST_REC 256u
+#define ST_REC1 128u                           /* (v1 records) */
 #define ST_NP_MAX ((ST_REC - 6u) / 2u)
-#if P_COUNT > 61
-#error "the sound record holds 61 parameters: make ST_REC bigger"
+#if P_COUNT > 125
+#error "the sound record holds 125 parameters"
 #endif
 
 static uint32_t st_at;                         /* where the next record goes; ST_END: erase first */
 static uint8_t st_dirty;
 static uint32_t st_due;
 
-static uint32_t st_sum(const uint8_t *r)
+static uint32_t st_sum(const uint8_t *r, uint32_t len)
 {
     uint32_t s = 0x811Cu, i;
-    for (i = 0; i < ST_REC - 2u; i++)
+    for (i = 0; i < len - 2u; i++)
         s = ((s ^ r[i]) * 0x1A7u + (s >> 11)) & 0xFFFFu;
     return s;
 }
 
-static int st_valid(const uint8_t *r)
+static uint32_t st_valid(const uint8_t *r)     /* the record's length (v1 128, v2 256), 0: not one */
 {
-    return r[0] == 'N' && r[1] == 'Y' && r[2] >= 1u && r[2] <= ST_NP_MAX && r[3] == 1u &&
-           st_sum(r) == ((uint32_t)r[ST_REC - 2u] | (uint32_t)r[ST_REC - 1u] << 8);
+    uint32_t len = r[3] == 1u ? ST_REC1 : r[3] == 2u ? ST_REC : 0u;
+    if (!len || r[0] != 'N' || r[1] != 'Y' || r[2] < 1u || r[2] > (len - 6u) / 2u)
+        return 0;
+    return st_sum(r, len) == ((uint32_t)r[len - 2u] | (uint32_t)r[len - 1u] << 8) ? len : 0u;
 }
 
 static void st_load(const uint8_t *r)
@@ -51,12 +58,12 @@ static int st_write(void)
     r[0] = 'N';
     r[1] = 'Y';
     r[2] = P_COUNT;
-    r[3] = 1u;
+    r[3] = 2u;
     for (i = 0; i < P_COUNT; i++) {
         r[4u + 2u * i] = (uint8_t)ny.p[i];
         r[5u + 2u * i] = (uint8_t)((uint16_t)ny.p[i] >> 8);
     }
-    s = st_sum(r);
+    s = st_sum(r, ST_REC);
     r[ST_REC - 2u] = (uint8_t)s;
     r[ST_REC - 1u] = (uint8_t)(s >> 8);
     if (fl_write(ST_SECT + st_at, r, ST_REC))
@@ -74,11 +81,11 @@ static void st_erase(void)
     st_at = 0;
 }
 
-/* at start-up, before the audio: the last sound kept (else the defaults stay) */
-static uint32_t store_boot(void)                /* 1: a sound was kept */
+/* at start-up, before the audio: the last sound kept (1), else the defaults stay (0) */
+static uint32_t store_boot(void)
 {
     static uint8_t buf[256];
-    uint32_t o, i, f, found = 0, foreign = 0;
+    uint32_t o, i, f, found = 0, foreign = 0, v1 = 0;
     st_at = ST_END;
     if (!flash_ok)
         return 0;
@@ -86,20 +93,24 @@ static uint32_t store_boot(void)                /* 1: a sound was kept */
         f = irq_save();
         FL_FAR(fl_read_ram)(ST_SECT + o, buf, 256);
         irq_restore(f);
-        for (i = 0; i < 256u; i += ST_REC) {
+        for (i = 0; i < 256u;) {
+            uint32_t len;
             if (buf[i] == 0xFFu) {                 /* the end of the records */
                 st_at = o + i;
                 break;
             }
-            if (!st_valid(buf + i)) {              /* not ours (or broken): start the sector again */
+            len = st_valid(buf + i);
+            if (!len || i + len > 256u) {          /* not ours (or broken): start the sector again */
                 foreign = 1;
                 break;
             }
+            v1 |= len == ST_REC1;
             st_load(buf + i);
             found = 1;
+            i += len;
         }
     }
-    if (foreign || st_at + 4u * ST_REC > ST_END) {   /* (nearly) full or not ours: erase now, while it is quiet */
+    if (foreign || v1 || st_at + 3u * ST_REC > ST_END) {   /* nearly full, v1, not ours: erase now, while quiet */
         st_erase();
         if (found)
             st_write();
@@ -125,3 +136,118 @@ static void store_service(void)                /* main loop */
     st_dirty = 0;
     st_write();
 }
+
+/* ---------------------------------------------------------------- user presets and scenes --- */
+#define PR_SECT_A 0x000F0000u
+#define PR_SECT_B 0x000F1000u
+#define PR_MAGIC 0x3150594Eu                   /* "NYP1" */
+#define PR_USER 10u                            /* user presets: slots 0..9 */
+#define PR_SCENES 3u                           /* scenes A B C: slots 10..12 */
+#define PR_SLOTS (PR_USER + PR_SCENES)
+
+typedef struct {
+    uint32_t magic, seq;
+    uint16_t np, used;                         /* parameters per slot; bit k: slot k holds a sound */
+    int16_t v[PR_SLOTS][P_COUNT];
+} pr_rec_t;
+typedef char pr_fits[12u + PR_SLOTS * P_COUNT * 2u + 4u <= 0xE00u ? 1 : -1];
+
+static pr_rec_t pr __attribute__((aligned(4)));
+static uint32_t pr_sector;                     /* where the current record is (0: none yet) */
+
+static uint32_t pr_sum(const uint8_t *b, uint32_t bytes)
+{
+    uint32_t s = 0x9E3779B9u, i;
+    for (i = 0; i < bytes; i++)
+        s = (s ^ b[i]) * 16777619u;
+    return s;
+}
+
+static int pr_load_from(uint32_t off, uint32_t *seq)   /* a record at off, of any np: 1 = loaded into pr */
+{
+    static uint8_t buf[0xE00] __attribute__((aligned(4)));
+    uint32_t np, bytes, i, k, sum, magic, f, o;
+    for (o = 0; o < sizeof buf; o += 256u) {
+        f = irq_save();
+        FL_FAR(fl_read_ram)(off + o, buf + o, 256);
+        irq_restore(f);
+    }
+    magic = (uint32_t)buf[0] | (uint32_t)buf[1] << 8 | (uint32_t)buf[2] << 16 | (uint32_t)buf[3] << 24;
+    np = (uint32_t)buf[8] | (uint32_t)buf[9] << 8;
+    bytes = 12u + PR_SLOTS * np * 2u;
+    if (magic != PR_MAGIC || !np || bytes + 4u > sizeof buf)
+        return 0;
+    sum = (uint32_t)buf[bytes] | (uint32_t)buf[bytes + 1u] << 8 | (uint32_t)buf[bytes + 2u] << 16 |
+          (uint32_t)buf[bytes + 3u] << 24;
+    if (sum != pr_sum(buf, bytes))
+        return 0;
+    *seq = (uint32_t)buf[4] | (uint32_t)buf[5] << 8 | (uint32_t)buf[6] << 16 | (uint32_t)buf[7] << 24;
+    pr.used = (uint16_t)(buf[10] | buf[11] << 8);
+    for (k = 0; k < PR_SLOTS; k++) {
+        const uint8_t *v = buf + 12u + k * np * 2u;
+        for (i = 0; i < P_COUNT; i++) {
+            int32_t x = i < np ? (int16_t)(v[2u * i] | v[2u * i + 1u] << 8) : NY_P[i].def;
+            pr.v[k][i] = (int16_t)(x < NY_P[i].min ? NY_P[i].min : x > NY_P[i].max ? NY_P[i].max : x);
+        }
+    }
+    return 1;
+}
+
+static void pr_boot(void)
+{
+    uint32_t sa = 0, sb = 0, a, b;
+    pr.magic = PR_MAGIC;
+    pr.np = P_COUNT;
+    if (!flash_ok)
+        return;
+    a = pr_load_from(PR_SECT_A, &sa);
+    b = pr_load_from(PR_SECT_B, &sb);
+    if (a && b) {                              /* both good: the newer one */
+        if ((int32_t)(sb - sa) > 0)
+            b = pr_load_from(PR_SECT_B, &sb), a = 0;
+        else
+            a = pr_load_from(PR_SECT_A, &sa), b = 0;
+    }
+    pr.seq = a ? sa : b ? sb : 0u;
+    pr_sector = a ? PR_SECT_A : b ? PR_SECT_B : 0u;
+}
+
+/* the current sound into slot k (a user preset 0..9, a scene 10..12): 0 = done */
+static int pr_save(uint32_t k)
+{
+    uint32_t i, took, f, off = pr_sector == PR_SECT_A ? PR_SECT_B : PR_SECT_A;
+    int rc;
+    if (!flash_ok || k >= PR_SLOTS)
+        return -1;
+    for (i = 0; i < P_COUNT; i++)
+        pr.v[k][i] = ny.p[i];
+    pr.used |= (uint16_t)(1u << k);
+    pr.seq++;
+    pr.np = P_COUNT;
+    {                                          /* the record, byte by byte: the sum right after the values */
+        static uint8_t out[12u + PR_SLOTS * P_COUNT * 2u + 4u] __attribute__((aligned(4)));
+        uint32_t n = 0, j, sum;
+        for (j = 0; j < 4u; j++) out[n++] = (uint8_t)(pr.magic >> (8u * j));
+        for (j = 0; j < 4u; j++) out[n++] = (uint8_t)(pr.seq >> (8u * j));
+        out[n++] = (uint8_t)pr.np; out[n++] = (uint8_t)(pr.np >> 8);
+        out[n++] = (uint8_t)pr.used; out[n++] = (uint8_t)(pr.used >> 8);
+        for (j = 0; j < PR_SLOTS; j++)
+            for (i = 0; i < P_COUNT; i++) {
+                out[n++] = (uint8_t)pr.v[j][i];
+                out[n++] = (uint8_t)((uint16_t)pr.v[j][i] >> 8);
+            }
+        sum = pr_sum(out, n);
+        for (j = 0; j < 4u; j++) out[n++] = (uint8_t)(sum >> (8u * j));
+        f = irq_save();                        /* the erase stops everything for ~20 ms: silence, not a buzz */
+        audio_silence();
+        rc = FL_FAR(fl_erase4k_ram)(off, &took);
+        irq_restore(f);
+        if (!rc)
+            rc = fl_write(off, out, n);
+    }
+    if (!rc)
+        pr_sector = off;
+    return rc;
+}
+static uint32_t pr_used(uint32_t k) { return (pr.used >> k) & 1u; }
+static const int16_t *pr_slot(uint32_t k) { return pr.v[k]; }

@@ -426,6 +426,7 @@ static void app_main(void)
     boot_mark(1);
     dsp_init();
     ui_init();
+    pr_boot();                                 /* the user presets and the scenes */
     if (!store_boot())                         /* the sound as it was left (before the audio: it may erase) */
         ny_preset_apply(0);                    /* (nothing kept yet: the first preset) */
     boot_mark(2);

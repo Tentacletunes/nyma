@@ -199,6 +199,40 @@ int main(int argc, char **argv)
     for (k = 0; k < 3; k++) { set(P_L1DEST + 4 * k, T_PITALL); set(P_L1DEPTH + 4 * k, 100); set(P_L1RATE + 4 * k, 100 + k * 10); set(P_L1WAVE + 4 * k, LW_STEP); }
     run(f, 2.0); wav_close(f); report("16 lfo every target");
 
+    /* 17: the new sound features: SUB, DETUNE, TRANSPOSE, TUNING, SHIMMER, SWELL, clock sync, mutes */
+    start();
+    snprintf(p, sizeof p, "%s/17_sub_detune.wav", dir); f = wav_open(p);
+    run(f, 1.5);
+    for (k = 0; k < 4; k++) set(P_SUB1 + k, 100);
+    run(f, 2.0);
+    for (k = 0; k < 4; k++) set(P_DET1 + k, 100);
+    run(f, 2.0);
+    for (k = 0; k < 4; k++) { set(P_LVL1 + k, 100); set(P_TONE1 + k, 127); set(P_WAV1 + k, W_NARROW); }
+    run(f, 2.0); wav_close(f); report("17 sub + detune (max)");
+    start();
+    snprintf(p, sizeof p, "%s/18_transpose_tuning.wav", dir); f = wav_open(p);
+    set(P_PIT2, 40 * NY_PIT_UNIT + 5); set(P_PIT3, 44 * NY_PIT_UNIT + 9); set(P_PIT4, 52 * NY_PIT_UNIT - 7);
+    run(f, 1.5); set(P_SNAP, SN_SEMI); run(f, 1.5); set(P_SNAP, SN_JUST); run(f, 1.5);
+    set(P_TRANS, 24); run(f, 1.0); set(P_TRANS, -24); run(f, 1.0); set(P_TRANS, 0);
+    wav_close(f); report("18 transpose + tuning");
+    start();
+    snprintf(p, sizeof p, "%s/19_shimmer.wav", dir); f = wav_open(p);
+    set(P_RSHIM, 70); set(P_RSIZE, 90); set(P_RMIX, 60); run(f, 4.0); ny.drone = 0; run(f, 6.0);
+    ny.drone = 1; set(P_RSHIM, 100); set(P_RSIZE, 99); set(P_RMIX, 100); set(P_RTONE, 100); run(f, 6.0);
+    wav_close(f); report("19 shimmer (max)");
+    dsp_init();
+    snprintf(p, sizeof p, "%s/20_swell.wav", dir); f = wav_open(p);
+    set(P_SWDEPTH, 100); set(P_SWTIME, 70); set(P_FADEIN, 60); set(P_FADEOUT, 70);
+    ny.drone = 1; run(f, 5.0); ny.drone = 0; run(f, 4.0); wav_close(f); report("20 swell + fades");
+    start();
+    snprintf(p, sizeof p, "%s/21_sync_mute.wav", dir); f = wav_open(p);
+    ny.spq = NY_FS / 2u; set(P_SYNC, 1);                         /* 120 BPM */
+    set(P_L1DEPTH, 80); set(P_L1WAVE, LW_SQR); set(P_L1DEST, T_LVLALL); set(P_DMIX, 50); set(P_DTIME, 60);
+    for (k = 0; k < 128; k += 16) { set(P_L1RATE, k); run(f, 0.5); }
+    for (k = 0; k < 4; k++) { set(P_MUTE1 + k, 1); run(f, 0.5); }
+    ny.spq = 1u; set(P_L1RATE, 127); run(f, 0.5);                /* (absurd clock: no division by zero) */
+    ny.spq = 0; wav_close(f); report("21 clock sync, mutes");
+
     /* 7: fuzz: random parameters every 50 ms for 60 s, PLAY toggled now and then */
     start();
     srand(1);
