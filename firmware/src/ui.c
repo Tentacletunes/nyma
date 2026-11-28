@@ -941,8 +941,11 @@ static void draw_top(void)
         gfx_fill(x, 11, 1, 6, C_DIM); gfx_fill(x + 5, 11, 1, 6, C_DIM);
     }
     int32_t xa = x + 6;
-    if (ny.p[P_AUTO])                              /* the endless player */
-        xa = gfx_text(x + 12, 9, &F_LABEL, "AUTO", C_ACC);
+    if (ny.p[P_AUTO]) {                            /* the endless player: a small infinity sign after the PLAY mark */
+        gfx_ellipse(x + 15, 14, 3, 3, 0, 32, C_ACC, 15u);
+        gfx_ellipse(x + 21, 14, 3, 3, 0, 32, C_ACC, 15u);
+        xa = x + 25;
+    }
     {
         char nb[16];
         const char *nm = preset_name(ny.p[P_PRESET], nb);
