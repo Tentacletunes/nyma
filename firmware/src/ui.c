@@ -415,22 +415,28 @@ static void au_key_plan(void)                  /* the next key layer: on average
     uint32_t mean = 40u + (uint32_t)(100 - ny.p[P_AKEYS]) * 4u;
     ui.au_key_next = fm1_ms + au_span(mean * 1000u);
 }
-static void auto_set(uint32_t on)
+static void auto_set(uint32_t on)               /* (GLO held) */
 {
     param_set(P_AUTO, (int32_t)on);
-    if (on) {
-        ny.drone = 1;
-        ui.au_next = fm1_ms + au_span((uint32_t)ny.p[P_ATIME] * 60000u);
-        au_key_plan();
-    } else if (ui.au_key >= 0) {
-        ny.gkeys &= ~(1u << ui.au_key);
-        ui.au_key = -1;
-    }
     say("AUTOPLAY ", on ? "ON" : "OFF", 1);
 }
 static void auto_poll(void)
 {
+    static uint8_t was;
     uint32_t now = fm1_ms;
+    if (ny.p[P_AUTO] != was) {                 /* turned on (GLO, its knob, a CC, a power-on with it on): the drone
+                                                * plays, the clocks start; off: its key layer goes */
+        was = (uint8_t)ny.p[P_AUTO];
+        if (was) {
+            ny.drone = 1;
+            ui.au_paused = 0;
+            ui.au_next = now + au_span((uint32_t)ny.p[P_ATIME] * 60000u);
+            au_key_plan();
+        } else if (ui.au_key >= 0) {
+            ny.gkeys &= ~(1u << ui.au_key);
+            ui.au_key = -1;
+        }
+    }
     if (!ny.p[P_AUTO])
         return;
     if (!ny.drone) {                           /* PLAY stopped: the clocks wait */
@@ -444,10 +450,6 @@ static void auto_poll(void)
         ui.au_key_next += d;
         ui.au_key_end += d;
         ui.au_paused = 0;
-    }
-    if (!ui.au_next) {                         /* (on at power-on: plan from now) */
-        ui.au_next = now + au_span((uint32_t)ny.p[P_ATIME] * 60000u);
-        au_key_plan();
     }
     if ((int32_t)(now - ui.au_next) >= 0) {
         uint32_t n = pl_count(), i = pl_index(ny.p[P_PRESET]), j = i;
