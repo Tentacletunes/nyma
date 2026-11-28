@@ -72,7 +72,7 @@ static void sc_waves(const sc_t *s, int32_t hz, int32_t y1, int32_t t, int32_t l
         int32_t amp = ((4 + ((s->amp * z) >> 8)) * lvl * ampk) >> 16;
         int32_t fq = s->freq * vis.freqk[v] >> 8, al = ((3 + ((z * 12) >> 8)) * vis.vbr[v]) >> 8;
         uint16_t c = cyc >= 0 ? sc_mix(cfar, cnear, (sc_sin(t / 8 + j * 60 + cyc) + 32768) >> 8) : sc_mix(cfar, cnear, z);
-        amp = amp * (40 + vis.vlvl[v]) / 296;                  /* a silent voice: a flat row */
+        amp = amp * (80 + vis.vlvl[v] * 13 / 10) / 256;        /* ~1 at 60 %; a silent voice: a low, flat row */
         for (pass = 0; pass < (vis.echo ? 2 : 1); pass++) {    /* DELAY: a ghost, its time behind */
             int32_t tt = pass ? t - vis.echo_dt * 3 : t, px = 0, py = 0, a = pass ? al * vis.echo / 160 : al;
             for (i = 0; i <= 40; i++) {

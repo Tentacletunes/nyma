@@ -722,7 +722,7 @@ static void vis_update(void)
     for (k = 0; k < 4u; k++) {
         int32_t l = ny_level_q15(ny.p[P_LVL1 + k]) >> 7;                     /* 0..256 */
         vis.vlvl[k] = l;
-        vis.vbr[k] = ((64 + l * 3 / 4) * (150 + ny.p[P_TONE1 + k])) >> 8;    /* (TONE 0..127) */
+        vis.vbr[k] = ((96 + l) * (170 + ny.p[P_TONE1 + k])) >> 8;          /* (TONE 0..127): ~256 at 60 %, 100 */
         vis.freqk[k] = 150 + (ny.p[P_PIT1 + k] - NY_PIT_MIN) * 260 / (NY_PIT_MAX - NY_PIT_MIN);
         vis.shape[k] = (uint8_t)ny.p[P_WAV1 + k];
         vis.wob[k] = ny.p[P_FM1 + k] * 256 / 100;
