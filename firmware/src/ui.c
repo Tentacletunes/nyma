@@ -258,10 +258,7 @@ static void ui_poll(void)                      /* buttons, knobs, MIDI: often, a
             continue;
         }
         if (i == EN_PRESETS) {                     /* the presets, one a click, loaded as they come */
-            if (ui.focus[ui.page] == FOCUS_PRESET || !ui.pr_edited)
-                preset_go(ny.p[P_PRESET] + (s > 0 ? 1 : -1));
-            else
-                preset_go(ny.p[P_PRESET]);         /* (edited: the first click shows it and goes back to it) */
+            preset_go(ny.p[P_PRESET] + (s > 0 ? 1 : -1));   /* (at either end: the preset again, unedited) */
             ui.focus[ui.page] = FOCUS_PRESET;
             continue;
         }
