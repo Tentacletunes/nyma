@@ -129,7 +129,7 @@ static __attribute__((noinline)) void fx_reverb(int32_t *bl, int32_t *br, uint32
 {
     static const uint32_t LFO_INC[4] = {1270000u, 1760000u, 2150000u, 2900000u};   /* ~0.1 .. 0.25 Hz a block */
     int32_t size = ny_clamp(ny.p[P_RSIZE], 0, 100), mix = ny_modv(ny.p[P_RMIX], T_RMIX, 50, 0, 100), freeze = size == 100;
-    int32_t g[8], kd, apg, ing, dry, wet, depth, shim = ny_clamp(ny.p[P_RSHIM], 0, 100) * 98;   /* 100 %: 0.3 into each line */
+    int32_t g[8], kd, apg, ing, dry, wet, depth, mk, shim = ny_clamp(ny.p[P_RSHIM], 0, 100) * 98;   /* 100 %: 0.3 into each line */
     uint32_t i, j;
     for (j = 0; j < 8u; j++)
         g[j] = NY_RV_G[size * 8 + (int32_t)j];
@@ -141,6 +141,7 @@ static __attribute__((noinline)) void fx_reverb(int32_t *bl, int32_t *br, uint32
         rv.lfo[j] += LFO_INC[j];
         rv.m[j] = (NY_SINE[rv.lfo[j] >> 22] * depth) >> 15;
     }
+    mk = 445 + (95 - (size < 95 ? size : 95)) * 8;   /* the wet's makeup, Q8: ~+5 dB (big) .. ~+10 dB (size 50) */
     dry = mix <= 50 ? 32767 : (100 - mix) * 32767 / 50;
     wet = mix >= 50 ? 32767 : mix * 32767 / 50;
     for (i = 0; i < n; i += 2u) {
@@ -149,6 +150,8 @@ static __attribute__((noinline)) void fx_reverb(int32_t *bl, int32_t *br, uint32
         rv_tick(x, apg, ing, kd, g, freeze ? 0 : sh, &yl, &yr);
         for (j = 0; j < 2u; j++) {                   /* back to full rate: halfway, then the new sample */
             int32_t wl = j ? yl : (rv.prev_l + yl) >> 1, wr = j ? yr : (rv.prev_r + yr) >> 1;
+            wl = ny_clamp((wl * mk) >> 8, -65535, 65535);   /* (the wet as loud as the dry) */
+            wr = ny_clamp((wr * mk) >> 8, -65535, 65535);
             bl[i + j] = ny_clamp(((bl[i + j] * dry) >> 15) + ((wl * wet) >> 15), -65535, 65535);
             br[i + j] = ny_clamp(((br[i + j] * dry) >> 15) + ((wr * wet) >> 15), -65535, 65535);
         }
