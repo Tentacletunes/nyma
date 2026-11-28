@@ -2,6 +2,7 @@
 
 ## 1.0
 
+- The start: no title splash before the intro, only the intro's dark with the version and the start-up dots.
 - Storing a scene or a user preset: the sound fades out and back in around the flash erase (a soft dip of
   ~50 ms) instead of a click and a pop.
 - SAVE held at power-on: erase the memory (user presets, scenes, the last sound), after a second press of SAVE.

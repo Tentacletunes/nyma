@@ -350,14 +350,11 @@ static void status(void)
 }
 
 /* ---------------------------------------------------------------- main --- */
-static void splash(void)
+static void splash(void)                       /* the intro's dark, the build and the start's dots: the intro (with
+                                                * the title) follows, so the start looks like one piece */
 {
-    gfx_fill(0, 0, 240, 240, C_BG);
-    gfx_text((240 - gfx_text_w(&F_BIG, "NYMA")) / 2, 82, &F_BIG, "NYMA", C_INK);
-    gfx_text((240 - gfx_text_w(&F_LABEL, "FOUR VOICE DRONE SYNTHESIZER")) / 2, 140, &F_LABEL,
-             "FOUR VOICE DRONE SYNTHESIZER", C_DIM);
-    gfx_fill(104, 168, 32, 3, C_ACC);
-    gfx_text((240 - gfx_text_w(&F_LABEL, NYMA_BUILD)) / 2, 214, &F_LABEL, NYMA_BUILD, C_RULE);   /* which build */
+    gfx_fill(0, 0, 240, 240, RGB(0x05, 0x05, 0x07));
+    gfx_text((240 - gfx_text_w(&F_LABEL, NYMA_BUILD)) / 2, 222, &F_LABEL, NYMA_BUILD, RGB(0x50, 0x48, 0x40));   /* which build (where the intro has it) */
     gfx_flush_rows(0, 240);
 }
 
@@ -366,7 +363,7 @@ static void splash(void)
 static void boot_mark(uint32_t k)
 {
     blog((uint8_t)(0xC0u + k));
-    gfx_fill(96 + (int32_t)k * 9, 196, 5, 5, C_DIM);
+    gfx_fill(96 + (int32_t)k * 9, 196, 5, 5, C_RULE);
     gfx_flush_rows(196, 201);
 }
 
