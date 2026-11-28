@@ -22,6 +22,8 @@
 #include "fm1_irq.h"
 #include "fm1_guard.h"
 #include "fm1_timer.h"
+#define FM1_LED_MID_N 12u                    /* a button that has a job: the glow and a steady mid level (1 scan frame in
+                                              * 12, ~76 Hz): ~3-4x the glow alone, still well under lit */
 #include "fm1_input.h"
 #include "fm1_adc.h"
 #include "fm1_lcd_hw.h"

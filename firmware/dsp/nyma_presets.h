@@ -15,7 +15,7 @@ static const ny_preset_t NY_PRESETS[] = {
     {"ARCTIC SPRING", {                                  /* A major 9, high and glassy, wind, a big bright space */
         V4(P_PIT1, PIT(57, 0), PIT(64, 1), PIT(71, 0), PIT(73, -1)), V4(P_WAV1, W_SINE, W_TRI, W_SINE, W_TRI),
         V4(P_LVL1, 74, 58, 48, 42), V4(P_TONE1, 100, 95, 105, 100), V4(P_FM1, 6, 0, 4, 0),
-        {P_NTYPE, N_WIND}, {P_NLVL, 30}, {P_NTONE, 100}, {P_NMOT, 70},
+        {P_NTYPE, N_WIND}, {P_NLVL, 15}, {P_NTONE, 100}, {P_NMOT, 70},
         {P_RSIZE, 85}, {P_RTONE, 80}, {P_RMOD, 50}, {P_RMIX, 85}, {P_DMIX, 15}, {P_DTIME, 95}, {P_DFB, 40}, LFO(1, 35, 25, LW_SINE, T_TONEALL), LFO(2, 60, 8, LW_TRI, T_PITALL), {P_RSHIM, 35}, END}},
     {"DEEP OCEAN", {                                     /* D minor, low and slow, brown noise swells */
         V4(P_PIT1, PIT(26, 0), PIT(33, 0), PIT(38, 1), PIT(41, 0)), V4(P_WAV1, W_TRI, W_SINE, W_TRI, W_SAW),
