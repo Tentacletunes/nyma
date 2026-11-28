@@ -233,6 +233,15 @@ int main(int argc, char **argv)
     ny.spq = 1u; set(P_L1RATE, 127); run(f, 0.5);                /* (absurd clock: no division by zero) */
     ny.spq = 0; wav_close(f); report("21 clock sync, mutes");
 
+    /* 22: every CHORD over A2, then JUST on top */
+    start();
+    snprintf(p, sizeof p, "%s/22_chords.wav", dir); f = wav_open(p);
+    set(P_PIT1, 45 * NY_PIT_UNIT);
+    for (k = 0; k < NY_NCHORD; k++) { set(P_CHORD, k); run(f, 0.8); }
+    set(P_SNAP, SN_JUST); set(P_CHORD, 5); run(f, 1.5);
+    set(P_PIT1, NY_PIT_MAX); set(P_CHORD, 1); run(f, 1.0);                       /* (top: clamped) */
+    wav_close(f); report("22 chords");
+
     /* 7: fuzz: random parameters every 50 ms for 60 s, PLAY toggled now and then */
     start();
     srand(1);

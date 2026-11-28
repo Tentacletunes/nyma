@@ -28,6 +28,8 @@ enum {
     P_MUTE1, P_MUTE2, P_MUTE3, P_MUTE4,      /* voice mutes (REC + K1..K4) */
     P_MORPH, P_SNAP, P_SYNC, P_CCOUT,        /* SETUP (EDIT): settings */
     P_MOOD,                                  /* the mood (animation) of the sound: the factory preset it came from */
+    P_CHORD,                                 /* CHORD (ALGORITHM on PITCH): voices 2..4 at its intervals over voice 1 */
+    P_AUTO, P_ATIME, P_AKEYS, P_ACHORD,      /* AUTO (EDIT): the endless player, settings */
     P_COUNT
 };
 
@@ -64,6 +66,8 @@ enum {                       /* how a value reads on the screen */
     FMT_MUTE,                /* 0 ON, 1 MUTED */
     FMT_SNAP,                /* FREE, SEMITONES, JUST */
     FMT_ONOFF,               /* 0 OFF, 1 ON */
+    FMT_CHORD,               /* names */
+    FMT_MIN,                 /* minutes */
 };
 
 typedef struct {
@@ -153,7 +157,28 @@ static const ny_param_t NY_P[P_COUNT] = {
     [P_SYNC] = {"MIDI CLOCK SYNC", "SYNC", 0, 1, 0, FMT_ONOFF, 1},
     [P_CCOUT] = {"MIDI CC OUT", "CC OUT", 0, 1, 0, FMT_ONOFF, 1},
     [P_MOOD] = {"MOOD", "MOOD", 0, 19, 0, FMT_PCT, 1},
+    [P_CHORD] = {"CHORD", "CHORD", 0, 24, 0, FMT_CHORD, 1},
+    [P_AUTO] = {"AUTOPLAY", "AUTO", 0, 1, 0, FMT_ONOFF, 1},
+    [P_ATIME] = {"AUTO TIME", "TIME", 1, 15, 5, FMT_MIN, 1},
+    [P_AKEYS] = {"AUTO KEY FX", "KEY FX", 0, 100, 30, FMT_PCT, 0},
+    [P_ACHORD] = {"AUTO CHORDS", "CHORDS", 0, 1, 0, FMT_ONOFF, 1},
 };
+
+/* CHORD: voices 2, 3, 4 over voice 1, in 1/64 semitone (64 = a semitone), from plain to weird to dissonant */
+#define NY_NCHORD 25
+static const int16_t NY_CHORD_IV[NY_NCHORD][3] = {
+    {0, 0, 0},                                   /* PRESET: as the voices are tuned */
+    {768, 1536, -768}, {448, 768, 1216}, {448, 768, 1536},                  /* OCTAVES FIFTHS POWER */
+    {256, 448, 768}, {192, 448, 768}, {128, 448, 768}, {320, 448, 768},     /* MAJOR MINOR SUS2 SUS4 */
+    {448, 896, 1024}, {256, 448, 704}, {192, 448, 640}, {448, 640, 896},    /* ADD9 MAJ7 MIN7 MIN9 */
+    {320, 640, 960}, {448, 896, 1152}, {768, 1217, 1536},                   /* QUARTAL LYDIAN HARMONIC */
+    {64, 448, 768}, {128, 256, 384}, {256, 512, 768}, {192, 384, 576},      /* PHRYGIAN WHOLE TONE AUG DIM */
+    {384, 768, 1152}, {6, -6, 768}, {32, 96, 160},                          /* TRITONE BEATING MICROTONAL */
+    {64, 128, 192}, {64, 384, 704}, {64, 864, 1104},                        /* CLUSTER DISSONANT ALIEN */
+};
+static const char *const NY_CHORD_NAME[NY_NCHORD] = {"PRESET", "OCTAVES", "FIFTHS", "POWER", "MAJOR", "MINOR",
+    "SUS2", "SUS4", "ADD9", "MAJ7", "MIN7", "MIN9", "QUARTAL", "LYDIAN", "HARMONIC", "PHRYGIAN", "WHOLE TONE",
+    "AUGMENTED", "DIMINISHED", "TRITONE", "BEATING", "MICROTONAL", "CLUSTER", "DISSONANT", "ALIEN"};
 
 static const char *const NY_SNAP_NAME[SN_COUNT] = {"FREE", "SEMITONES", "JUST"};
 static const char *const NY_SNAP_BRIEF[SN_COUNT] = {"FREE", "SEMI", "JUST"};

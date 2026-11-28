@@ -270,12 +270,21 @@ static uint32_t ny_lfo_inc(uint32_t rate)
 
 /* each voice's pitch this block, 1/64 semitone: PITCH, TRANSPOSE, TUNING (SEMITONES: the nearest semitone; JUST:
  * voices 2..4 at the nearest pure interval above or below voice 1), then the LFOs */
+/* voice k's pitch as tuned, 1/64 semitone: its PITCH, or with a CHORD voice 1's and the chord's interval */
+static int32_t ny_base_pitch(uint32_t k)
+{
+    int32_t c = ny_clamp(ny.p[P_CHORD], 0, NY_NCHORD - 1);
+    if (c && k)
+        return ny.p[P_PIT1] * (64 / NY_PIT_UNIT) + NY_CHORD_IV[c][k - 1u];
+    return ny.p[P_PIT1 + k] * (64 / NY_PIT_UNIT);
+}
+
 static void ny_pitches(int32_t *pit)
 {
     static const int16_t JUST[13] = {0, 72, 131, 202, 247, 319, 378, 449, 520, 566, 651, 697, 768};   /* in 1/64 st */
     int32_t k, snap = ny.p[P_SNAP], tr = ny.p[P_TRANS] * 64;
     for (k = 0; k < (int32_t)NY_NV; k++)
-        pit[k] = ny.p[P_PIT1 + k] * (64 / NY_PIT_UNIT);
+        pit[k] = ny_base_pitch((uint32_t)k);
     if (snap == SN_SEMI)
         for (k = 0; k < (int32_t)NY_NV; k++)
             pit[k] = (pit[k] + 32) / 64 * 64;

@@ -126,7 +126,8 @@ static void ny_preset_apply(uint32_t k);          /* (below) */
 /* settings, not sound: a preset leaves them as they are */
 static int ny_is_setting(uint32_t i)
 {
-    return i == P_GLATCH || i == P_PRESET || i == P_MORPH || i == P_SNAP || i == P_SYNC || i == P_CCOUT;
+    return i == P_GLATCH || i == P_PRESET || i == P_MORPH || i == P_SNAP || i == P_SYNC || i == P_CCOUT ||
+           i == P_AUTO || i == P_ATIME || i == P_AKEYS || i == P_ACHORD;
 }
 
 static void ny_preset_values(uint32_t k, int16_t *p)   /* preset k as a full set of values */
