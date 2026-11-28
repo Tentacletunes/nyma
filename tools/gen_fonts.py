@@ -19,7 +19,9 @@ FACES = [
     ("F_MID", 24, 600, 0, None),       # secondary values
     ("F_VAL", 19, 600, 0, None),       # four small values in a row (OSC pages)
     ("F_BIG", 44, 600, 0, None),       # the primary value
-    ("F_HUGE", 76, 600, -1, "0123456789.-+%: "),   # performance mode digits
+    ("F_HUGE", 76, 600, -1, "0123456789.-+%: "),   # an edited value, full screen
+    ("F_LOGO", 46, 300, 16, "NYMA "),  # the intro's title, thin and wide
+    ("F_WIDE", 16, 450, 3, None),      # names and headers, letter-spaced ("VOICE 1", preset names)
 ]
 
 

@@ -40,6 +40,7 @@
 #include "../dsp/nyma_dsp.c"
 #include "../dsp/nyma_presets.h"
 #include "gfx.c"
+#include "scenes.c"
 #include "ui.c"
 
 extern uint32_t _data_start[], _data_end[], _data_load[], _bss_start[], _bss_end[];
@@ -447,6 +448,17 @@ static void app_main(void)
     {
         blog_flush();
         show_boot_log();
+    }
+    {                                          /* the intro: waves, N Y M A (any button: skip) */
+        uint32_t t0 = fm1_ms, held = fm1_in.buttons;
+        while (fm1_ms - t0 < 2700u) {
+            fm1_wdt_feed();
+            if (fm1_in.buttons & ~held)
+                break;
+            held &= fm1_in.buttons;
+            scene_intro((int32_t)(fm1_ms - t0), NYMA_BUILD);
+            gfx_flush_rows(0, 240);
+        }
     }
     {                                          /* what the scan settled on meanwhile is not a turn, nor a press */
         uint32_t i, rel;

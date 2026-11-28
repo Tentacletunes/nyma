@@ -174,3 +174,43 @@ static void gfx_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t t, 
         if (e2 <= dx) { err += dx; y0 += sy; }
     }
 }
+
+/* ---------------------------------------------------------------- line art (the moods, the intro) --- */
+static inline void gfx_pix(int32_t x, int32_t y, uint16_t c, uint32_t a)   /* a: 0..15 */
+{
+    if ((uint32_t)x < W && (uint32_t)y < H && a)
+        gfx_blend(&fb[(uint32_t)y * W + (uint32_t)x], c, a > 15u ? 15u : a);
+}
+
+/* a 1 px line, blended at a (0..15) and clipped to rows y_lo..y_hi-1 */
+static int32_t gfx_clip_lo, gfx_clip_hi = (int32_t)H;
+static void gfx_aline(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c, uint32_t a)
+{
+    int32_t dx = x1 > x0 ? x1 - x0 : x0 - x1, dy = y1 > y0 ? y0 - y1 : y1 - y0;
+    int32_t sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, err = dx + dy, e2, n = 0;
+    if ((x0 < -400 || x0 > 640 || y0 < -400 || y0 > 640) || (x1 < -400 || x1 > 640 || y1 < -400 || y1 > 640))
+        return;
+    for (;;) {
+        if (y0 >= gfx_clip_lo && y0 < gfx_clip_hi)
+            gfx_pix(x0, y0, c, a);
+        if ((x0 == x1 && y0 == y1) || ++n > 1200)
+            break;
+        e2 = 2 * err;
+        if (e2 >= dy) { err += dy; x0 += sx; }
+        if (e2 <= dx) { err += dx; y0 += sy; }
+    }
+}
+
+/* an ellipse (rx, ry) around (cx, cy) in 32 segments; from angle a0 to a1 (0..32: a full turn) */
+static void gfx_ellipse(int32_t cx, int32_t cy, int32_t rx, int32_t ry, int32_t a0, int32_t a1, uint16_t c, uint32_t a)
+{
+    int32_t k, px = 0, py = 0;
+    for (k = a0; k <= a1; k++) {
+        uint32_t ph = (uint32_t)(k & 31) * 32u;
+        int32_t x = cx + ((NY_SINE[(ph + 256u) & 1023u] * rx) >> 15), y = cy - ((NY_SINE[ph] * ry) >> 15);
+        if (k > a0)
+            gfx_aline(px, py, x, y, c, a);
+        px = x;
+        py = y;
+    }
+}
