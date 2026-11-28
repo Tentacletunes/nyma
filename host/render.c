@@ -189,6 +189,16 @@ int main(int argc, char **argv)
         ny.drone = 0; measure = 0; run(f, 4.0); measure = 1; wav_close(f);
     }
 
+    /* 16: LFOs: every target at full depth, fastest, square (the hardest jumps); all three on one at the end */
+    start();
+    snprintf(p, sizeof p, "%s/16_lfo_targets.wav", dir); f = wav_open(p);
+    for (k = 0; k < T_COUNT; k++) {
+        set(P_L1DEST, k); set(P_L1DEPTH, 100); set(P_L1RATE, 127); set(P_L1WAVE, LW_SQR); run(f, 0.4);
+        set(P_L1RATE, 40); set(P_L1WAVE, LW_SINE); run(f, 0.4);
+    }
+    for (k = 0; k < 3; k++) { set(P_L1DEST + 4 * k, T_PITALL); set(P_L1DEPTH + 4 * k, 100); set(P_L1RATE + 4 * k, 100 + k * 10); set(P_L1WAVE + 4 * k, LW_STEP); }
+    run(f, 2.0); wav_close(f); report("16 lfo every target");
+
     /* 7: fuzz: random parameters every 50 ms for 60 s, PLAY toggled now and then */
     start();
     srand(1);

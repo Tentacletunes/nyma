@@ -6,7 +6,8 @@
  *               CROSS FM: K1 voice 2 modulates voice 1, K2 3 > 2, K3 4 > 3, K4 1 > 4
  *   ALGORITHM   ALL: the page's four values together (WAVE: all four to the same wave)
  *   SELECT      turns all the pages    HOME   the next voice page, round (from an FX page: back)
- *   FX          the effects: REVERB -> DELAY -> DRIVE -> FX CHAIN -> GRAINS, round (from a voice page: the last one)
+ *   FX          the effects: REVERB -> DELAY -> DRIVE -> FX CHAIN -> GRAINS, round
+ *   LFO         LFO 1 -> 2 -> 3: RATE, DEPTH, WAVE, TARGET (pitch, level, tone of all or one voice, FM, noise, effects) (from a voice page: the last one)
  *               FX CHAIN: K1 the order; K2 K3 K4 the mix of the 1st, 2nd, 3rd effect in it
  *   PLAY        the drone on / off (fades in 0.5 s, out 1.5 s)
  *   PRESETS     the 20 presets, loaded as they come (MIDI program change too); EDITED once a value moves
@@ -30,9 +31,13 @@
 
 /* ------------------------------------------------------------- pages --- */
 enum { PG_LEVEL, PG_TONE, PG_PITCH, PG_WAVE, PG_FM, PG_NOISE,      /* the voice pages (HOME) */
-       PG_REVERB, PG_DELAY, PG_DRIVE, PG_CHAIN, PG_GRAINS, PG_COUNT };   /* the effects (FX) */
+       PG_REVERB, PG_DELAY, PG_DRIVE, PG_CHAIN, PG_GRAINS,               /* the effects (FX) */
+       PG_LFO1, PG_LFO2, PG_LFO3, PG_COUNT };                            /* the LFOs (LFO) */
 #define PG_NVOICE PG_REVERB
-#define PG_IS_FX(p) ((p) >= PG_NVOICE)
+/* the three groups of pages, one button each: HOME the voices, FX the effects, LFO the LFOs */
+enum { GP_VOICE, GP_FX, GP_LFO, GP_N };
+static const uint8_t GP_FIRST[GP_N + 1] = {0, PG_REVERB, PG_LFO1, PG_COUNT};
+static uint32_t pg_group(uint32_t p) { return p >= PG_LFO1 ? GP_LFO : p >= PG_REVERB ? GP_FX : GP_VOICE; }
 typedef struct {
     const char *tag;                      /* the page's name, top right */
     int8_t slot[4];                       /* K1 K2 K3 K4 -> parameter */
@@ -50,6 +55,9 @@ static const page_t PAGES[PG_COUNT] = {
     [PG_DRIVE] = {"DRIVE", {P_XTYPE, P_XDRV, P_XTONE, P_XMIX}, 0},
     [PG_CHAIN] = {"FX CHAIN", {P_ORDER, P_XMIX, P_DMIX, P_RMIX}, 0},   /* (K2..K4 follow the order: slot_of) */
     [PG_GRAINS] = {"GRAINS", {P_GLVL, P_GIN, P_GOUT, P_GLATCH}, 0},
+    [PG_LFO1] = {"LFO 1", {P_L1RATE, P_L1DEPTH, P_L1WAVE, P_L1DEST}, 0},
+    [PG_LFO2] = {"LFO 2", {P_L2RATE, P_L2DEPTH, P_L2WAVE, P_L2DEST}, 0},
+    [PG_LFO3] = {"LFO 3", {P_L3RATE, P_L3DEPTH, P_L3WAVE, P_L3DEST}, 0},
 };
 /* the parameter on knob i (0..3) of page pg: FX CHAIN's K2..K4 are the mixes of its effects in order */
 static int32_t slot_of(uint32_t pg, uint32_t i)
@@ -72,7 +80,7 @@ enum { EN_SELECT = 0, EN_ALGO = 1, EN_K1 = 2, EN_PRESETS = 6 };
 
 static struct {
     uint8_t page, perf;
-    uint8_t last_v, last_fx;              /* the voice page and the effect page shown last (HOME, FX go back) */
+    uint8_t last[GP_N];                   /* each group's page shown last (its button goes back there) */
     uint32_t enc_ms[FM1_NENC];            /* last click: acceleration */
     uint32_t keys;                        /* the note keys as last seen */
     uint8_t full;                         /* redraw and send everything */
@@ -119,21 +127,22 @@ static int32_t accel(int32_t pi, int32_t s, uint32_t dt)
 static void page_go(uint32_t pg)
 {
     ui.page = (uint8_t)pg;
-    if (PG_IS_FX(pg))
-        ui.last_fx = (uint8_t)pg;
-    else
-        ui.last_v = (uint8_t)pg;
+    ui.last[pg_group(pg)] = (uint8_t)pg;
 }
 
 static void button(uint32_t b)
 {
     switch (b) {
-    case BT_HOME:                                  /* the next voice page, round; from an effect: back */
-        page_go(PG_IS_FX(ui.page) ? ui.last_v : ui.page + 1u >= PG_NVOICE ? 0u : ui.page + 1u);
+    case BT_HOME:                                  /* a group's button: its next page, round; from another group: */
+    case BT_FX:                                    /* back to its page shown last */
+    case BT_LFO: {
+        uint32_t g = b == BT_HOME ? GP_VOICE : b == BT_FX ? GP_FX : GP_LFO;
+        if (pg_group(ui.page) != g)
+            page_go(ui.last[g]);
+        else
+            page_go(ui.page + 1u >= GP_FIRST[g + 1u] ? GP_FIRST[g] : ui.page + 1u);
         break;
-    case BT_FX:                                    /* the next effect page, round; from a voice page: back */
-        page_go(!PG_IS_FX(ui.page) ? ui.last_fx : ui.page + 1u >= PG_COUNT ? PG_NVOICE : ui.page + 1u);
-        break;
+    }
     case BT_GLO: ui.perf ^= 1u; ui.full = 1; break;   /* CLEAN: the mood alone, full screen */
     case BT_PLAY: ny.drone ^= 1u; break;
     }
@@ -323,12 +332,13 @@ static void led_set(uint32_t id, uint32_t m)
 /* the buttons with a job glow; the one that is on is lit; PLAY breathes while the drone is stopped */
 static void ui_leds(void)
 {
-    uint32_t i, fx = PG_IS_FX(ui.page);
+    uint32_t i, g = pg_group(ui.page);
     for (i = 0; i < 14u; i++) {
         uint32_t m = LED_OFF;
         switch (i) {
-        case BT_HOME: m = fx ? LED_DIM : LED_ON; break;
-        case BT_FX: m = fx ? LED_ON : LED_DIM; break;
+        case BT_HOME: m = g == GP_VOICE ? LED_ON : LED_DIM; break;
+        case BT_FX: m = g == GP_FX ? LED_ON : LED_DIM; break;
+        case BT_LFO: m = g == GP_LFO ? LED_ON : LED_DIM; break;
         case BT_PLAY: m = ny.drone ? LED_ON : LED_BREATH; break;
         case BT_GLO: m = ui.perf ? LED_ON : LED_DIM; break;
         }
@@ -433,6 +443,16 @@ static void value_text_v(int32_t pi, int32_t v, char *num, char *unit, uint32_t 
     }
     case FMT_FADE: put_fix(num, NY_GFADE10[v], 10u, NY_GFADE10[v] >= 100u ? 0u : 1u); put_s(unit, brief ? "s" : " s"); break;
     case FMT_LATCH: put_s(num, v ? "LATCH" : "HOLD"); break;
+    case FMT_LRATE: {
+        uint32_t h = NY_LFO_HZ100[v];
+        if (h < 100u) put_fix(num, h, 100u, 2u);
+        else if (h < 1000u) put_fix(num, h, 100u, 1u);
+        else put_u(num, (h + 50u) / 100u);
+        put_s(unit, brief ? "Hz" : " Hz");
+        break;
+    }
+    case FMT_LWAVE: put_s(num, brief ? NY_LWAVE_BRIEF[v] : NY_LWAVE_NAME[v]); break;
+    case FMT_LDEST: put_s(num, brief ? NY_LDEST_BRIEF[v] : NY_LDEST_NAME[v]); break;
     case FMT_XTYPE: put_s(num, brief ? NY_XTYPE_BRIEF[v] : NY_XTYPE_NAME[v]); break;
     case FMT_ORDER: {                              /* "DRV > DLY > REV"; brief "4/6" */
         uint32_t k;
@@ -480,7 +500,8 @@ static const char *tiny_label(uint32_t pg, uint32_t i)
     static const char *const T[PG_COUNT][4] = {
         [PG_NOISE] = {"TYPE", "LEVEL", "TONE", "MOTION"}, [PG_REVERB] = {"SIZE", "TONE", "MOD", "MIX"},
         [PG_DELAY] = {"TIME", "FDBK", "MOD", "MIX"}, [PG_DRIVE] = {"TYPE", "DRIVE", "TONE", "MIX"},
-        [PG_GRAINS] = {"LEVEL", "IN", "OUT", "KEYS"}};
+        [PG_GRAINS] = {"LEVEL", "IN", "OUT", "KEYS"}, [PG_LFO1] = {"RATE", "DEPTH", "WAVE", "TARGET"},
+        [PG_LFO2] = {"RATE", "DEPTH", "WAVE", "TARGET"}, [PG_LFO3] = {"RATE", "DEPTH", "WAVE", "TARGET"}};
     if (PAGES[pg].voices)
         return V[i];
     if (pg == PG_CHAIN)
@@ -519,9 +540,9 @@ static void draw_bottom(void)
     uint32_t i;
     char n[8], *q;
     int32_t tw = gfx_text_w(&F_LABEL, PAGES[ui.page].tag), nw;
-    q = put_u(n, PG_IS_FX(ui.page) ? ui.page - PG_NVOICE + 1u : ui.page + 1u);   /* the page, on the rule: "LEVEL --- 1/6" */
+    q = put_u(n, ui.page - GP_FIRST[pg_group(ui.page)] + 1u);   /* the page, on the rule: "LEVEL --- 1/6" */
     *q++ = '/';
-    put_u(q, PG_IS_FX(ui.page) ? PG_COUNT - PG_NVOICE : PG_NVOICE);
+    put_u(q, (uint32_t)(GP_FIRST[pg_group(ui.page) + 1u] - GP_FIRST[pg_group(ui.page)]));
     nw = gfx_text_w(&F_LABEL, n);
     gfx_text(12, Y_BOT + 1, &F_LABEL, PAGES[ui.page].tag, C_ACC);
     gfx_fill(12 + tw + 6, Y_BOT + 7, 216 - tw - nw - 12, 1, C_RULE);
@@ -588,6 +609,12 @@ static void edit_titles(int32_t pi, int32_t all, char *who, char *what)
     if (pi >= P_FM1 && pi <= P_FM4) {
         put_u(put_s(who, "VOICE "), (uint32_t)(pi - P_FM1 + 1));
         put_u(put_s(what, "FM FROM V"), (uint32_t)((pi - P_FM1 + 1) % 4 + 1));
+        return;
+    }
+    if (l[0] == 'L' && l[1] == 'F' && l[2] == 'O' && l[3] == ' ') {   /* "LFO 1 RATE" */
+        for (i = 0; i < 5; i++) who[i] = l[i];
+        who[5] = 0;
+        put_s(what, l + 6);
         return;
     }
     if (l[0] == 'V' && l[5] == ' ' && l[6] >= '1' && l[6] <= '4') {   /* "VOICE 1 LEVEL" */
@@ -823,7 +850,8 @@ static void ui_init(void)
 {
     ui.full = 1;
     ui.lvl = 256;
-    ui.last_fx = PG_REVERB;
+    ui.last[GP_FX] = PG_REVERB;
+    ui.last[GP_LFO] = PG_LFO1;
     ui.vspeed = 256;
     ui.vbright = 256;
 }

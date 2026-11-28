@@ -49,12 +49,20 @@ static struct {
 
 static int32_t ny_sum_l[NY_BLOCK], ny_sum_r[NY_BLOCK];
 static int32_t ny_osc_buf[NY_NV][NY_BLOCK];   /* the four oscillators of one block */
+static int32_t ny_mod[T_COUNT];               /* the LFOs this block, for each target: Q15 x depth, bipolar */
+static struct { uint32_t ph; int32_t hold, sm; } ny_lfo[3];
+
 
 static int16_t ny_scope[NY_SCOPE_N];   /* the output, every other sample: the UI's waveform */
 static volatile uint32_t ny_scope_w;
 
 /* ---------------------------------------------------------------- helpers --- */
 static inline int32_t ny_clamp(int32_t x, int32_t lo, int32_t hi) { return x < lo ? lo : x > hi ? hi : x; }
+/* a parameter's value moved by its LFO target: +- range at full depth, kept in lo..hi */
+static inline int32_t ny_modv(int32_t v, uint32_t t, int32_t range, int32_t lo, int32_t hi)
+{
+    return ny_clamp(v + ((ny_mod[t] >> 4) * range >> 11), lo, hi);
+}
 
 static uint32_t ny_pitch_inc(int32_t p)          /* 1/64 semitone from MIDI 0 -> phase increment */
 {
@@ -228,6 +236,36 @@ static __attribute__((noinline)) void ny_voice_run(ny_voice_t *v, const int32_t 
     }
 }
 
+/* LFO 1..3, once a block: each adds its wave x DEPTH to its TARGET (pitch: DEPTH squared, a fine vibrato low down) */
+static void ny_lfo_run(void)
+{
+    uint32_t k;
+    for (k = 0; k < T_COUNT; k++)
+        ny_mod[k] = 0;
+    for (k = 0; k < 3u; k++) {
+        const int16_t *q = &ny.p[P_L1RATE + 4u * k];
+        uint32_t ph = ny_lfo[k].ph, t = (uint32_t)ny_clamp(q[3], 0, T_COUNT - 1);
+        int32_t d = ny_clamp(q[1], 0, 100), v;
+        ny_lfo[k].ph += NY_LFO_INC[ny_clamp(q[0], 0, 127)];
+        if (ny_lfo[k].ph < ph)                       /* a new cycle: STEPS and DRIFT take a new value */
+            ny_lfo[k].hold = (int32_t)ny_rand() >> 16;
+        ny_lfo[k].sm += (ny_lfo[k].hold - ny_lfo[k].sm) >> 6;
+        if (!d)
+            continue;
+        switch (q[2]) {
+        case LW_SINE: v = NY_SINE[ph >> 22]; break;
+        case LW_TRI: v = ph < 0x80000000u ? (int32_t)(ph >> 15) - 32768 : 32767 - (int32_t)((ph - 0x80000000u) >> 15); break;
+        case LW_SAWUP: v = (int32_t)(ph >> 16) - 32768; break;
+        case LW_SAWDN: v = 32767 - (int32_t)(ph >> 16); break;
+        case LW_SQR: v = ph < 0x80000000u ? 32767 : -32767; break;
+        case LW_STEP: v = ny_lfo[k].hold; break;
+        default: v = ny_lfo[k].sm; break;
+        }
+        d = t <= T_PIT4 ? d * d * 32767 / 10000 : d * 32767 / 100;
+        ny_mod[t] = ny_clamp(ny_mod[t] + ((v * d) >> 15), -65535, 65535);
+    }
+}
+
 static void dsp_render(int32_t *out, uint32_t n)        /* n == NY_BLOCK; out: L, R interleaved, Q15 */
 {
     static const int16_t PAN_L[NY_NV] = {24576, 16384, 22938, 18022}, PAN_R[NY_NV] = {16384, 24576, 18022, 22938};
@@ -242,18 +280,23 @@ static void dsp_render(int32_t *out, uint32_t n)        /* n == NY_BLOCK; out: L
     for (i = 0; i < n; i++)
         ny_sum_l[i] = ny_sum_r[i] = 0;
 
+    ny_lfo_run();
+
     /* ---- the voices ---- */
     {
         uint32_t w[NY_NV], inc[NY_NV];
         int32_t g0[NY_NV], d[NY_NV];
         for (k = 0; k < NY_NV; k++) {
             ny_voice_t *v = &st.v[k];
-            int32_t f_t = NY_CUT_F[ny_clamp(ny.p[P_TONE1 + k], 0, 127)], fm = ny_clamp(ny.p[P_FM1 + k], 0, 100);
+            int32_t tone = ny_modv(ny_modv(ny.p[P_TONE1 + k], T_TONEALL, 64, 0, 127), T_TONE1 + k, 64, 0, 127);
+            int32_t f_t = NY_CUT_F[tone], fm = ny_modv(ny.p[P_FM1 + k], T_FMALL, 50, 0, 100);
+            int32_t lvl = ny_modv(ny_modv(ny.p[P_LVL1 + k], T_LVLALL, 50, 0, 100), T_LVL1 + k, 50, 0, 100);
+            int32_t pit = ny.p[P_PIT1 + k] * (64 / NY_PIT_UNIT) + (((ny_mod[T_PITALL] + ny_mod[T_PIT1 + k]) >> 4) * 768 >> 11);
             w[k] = (uint32_t)ny.p[P_WAV1 + k];
-            inc[k] = ny_pitch_inc(ny.p[P_PIT1 + k] * (64 / NY_PIT_UNIT));
+            inc[k] = ny_pitch_inc(pit);        /* (LFO: +-12 semitones at full depth) */
             d[k] = fm * fm * 65535 / 10000;      /* (squared: fine control of a little FM) */
             g0[k] = v->g;
-            v->g += (ny_level_q15(ny.p[P_LVL1 + k]) - v->g) >> 2;
+            v->g += (ny_level_q15(lvl) - v->g) >> 2;
             v->f_cur += (f_t - v->f_cur) >> 1;
         }
         if (!a0 && !a1) {                         /* silent: only the phases run on */
@@ -283,12 +326,12 @@ static void dsp_render(int32_t *out, uint32_t n)        /* n == NY_BLOCK; out: L
     {   /* level: from 1 down to (1 - MOTION) as it wanders; each type brought to about the same loudness */
         static const uint16_t NG[N_COUNT] = {768, 448, 448, 768, 1024, 256};   /* Q8 */
         int32_t u = (m + 32768) >> 1, fac = 32767 - (((mot * 327) * (32767 - u)) >> 15);
-        int32_t g = ny_clamp((ny_level_q15(ny.p[P_NLVL]) * NG[nt < N_COUNT ? nt : 0]) >> 8, 0, 98301);
+        int32_t g = ny_clamp((ny_level_q15(ny_modv(ny.p[P_NLVL], T_NLVL, 50, 0, 100)) * NG[nt < N_COUNT ? nt : 0]) >> 8, 0, 98301);
         ng0 = st.ng;
         st.ng = (g * (fac >> 1)) >> 14;
         ng1 = st.ng;
     }
-    ncut = ny.p[P_NTONE] * 256 + (((m >> 7) * mot * 40) / 100);   /* MOTION: +-40 knob steps */
+    ncut = ny_modv(ny.p[P_NTONE], T_NTONE, 64, 0, 127) * 256 + (((m >> 7) * mot * 40) / 100);   /* MOTION: +-40 steps */
     nf = ny_cut_f(ncut);
     st.nf_cur += (nf - st.nf_cur) >> 1;
     ndamp = nt == N_WIND ? 2600 : 23000;          /* WIND: a narrow resonant band; the rest: a plain low-pass */

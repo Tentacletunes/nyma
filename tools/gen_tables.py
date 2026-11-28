@@ -68,6 +68,10 @@ def main(out):
     L.append("static const uint16_t NY_GFADE10[101] = {" + ",".join(str(round(t * 10)) for t in ft) + "};")
     # a pitch ratio of -36 .. +36 semitones, Q16
     L.append("static const uint32_t NY_SEMI_Q16[73] = {" + ",".join(f"{round(65536 * 2 ** ((s - 36) / 12))}u" for s in range(73)) + "};")
+    # LFO RATE 0..127 -> 0.02 .. 20 Hz: a phase step a block (32 samples), and Hz x 100
+    lh = [0.02 * 1000 ** (k / 127) for k in range(128)]
+    L.append("static const uint32_t NY_LFO_INC[128] = {" + ",".join(f"{round(h * 32 / FS * 2 ** 32)}u" for h in lh) + "};")
+    L.append("static const uint32_t NY_LFO_HZ100[128] = {" + ",".join(f"{round(h * 100)}u" for h in lh) + "};")
     open(out, "w").write("\n".join(L) + "\n")
     print(f"tables -> {out}")
 

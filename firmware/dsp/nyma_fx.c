@@ -106,7 +106,7 @@ static inline void rv_tick(int32_t x, int32_t apg, int32_t ing, int32_t kd, cons
 static __attribute__((noinline)) void fx_reverb(int32_t *bl, int32_t *br, uint32_t n)
 {
     static const uint32_t LFO_INC[4] = {1270000u, 1760000u, 2150000u, 2900000u};   /* ~0.1 .. 0.25 Hz a block */
-    int32_t size = ny_clamp(ny.p[P_RSIZE], 0, 100), mix = ny_clamp(ny.p[P_RMIX], 0, 100), freeze = size == 100;
+    int32_t size = ny_clamp(ny.p[P_RSIZE], 0, 100), mix = ny_modv(ny.p[P_RMIX], T_RMIX, 50, 0, 100), freeze = size == 100;
     int32_t g[8], kd, apg, ing, dry, wet, depth;
     uint32_t i, j;
     for (j = 0; j < 8u; j++)
@@ -153,13 +153,13 @@ static inline int32_t dl_read(uint32_t dist)         /* dist: half-rate samples 
 
 static __attribute__((noinline)) void fx_delay(int32_t *bl, int32_t *br, uint32_t n)
 {
-    int32_t mix = ny_clamp(ny.p[P_DMIX], 0, 100), md = ny_clamp(ny.p[P_DMOD], 0, 100) * 220 / 100;   /* +-10 ms */
+    int32_t mix = ny_modv(ny.p[P_DMIX], T_DMIX, 50, 0, 100), md = ny_clamp(ny.p[P_DMOD], 0, 100) * 220 / 100;   /* +-10 ms */
     int32_t fb = ny_clamp(ny.p[P_DFB], 0, 100) * 321, dry, wet, off;
     uint32_t i, j, tgt;
     dl.wph += 1500000u;                              /* wow ~0.5 Hz */
     dl.wrnd += (((int32_t)ny_rand() >> 16) - dl.wrnd) >> 3;   /* flutter */
     off = (NY_SINE[dl.wph >> 22] * md + ((dl.wrnd * md) >> 2)) * 2;   /* Q16 samples */
-    tgt = (uint32_t)ny_clamp((int32_t)(NY_DT_Q16[ny_clamp(ny.p[P_DTIME], 0, 127)] >> 1) + (off >> 1), 2 << 15,
+    tgt = (uint32_t)ny_clamp((int32_t)(NY_DT_Q16[ny_modv(ny.p[P_DTIME], T_DTIME, 40, 0, 127)] >> 1) + (off >> 1), 2 << 15,
                              (int32_t)((DL_N - 600u) << 15)) << 1;
     dry = mix <= 50 ? 32767 : (100 - mix) * 32767 / 50;
     wet = mix >= 50 ? 32767 : mix * 32767 / 50;
@@ -187,7 +187,7 @@ static struct { int32_t tone[2], hold[2]; uint32_t hold_n; } xd;
 
 static __attribute__((noinline)) void fx_drive(int32_t *bl, int32_t *br, uint32_t n)
 {
-    int32_t mix = ny_clamp(ny.p[P_XMIX], 0, 100), d = ny_clamp(ny.p[P_XDRV], 0, 100), dg = NY_DRIVE_G[d];
+    int32_t mix = ny_clamp(ny.p[P_XMIX], 0, 100), d = ny_modv(ny.p[P_XDRV], T_XDRV, 50, 0, 100), dg = NY_DRIVE_G[d];
     int32_t tk = NY_XTONE_K[ny_clamp(ny.p[P_XTONE], 0, 100)] >> 1, dry, wet, sh = d * 14 / 100;
     uint32_t type = (uint32_t)ny.p[P_XTYPE], hold = 1u + (uint32_t)(d * d / 200), i, c;
     if (!mix)

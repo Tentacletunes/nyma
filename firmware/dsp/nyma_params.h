@@ -17,6 +17,9 @@ enum {
     P_ORDER,                                 /* FX CHAIN: the effects' order */
     P_GLVL, P_GIN, P_GOUT, P_GLATCH,         /* GRAINS: the keys' granular layers */
     P_PRESET,                                /* the preset last loaded (on no page; the PRESETS knob) */
+    P_L1RATE, P_L1DEPTH, P_L1WAVE, P_L1DEST, /* LFO 1..3 */
+    P_L2RATE, P_L2DEPTH, P_L2WAVE, P_L2DEST,
+    P_L3RATE, P_L3DEPTH, P_L3WAVE, P_L3DEST,
     P_COUNT
 };
 
@@ -24,6 +27,10 @@ enum { W_SINE, W_TRI, W_SAW, W_SQR, W_PULSE, W_NARROW, W_FOLD, W_COUNT };
 enum { N_WHITE, N_PINK, N_BROWN, N_WIND, N_CRACKLE, N_DIGI, N_COUNT };
 enum { X_SOFT, X_HARD, X_FOLD, X_FUZZ, X_CRUSH, X_DECIM, X_COUNT };   /* drive types */
 enum { FX_REV, FX_DLY, FX_DRV };
+enum { LW_SINE, LW_TRI, LW_SAWUP, LW_SAWDN, LW_SQR, LW_STEP, LW_DRIFT, LW_COUNT };   /* LFO waves */
+enum { T_PITALL, T_PIT1, T_PIT2, T_PIT3, T_PIT4, T_LVLALL, T_LVL1, T_LVL2, T_LVL3, T_LVL4,   /* LFO targets */
+       T_TONEALL, T_TONE1, T_TONE2, T_TONE3, T_TONE4, T_FMALL, T_NLVL, T_NTONE, T_RMIX, T_DTIME, T_DMIX, T_XDRV,
+       T_COUNT };
 enum { O_XDR, O_XRD, O_DXR, O_DRX, O_RXD, O_RDX, O_COUNT };           /* the chain: X drive, D delay, R reverb */
 
 #define NY_PIT_UNIT 32                       /* pitch steps a semitone */
@@ -42,6 +49,8 @@ enum {                       /* how a value reads on the screen */
     FMT_XTONE,               /* 0..100 -> "3.2 kHz" */
     FMT_FADE,                /* 0..100 -> "2.5 s" */
     FMT_LATCH,               /* 0 HOLD, 1 LATCH */
+    FMT_LRATE,               /* 0..127 -> "0.18 Hz" */
+    FMT_LWAVE, FMT_LDEST,    /* names */
 };
 
 typedef struct {
@@ -96,7 +105,28 @@ static const ny_param_t NY_P[P_COUNT] = {
     [P_GOUT] = {"GRAINS FADE OUT", "FADE OUT", 0, 100, 74, FMT_FADE, 0},
     [P_GLATCH] = {"KEYS", "KEYS", 0, 1, 0, FMT_LATCH, 1},
     [P_PRESET] = {"PRESET", "PRESET", 0, 19, 0, FMT_PCT, 1},   /* (max = NY_NPRESET - 1) */
+    [P_L1RATE] = {"LFO 1 RATE", "RATE", 0, 127, 40, FMT_LRATE, 0},
+    [P_L1DEPTH] = {"LFO 1 DEPTH", "DEPTH", 0, 100, 0, FMT_PCT, 0},
+    [P_L1WAVE] = {"LFO 1 WAVE", "WAVE", 0, LW_COUNT - 1, LW_SINE, FMT_LWAVE, 1},
+    [P_L1DEST] = {"LFO 1 TARGET", "TARGET", 0, T_COUNT - 1, T_TONEALL, FMT_LDEST, 1},
+    [P_L2RATE] = {"LFO 2 RATE", "RATE", 0, 127, 70, FMT_LRATE, 0},
+    [P_L2DEPTH] = {"LFO 2 DEPTH", "DEPTH", 0, 100, 0, FMT_PCT, 0},
+    [P_L2WAVE] = {"LFO 2 WAVE", "WAVE", 0, LW_COUNT - 1, LW_TRI, FMT_LWAVE, 1},
+    [P_L2DEST] = {"LFO 2 TARGET", "TARGET", 0, T_COUNT - 1, T_PITALL, FMT_LDEST, 1},
+    [P_L3RATE] = {"LFO 3 RATE", "RATE", 0, 127, 25, FMT_LRATE, 0},
+    [P_L3DEPTH] = {"LFO 3 DEPTH", "DEPTH", 0, 100, 0, FMT_PCT, 0},
+    [P_L3WAVE] = {"LFO 3 WAVE", "WAVE", 0, LW_COUNT - 1, LW_DRIFT, FMT_LWAVE, 1},
+    [P_L3DEST] = {"LFO 3 TARGET", "TARGET", 0, T_COUNT - 1, T_LVLALL, FMT_LDEST, 1},
 };
+
+static const char *const NY_LWAVE_NAME[LW_COUNT] = {"SINE", "TRIANGLE", "SAW UP", "SAW DOWN", "SQUARE", "STEPS", "DRIFT"};
+static const char *const NY_LWAVE_BRIEF[LW_COUNT] = {"SINE", "TRI", "SAW UP", "SAW DN", "SQUARE", "STEPS", "DRIFT"};
+static const char *const NY_LDEST_NAME[T_COUNT] = {"PITCH ALL", "PITCH V1", "PITCH V2", "PITCH V3", "PITCH V4",
+    "LEVEL ALL", "LEVEL V1", "LEVEL V2", "LEVEL V3", "LEVEL V4", "TONE ALL", "TONE V1", "TONE V2", "TONE V3", "TONE V4",
+    "CROSS FM", "NOISE LEVEL", "NOISE TONE", "REVERB MIX", "DELAY TIME", "DELAY MIX", "DRIVE"};
+static const char *const NY_LDEST_BRIEF[T_COUNT] = {"PIT ALL", "PIT V1", "PIT V2", "PIT V3", "PIT V4",
+    "LVL ALL", "LVL V1", "LVL V2", "LVL V3", "LVL V4", "TONE ALL", "TONE V1", "TONE V2", "TONE V3", "TONE V4",
+    "FM", "NOISE", "N TONE", "REV MIX", "DLY TIME", "DLY MIX", "DRIVE"};
 
 static const char *const NY_XTYPE_NAME[X_COUNT] = {"SOFT", "HARD", "FOLD", "FUZZ", "CRUSH", "DECIMATE"};
 static const char *const NY_XTYPE_BRIEF[X_COUNT] = {"SOFT", "HARD", "FOLD", "FUZZ", "CRUSH", "DECIM"};
