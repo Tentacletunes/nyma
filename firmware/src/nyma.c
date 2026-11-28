@@ -65,6 +65,10 @@ static int32_t abuf[2u * HALF_WORDS] __attribute__((aligned(4)));
 static volatile uint8_t in_audio;
 static volatile uint32_t audio_halves, audio_late, audio_us_max, audio_cpu_q8;
 static volatile uint32_t t5_nested;
+/* the output gain (Q15) and where it heads: a flash erase stops the chip for ~20 ms, so the output first fades out
+ * (~12 ms), then back in (~35 ms) after: a soft dip, not a click and a pop (audio_quiet / audio_resume) */
+#define OUT_G1 32768
+static volatile int32_t out_g = OUT_G1, out_tgt = OUT_G1;
 
 void fm1_alnk0_irq(void)
 {
@@ -81,8 +85,20 @@ void fm1_alnk0_irq(void)
         for (b = 0; b < HALF_FRAMES; b += NY_BLOCK) {
             int32_t *q = o + 2u * b;
             dsp_render(q, NY_BLOCK);
-            for (i = 0; i < 2u * NY_BLOCK; i++)
-                q[i] *= 1 << OUT_SHIFT;
+            if (out_g == OUT_G1 && out_tgt == OUT_G1) {
+                for (i = 0; i < 2u * NY_BLOCK; i++)
+                    q[i] *= 1 << OUT_SHIFT;
+            } else {                           /* fading: a straight line from block to block */
+                int32_t g0 = out_g, g1 = out_tgt > g0 ? g0 + 768 : g0 - 2048;
+                if ((out_tgt > g0 && g1 > out_tgt) || (out_tgt < g0 && g1 < out_tgt))
+                    g1 = out_tgt;
+                for (i = 0; i < NY_BLOCK; i++) {
+                    int32_t g = g0 + (g1 - g0) * (int32_t)i / (int32_t)NY_BLOCK;
+                    q[2u * i] = (q[2u * i] * g >> 15) * (1 << OUT_SHIFT);
+                    q[2u * i + 1u] = (q[2u * i + 1u] * g >> 15) * (1 << OUT_SHIFT);
+                }
+                out_g = g1;
+            }
         }
         fm1_audio_ack_half();
         audio_halves++;
@@ -187,6 +203,17 @@ static void ota_commit(const uint8_t *parm)
     fm1_enter_update(parm);
 }
 
+static void audio_quiet(void)                  /* (main loop) fade the output out and wait for it: before an erase */
+{
+    uint32_t t0 = fm1_ms, h;
+    out_tgt = 0;
+    while (out_g != 0 && fm1_ms - t0 < 60u)
+        fm1_wdt_feed();
+    h = audio_halves;                          /* both halves of the buffer silent */
+    while (audio_halves - h < 2u && fm1_ms - t0 < 60u)
+        fm1_wdt_feed();
+}
+static void audio_resume(void) { out_tgt = OUT_G1; }
 static void audio_silence(void)                /* (interrupts off) the DMA would loop stale audio: a buzz */
 {
     uint32_t i;

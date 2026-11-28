@@ -238,12 +238,14 @@ static int pr_save(uint32_t k)
             }
         sum = pr_sum(out, n);
         for (j = 0; j < 4u; j++) out[n++] = (uint8_t)(sum >> (8u * j));
-        f = irq_save();                        /* the erase stops everything for ~20 ms: silence, not a buzz */
+        audio_quiet();                         /* the erase stops everything for ~20 ms: faded out first */
+        f = irq_save();
         audio_silence();
         rc = FL_FAR(fl_erase4k_ram)(off, &took);
         irq_restore(f);
         if (!rc)
             rc = fl_write(off, out, n);
+        audio_resume();
     }
     if (!rc)
         pr_sector = off;

@@ -126,7 +126,7 @@ With **CC OUT** on (SETUP), turning a knob sends the same CC over USB (channel 1
 
 Each has its own chord, waves, noise, effects and chain, LFO movement and an animated scene. The sound as you left
 it comes back after a power-off (written 3 s after a change); user presets and scenes live in flash (two
-alternating sectors, so a power cut during a save loses only that save; a save silences the audio for ~20 ms).
+alternating sectors, so a power cut during a save loses only that save; a save dips the sound for ~50 ms).
 
 ## Try it without hardware
 
