@@ -113,6 +113,15 @@ int main(int argc, char **argv)
     for (k = 0; k < 4; k++) { set(P_PIT1 + k, k & 1 ? NY_PIT_MAX : NY_PIT_MIN); set(P_LVL1 + k, 100); set(P_TONE1 + k, 127); set(P_WAV1 + k, W_NARROW); }
     run(f, 2.0); wav_close(f); report("06 sweeps, extremes");
 
+    /* 8: CROSS FM: sines in a ring, each depth swept 0 -> 100 % in turn, then all at 100 % (the loudest / wildest) */
+    start();
+    for (k = 0; k < 4; k++) { set(P_WAV1 + k, W_SINE); set(P_LVL1 + k, 80); set(P_TONE1 + k, 110); }
+    set(P_PIT1, 33 * NY_PIT_UNIT); set(P_PIT2, 45 * NY_PIT_UNIT); set(P_PIT3, 52 * NY_PIT_UNIT + 3); set(P_PIT4, 40 * NY_PIT_UNIT);
+    snprintf(p, sizeof p, "%s/08_cross_fm.wav", dir); f = wav_open(p);
+    for (k = 0; k < 4; k++) for (i = 0; i <= 100; i += 2) { set(P_FM1 + k, i); run(f, 0.04); }
+    for (k = 0; k < 4; k++) { set(P_WAV1 + k, W_NARROW); set(P_TONE1 + k, 127); set(P_LVL1 + k, 100); }
+    run(f, 2.0); wav_close(f); report("08 cross fm sweep, max");
+
     /* 7: fuzz: random parameters every 50 ms for 60 s, PLAY toggled now and then */
     start();
     srand(1);

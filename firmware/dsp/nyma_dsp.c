@@ -2,9 +2,11 @@
  * FPU on the AC79, and no 64-bit multiplies in the per-sample loops). Built into the firmware's translation unit and
  * into the host test (host/render.c): every symbol is static.
  *
- *   VOICE 1..4: oscillator (WAVE, PITCH) ─ 2-pole low-pass (TONE, a little resonance) ─ LEVEL ─ pan ┐
+ *   VOICE 1..4: oscillator (WAVE, PITCH, CROSS FM) ─ 2-pole low-pass (TONE, a little resonance) ─ LEVEL ─ pan ┐
  *   NOISE: white / pink / brown / wind / crackle / digital ─ TONE ─ LEVEL x MOTION ─────────────────┼─ PLAY fade
  *                                                                                                   ─ soft clip ─ MASTER
+ * CROSS FM: each oscillator's phase is moved by the next one's output (1 by 2, 2 by 3, 3 by 4, 4 by 1), the raw
+ * oscillator before its TONE and LEVEL (a silent voice can still be a modulator). 100 % = an index of 2 pi.
  * PLAY fades everything in (0.5 s) and out (1.5 s). The oscillators never restart: like an analog drone, their
  * phases run on whether you hear them or not.
  * Samples are Q15 (32768 = full scale) in int32. Control values are recomputed once per block of NY_BLOCK. */
@@ -27,6 +29,7 @@ typedef struct {
     int32_t lp, bp;              /* filter state */
     int32_t f_cur;               /* filter coefficient, Q14, smoothed */
     int32_t g;                   /* level, Q15, at the end of the last block */
+    int32_t o;                   /* the oscillator's last output (CROSS FM's modulator) */
 } ny_voice_t;
 
 static struct {
@@ -44,6 +47,7 @@ static struct {
 } st;
 
 static int32_t ny_sum_l[NY_BLOCK], ny_sum_r[NY_BLOCK];
+static int32_t ny_osc_buf[NY_NV][NY_BLOCK];   /* the four oscillators of one block */
 
 static int16_t ny_scope[NY_SCOPE_N];   /* the output, every other sample: the UI's waveform */
 static volatile uint32_t ny_scope_w;
@@ -168,15 +172,41 @@ static __attribute__((noinline)) uint32_t dsp_hz10(int32_t pitch)
 #define NY_DAMP 24767            /* the voices' filter: Q14 1.5, a little resonance (Q ~0.66) */
 #define NY_MIX 18000             /* the voices' and noise's sum into the soft clip, Q15 */
 
-/* one voice's block into ny_sum_l / ny_sum_r */
-static __attribute__((noinline)) void ny_voice_run(ny_voice_t *v, uint32_t w, uint32_t inc, int32_t g0, int32_t g1,
+/* the four oscillators of a block into ny_osc_buf, each phase-modulated by the next one's last output: d[k] is the
+ * depth (65535 = an index of 2 pi). (m * d) stays below 2^31; the doubling is an unsigned wrap of the phase */
+static __attribute__((noinline)) void ny_osc_run(const uint32_t *w, const uint32_t *inc, const int32_t *d, uint32_t n)
+{
+    uint32_t i, k, div[NY_NV];
+    int32_t o[NY_NV], m[NY_NV];
+    for (k = 0; k < NY_NV; k++) {
+        div[k] = (inc[k] >> 15) | 1u;
+        o[k] = st.v[k].o;
+    }
+    for (i = 0; i < n; i++) {
+        for (k = 0; k < NY_NV; k++)
+            m[k] = o[(k + 1u) & (NY_NV - 1u)];
+        for (k = 0; k < NY_NV; k++) {
+            uint32_t ph = st.v[k].ph;
+            if (d[k])
+                ph += (uint32_t)(m[k] * d[k]) * 2u;
+            int32_t x = ny_osc(w[k], ph, inc[k], div[k]);
+            o[k] = ny_clamp(x, -32767, 32767);
+            ny_osc_buf[k][i] = ny_clamp(x, -60000, 60000);
+            st.v[k].ph += inc[k];
+        }
+    }
+    for (k = 0; k < NY_NV; k++)
+        st.v[k].o = o[k];
+}
+
+/* one voice's block, its oscillator in ny_osc_buf[k], into ny_sum_l / ny_sum_r */
+static __attribute__((noinline)) void ny_voice_run(ny_voice_t *v, const int32_t *xo, int32_t g0, int32_t g1,
                                                    int32_t gl, int32_t gr, uint32_t n)
 {
-    uint32_t i, div = (inc >> 15) | 1u;
+    uint32_t i;
     int32_t f = v->f_cur;
     for (i = 0; i < n; i++) {
-        int32_t x = ny_clamp(ny_osc(w, v->ph, inc, div), -60000, 60000), hp, k, g, y;
-        v->ph += inc;
+        int32_t x = xo[i], hp, k, g, y;
         for (k = 0; k < 2; k++) {                /* 2x oversampled state-variable low-pass */
             v->lp += (f * v->bp) >> 14;
             hp = ny_clamp(x - v->lp - ((NY_DAMP * v->bp) >> 14), -131071, 131071);
@@ -206,18 +236,30 @@ static void dsp_render(int32_t *out, uint32_t n)        /* n == NY_BLOCK; out: L
         ny_sum_l[i] = ny_sum_r[i] = 0;
 
     /* ---- the voices ---- */
-    for (k = 0; k < NY_NV; k++) {
-        ny_voice_t *v = &st.v[k];
-        int32_t g0 = v->g, f_t = NY_CUT_F[ny_clamp(ny.p[P_TONE1 + k], 0, 127)];
-        uint32_t inc = ny_pitch_inc(ny.p[P_PIT1 + k] * (64 / NY_PIT_UNIT));
-        v->g += (ny_level_q15(ny.p[P_LVL1 + k]) - v->g) >> 2;
-        v->f_cur += (f_t - v->f_cur) >> 1;
-        if (!a0 && !a1) {                         /* silent: only the phase runs on */
-            v->ph += inc * n;
-            continue;
+    {
+        uint32_t w[NY_NV], inc[NY_NV];
+        int32_t g0[NY_NV], d[NY_NV];
+        for (k = 0; k < NY_NV; k++) {
+            ny_voice_t *v = &st.v[k];
+            int32_t f_t = NY_CUT_F[ny_clamp(ny.p[P_TONE1 + k], 0, 127)], fm = ny_clamp(ny.p[P_FM1 + k], 0, 100);
+            w[k] = (uint32_t)ny.p[P_WAV1 + k];
+            inc[k] = ny_pitch_inc(ny.p[P_PIT1 + k] * (64 / NY_PIT_UNIT));
+            d[k] = fm * fm * 65535 / 10000;      /* (squared: fine control of a little FM) */
+            g0[k] = v->g;
+            v->g += (ny_level_q15(ny.p[P_LVL1 + k]) - v->g) >> 2;
+            v->f_cur += (f_t - v->f_cur) >> 1;
         }
-        if (g0 || v->g || v->lp || v->bp)
-            ny_voice_run(v, (uint32_t)ny.p[P_WAV1 + k], inc, g0, v->g, PAN_L[k], PAN_R[k], n);
+        if (!a0 && !a1) {                         /* silent: only the phases run on */
+            for (k = 0; k < NY_NV; k++)
+                st.v[k].ph += inc[k] * n;
+        } else {
+            ny_osc_run(w, inc, d, n);
+            for (k = 0; k < NY_NV; k++) {
+                ny_voice_t *v = &st.v[k];
+                if (g0[k] || v->g || v->lp || v->bp)
+                    ny_voice_run(v, ny_osc_buf[k], g0[k], v->g, PAN_L[k], PAN_R[k], n);
+            }
+        }
     }
 
     /* ---- MOTION: a random wander, new target ~0.4 times a second, smoothed twice ---- */

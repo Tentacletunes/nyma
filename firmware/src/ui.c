@@ -3,6 +3,7 @@
  *
  * Controls (matrix ids from felucca-bsp fm1_input.h):
  *   K1..K4      the page's four values (voice 1..4; NOISE: type, level, tone, motion)
+ *               CROSS FM: K1 voice 2 modulates voice 1, K2 3 > 2, K3 4 > 3, K4 1 > 4
  *   ALGORITHM   ALL: the page's four values together (WAVE: all four to the same wave)
  *   SELECT      turns the pages        HOME   the next page, round
  *   PLAY        the drone on / off (fades in 0.5 s, out 1.5 s)
@@ -21,7 +22,7 @@
 #define MX 14                             /* side margin */
 
 /* ------------------------------------------------------------- pages --- */
-enum { PG_LEVEL, PG_TONE, PG_PITCH, PG_WAVE, PG_NOISE, PG_COUNT };
+enum { PG_LEVEL, PG_TONE, PG_PITCH, PG_WAVE, PG_FM, PG_NOISE, PG_COUNT };
 typedef struct {
     const char *tag;                      /* the page's name, top right */
     int8_t slot[4];                       /* K1 K2 K3 K4 -> parameter */
@@ -32,6 +33,7 @@ static const page_t PAGES[PG_COUNT] = {
     [PG_TONE] = {"TONE", {P_TONE1, P_TONE2, P_TONE3, P_TONE4}, 1},
     [PG_PITCH] = {"PITCH", {P_PIT1, P_PIT2, P_PIT3, P_PIT4}, 1},
     [PG_WAVE] = {"WAVE", {P_WAV1, P_WAV2, P_WAV3, P_WAV4}, 1},
+    [PG_FM] = {"CROSS FM", {P_FM1, P_FM2, P_FM3, P_FM4}, 1},
     [PG_NOISE] = {"NOISE", {P_NTYPE, P_NLVL, P_NTONE, P_NMOT}, 0},
 };
 #define FOCUS_ALL 100                     /* the large value: ALGORITHM was turned (all four voices) */
@@ -104,7 +106,7 @@ static void cc_set(int32_t pi, uint32_t v)
 
 /* MIDI in, USB and the TRS jack alike (one queue, bsp usb.c), any channel. Notes do nothing (a drone).
  *   CC 16-19 the shown page's K1-K4, 20-23 LEVEL 1-4, 24-27 TONE 1-4, 28-31 PITCH 1-4, 102-105 WAVE 1-4,
- *   106-109 NOISE type, level, tone, motion; START / STOP and CC 120 / 123: the drone on / off */
+ *   106-109 NOISE type, level, tone, motion, 110-113 CROSS FM 1-4; START / STOP and CC 120 / 123: the drone on / off */
 static void midi_poll(void)
 {
     if (midi_in_overflow) {                        /* a broken stream: drop it */
@@ -134,6 +136,8 @@ static void midi_poll(void)
             cc_set((int32_t)(P_WAV1 + d1 - 102u), d2);
         else if (d1 >= 106u && d1 <= 109u)
             cc_set((int32_t)(P_NTYPE + d1 - 106u), d2);
+        else if (d1 >= 110u && d1 <= 113u)
+            cc_set((int32_t)(P_FM1 + d1 - 110u), d2);
         else if (d1 == 120u || d1 == 123u)
             ny.drone = 0;
     }

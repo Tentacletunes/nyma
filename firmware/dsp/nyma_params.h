@@ -10,6 +10,7 @@ enum {
     P_PIT1, P_PIT2, P_PIT3, P_PIT4,          /* PITCH page: free, 1/32 semitone from MIDI 0 */
     P_WAV1, P_WAV2, P_WAV3, P_WAV4,          /* WAVE page */
     P_NTYPE, P_NLVL, P_NTONE, P_NMOT,        /* NOISE page */
+    P_FM1, P_FM2, P_FM3, P_FM4,              /* CROSS FM page: voice k phase-modulated by voice k+1 (4 by 1) */
     P_COUNT
 };
 
@@ -57,6 +58,10 @@ static const ny_param_t NY_P[P_COUNT] = {
     [P_NLVL] = {"NOISE LEVEL", "LEVEL", 0, 100, 0, FMT_PCT, 0},
     [P_NTONE] = {"NOISE TONE", "TONE", 0, 127, 75, FMT_CUT, 0},
     [P_NMOT] = {"NOISE MOTION", "MOTION", 0, 100, 30, FMT_PCT, 0},
+    [P_FM1] = {"FM  VOICE 2 > 1", "FM 2 > 1", 0, 100, 0, FMT_PCT, 0},
+    [P_FM2] = {"FM  VOICE 3 > 2", "FM 3 > 2", 0, 100, 0, FMT_PCT, 0},
+    [P_FM3] = {"FM  VOICE 4 > 3", "FM 4 > 3", 0, 100, 0, FMT_PCT, 0},
+    [P_FM4] = {"FM  VOICE 1 > 4", "FM 1 > 4", 0, 100, 0, FMT_PCT, 0},
 };
 
 static const char *const NY_WAVE_NAME[W_COUNT] = {"SINE", "TRIANGLE", "SAW", "SQUARE", "PULSE", "NARROW", "FOLD"};
