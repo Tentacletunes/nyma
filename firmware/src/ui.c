@@ -934,21 +934,23 @@ static void draw_top(void)
 {
     char t[32], *q;
     int32_t x = gfx_text(12, 6, &F_WIDE, "NYMA", C_INK) + 4;
-    if (ny.drone)                                  /* PLAY: lit, else hollow */
-        gfx_fill(x, 11, 6, 6, C_ACC);
+    if (ny.drone)                                  /* PLAY: lit, else hollow (centred on the letters, rows 10..21) */
+        gfx_fill(x, 13, 6, 6, C_ACC);
     else {
-        gfx_fill(x, 11, 6, 1, C_DIM); gfx_fill(x, 16, 6, 1, C_DIM);
-        gfx_fill(x, 11, 1, 6, C_DIM); gfx_fill(x + 5, 11, 1, 6, C_DIM);
+        gfx_fill(x, 13, 6, 1, C_DIM); gfx_fill(x, 18, 6, 1, C_DIM);
+        gfx_fill(x, 13, 1, 6, C_DIM); gfx_fill(x + 5, 13, 1, 6, C_DIM);
     }
     int32_t xa = x + 6;
-    if (ny.p[P_AUTO]) {                            /* the endless player: a small infinity sign after the PLAY mark */
-        static const int8_t INF[48] = {7, 0, 6, 2, 5, 3, 3, 3, 2, 2, 1, 1, 0, 0, -1, -1, -2, -2, -3, -3, -5, -3, -6, -2, -7, 0, -6, 2, -5, 3, -3, 3, -2, 2, -1, 1, 0, 0, 1, -1, 2, -2, 3, -3, 5, -3, 6, -2};   /* (a lemniscate, 15 x 7) */
-        int32_t k, cx = x + 18, cy = 14;
-        for (k = 0; k < 24; k++) {
-            int32_t n = (k + 1) % 24;
-            gfx_aline(cx + INF[2 * k], cy + INF[2 * k + 1], cx + INF[2 * n], cy + INF[2 * n + 1], C_ACC, 15u);
-        }
-        xa = x + 27;
+    if (ny.p[P_AUTO]) {                            /* the endless player: a loop sign, 17 x 11, as tall as the letters */
+        static const int8_t LOOP[][4] = {
+            {5, 10, 2, 10}, {2, 10, 0, 8}, {0, 8, 0, 2}, {0, 2, 2, 0}, {2, 0, 9, 0},   /* left half, its arrow -> */
+            {7, -2, 9, 0}, {9, 0, 7, 2},
+            {11, 0, 14, 0}, {14, 0, 16, 2}, {16, 2, 16, 8}, {16, 8, 14, 10}, {14, 10, 7, 10},   /* right half, <- */
+            {9, 8, 7, 10}, {7, 10, 9, 12}};
+        int32_t k, lx = x + 12, ly = 10;
+        for (k = 0; k < (int32_t)(sizeof LOOP / sizeof LOOP[0]); k++)
+            gfx_line(lx + LOOP[k][0], ly + LOOP[k][1], lx + LOOP[k][2], ly + LOOP[k][3], 2, C_ACC);
+        xa = x + 31;
     }
     {
         char nb[16];
