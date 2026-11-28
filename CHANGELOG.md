@@ -12,3 +12,7 @@
 - SUB and DETUNE per voice, SWELL and PLAY fades (ENV), TRANSPOSE (OCT), TUNING free / semitones / just, voice mutes
   (REC + K1..K4), MIDI clock sync, MIDI CC in and out, SETUP page (EDIT).
 - Intro animation and key light sweep at power-on; every button with a job glows.
+- CHORD on ALGORITHM (PITCH page): 25 chords from plain to weird to dissonant over voice 1.
+- AUTO, the endless player (EDIT > AUTO, or GLO held 1 s): random presets every few minutes, now and then a key
+  layer, optionally random chords.
+- More reverb in every preset; the reverb's wet level matches the dry.
