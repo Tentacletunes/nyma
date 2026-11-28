@@ -937,8 +937,9 @@ static void draw_top(void)
         gfx_fill(x, 11, 6, 1, C_DIM); gfx_fill(x, 16, 6, 1, C_DIM);
         gfx_fill(x, 11, 1, 6, C_DIM); gfx_fill(x + 5, 11, 1, 6, C_DIM);
     }
+    int32_t xa = x + 6;
     if (ny.p[P_AUTO])                              /* the endless player */
-        gfx_text(x + 12, 9, &F_LABEL, "AUTO", C_ACC);
+        xa = gfx_text(x + 12, 9, &F_LABEL, "AUTO", C_ACC);
     {
         char nb[16];
         const char *nm = preset_name(ny.p[P_PRESET], nb);
@@ -951,7 +952,8 @@ static void draw_top(void)
         x = 240 - 12 - gfx_text_w(&F_LABEL, nm);
         gfx_text(x, 9, &F_LABEL, nm, C_INK);
     }
-    gfx_text(x - 6 - gfx_text_w(&F_LABEL, t), 9, &F_LABEL, t, C_ACC);
+    if (x - 6 - gfx_text_w(&F_LABEL, t) > xa + 4)  /* (the number, where it fits) */
+        gfx_text(x - 6 - gfx_text_w(&F_LABEL, t), 9, &F_LABEL, t, C_ACC);
     gfx_fill(12, Y_TOP - 2, 216, 1, C_RULE);
 }
 
