@@ -9,6 +9,7 @@
  *   FX          the effects: REVERB -> DELAY -> DRIVE -> FX CHAIN -> GRAINS, round (from a voice page: the last one)
  *               FX CHAIN: K1 the order; K2 K3 K4 the mix of the 1st, 2nd, 3rd effect in it
  *   PLAY        the drone on / off (fades in 0.5 s, out 1.5 s)
+ *   PRESETS     the 20 presets, loaded as they come (MIDI program change too); EDITED once a value moves
  *   GLO         performance mode: the last touched value, huge
  *   MASTER pot  output level
  *   KEYS        each a granular layer (dsp/nyma_grain.c): held (or, KEYS LATCH, tapped on and off) it fades in, let
@@ -56,6 +57,7 @@ static int32_t slot_of(uint32_t pg, uint32_t i)
     return PAGES[pg].slot[i];
 }
 #define FOCUS_ALL 100                     /* the large value: ALGORITHM was turned (all four voices) */
+#define FOCUS_PRESET 101                  /* the large value: the preset's name (PRESETS was turned) */
 
 /* store.c */
 static void store_mark(void);
@@ -75,6 +77,7 @@ static struct {
     uint8_t full;                         /* redraw and send everything */
     char sig[3][48];                      /* what each band last showed */
     uint32_t frames;
+    uint8_t pr_edited;                    /* a value moved since the preset loaded */
     uint8_t gname;                        /* the key pressed last: its name shows until gname_ms */
     uint32_t gname_ms;
     uint8_t live;                         /* the main loop runs: the keys are read */
@@ -88,6 +91,8 @@ static void param_set(int32_t pi, int32_t v)
     v = v < p->min ? p->min : v > p->max ? p->max : v;
     if (v != ny.p[pi]) {
         ny.p[pi] = (int16_t)v;
+        if (!ny_is_setting((uint32_t)pi))
+            ui.pr_edited = 1;
         store_mark();                              /* (kept over a power-off, 3 s after the last change) */
     }
 }
@@ -144,6 +149,14 @@ static void key_up(uint32_t k)
         ny.gkeys &= ~(1u << k);
 }
 
+static void preset_go(int32_t k)
+{
+    k = k < 0 ? 0 : k >= (int32_t)NY_NPRESET ? (int32_t)NY_NPRESET - 1 : k;
+    ny_preset_apply((uint32_t)k);
+    ui.pr_edited = 0;
+    store_mark();
+}
+
 /* a CC (0..127) onto parameter pi's whole range */
 static void cc_set(int32_t pi, uint32_t v)
 {
@@ -174,6 +187,13 @@ static void midi_poll(void)
         }
         if (b0 == 0xFCu) {                         /* STOP */
             ny.drone = 0;
+            continue;
+        }
+        if (st == 0xC0u) {                         /* program change: preset d1 + 1 */
+            if (d1 < NY_NPRESET) {
+                preset_go((int32_t)d1);
+                ui.focus[ui.page] = FOCUS_PRESET;
+            }
             continue;
         }
         if (st == 0x90u && d2 && d1 >= 53u) {      /* notes F3 .. G5: the keys' layers */
@@ -237,8 +257,14 @@ static void ui_poll(void)                      /* buttons, knobs, MIDI: often, a
             page_go((uint32_t)(n < 0 ? 0 : n >= PG_COUNT ? PG_COUNT - 1 : n));
             continue;
         }
-        if (i == EN_PRESETS)                       /* (later) */
+        if (i == EN_PRESETS) {                     /* the presets, one a click, loaded as they come */
+            if (ui.focus[ui.page] == FOCUS_PRESET || !ui.pr_edited)
+                preset_go(ny.p[P_PRESET] + (s > 0 ? 1 : -1));
+            else
+                preset_go(ny.p[P_PRESET]);         /* (edited: the first click shows it and goes back to it) */
+            ui.focus[ui.page] = FOCUS_PRESET;
             continue;
+        }
         dt = now - ui.enc_ms[i];
         ui.enc_ms[i] = now;
         if (i == EN_ALGO) {                        /* ALL: the four voices together */
@@ -442,6 +468,18 @@ static void draw_value(uint32_t y0)
         gfx_text(MX - 1, (int32_t)y0 + (f == &F_BIG ? 18 : 28), f, NY_CLOUD[ui.gname].name, on ? C_INK : C_DIM);
         return;
     }
+    if (pi == FOCUS_PRESET) {                      /* "PRESET 3/20  EDITED", the name */
+        char t[32], *q = put_u(put_s(t, "PRESET "), (uint32_t)ny.p[P_PRESET] + 1u);
+        const char *nm = NY_PRESETS[ny.p[P_PRESET]].name;
+        *q++ = '/';
+        q = put_u(q, NY_NPRESET);
+        if (ui.pr_edited)
+            put_s(q, "  EDITED");
+        gfx_text(MX, (int32_t)y0 + 6, &F_LABEL, t, ui.pr_edited ? C_ACC : C_DIM);
+        f = gfx_text_w(&F_BIG, nm) <= 240 - 2 * MX ? &F_BIG : &F_MID;
+        gfx_text(MX - 1, (int32_t)y0 + (f == &F_BIG ? 18 : 28), f, nm, C_INK);
+        return;
+    }
     if (all)
         pi = slot_of(ui.page, 0);
     value_text(pi, num, unit, 0);
@@ -578,6 +616,10 @@ static void band_sig(uint32_t b, char *s)
         *p++ = 'G';
         *p++ = (char)('a' + ui.gname);
         *p++ = (char)('0' + ((ny.gkeys >> ui.gname) & 1u));
+    } else if (b == B_VALUE && f == FOCUS_PRESET) {
+        *p++ = 'P';
+        *p++ = (char)('a' + ny.p[P_PRESET]);
+        *p++ = (char)('0' + ui.pr_edited);
     } else if (b == B_VALUE) {
         int32_t pi = f == FOCUS_ALL ? slot_of(ui.page, 0) : f;
         *p++ = (char)('a' + (f == FOCUS_ALL ? 40 : f));

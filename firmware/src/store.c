@@ -75,13 +75,13 @@ static void st_erase(void)
 }
 
 /* at start-up, before the audio: the last sound kept (else the defaults stay) */
-static void store_boot(void)
+static uint32_t store_boot(void)                /* 1: a sound was kept */
 {
     static uint8_t buf[256];
     uint32_t o, i, f, found = 0, foreign = 0;
     st_at = ST_END;
     if (!flash_ok)
-        return;
+        return 0;
     for (o = 0; o < ST_END && st_at == ST_END && !foreign; o += 256u) {
         f = irq_save();
         FL_FAR(fl_read_ram)(ST_SECT + o, buf, 256);
@@ -104,6 +104,7 @@ static void store_boot(void)
         if (found)
             st_write();
     }
+    return found;
 }
 
 static void store_mark(void)

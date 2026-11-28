@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include "nyma_tables.h"
 #include "../firmware/dsp/nyma_dsp.c"
+#include "../firmware/dsp/nyma_presets.h"
 
 static FILE *wav_open(const char *path)
 {
@@ -175,6 +176,18 @@ int main(int argc, char **argv)
     snprintf(p, sizeof p, "%s/14_all_keys.wav", dir); f = wav_open(p);
     run(f, 5.0); wav_close(f); report("14 all keys, all max");
     ny.gkeys = 0;
+
+    /* 15: every preset: 8 s of drone, then 4 s of its tail */
+    for (k = 0; k < (int)NY_NPRESET; k++) {
+        char nm[64];
+        dsp_init(); ny_preset_apply((uint32_t)k); ny.drone = 1; measure = 0; run(NULL, 1.0); measure = 1;
+        snprintf(p, sizeof p, "%s/15_preset%02d_%s.wav", dir, k + 1, NY_PRESETS[k].name);
+        for (i = 0; p[i]; i++) if (p[i] == ' ') p[i] = '_';
+        f = wav_open(p);
+        run(f, 8.0);
+        snprintf(nm, sizeof nm, "15 %2d %s", k + 1, NY_PRESETS[k].name); report(nm);
+        ny.drone = 0; measure = 0; run(f, 4.0); measure = 1; wav_close(f);
+    }
 
     /* 7: fuzz: random parameters every 50 ms for 60 s, PLAY toggled now and then */
     start();

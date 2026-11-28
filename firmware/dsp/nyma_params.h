@@ -16,6 +16,7 @@ enum {
     P_XTYPE, P_XDRV, P_XTONE, P_XMIX,        /* DRIVE */
     P_ORDER,                                 /* FX CHAIN: the effects' order */
     P_GLVL, P_GIN, P_GOUT, P_GLATCH,         /* GRAINS: the keys' granular layers */
+    P_PRESET,                                /* the preset last loaded (on no page; the PRESETS knob) */
     P_COUNT
 };
 
@@ -94,6 +95,7 @@ static const ny_param_t NY_P[P_COUNT] = {
     [P_GIN] = {"GRAINS FADE IN", "FADE IN", 0, 100, 64, FMT_FADE, 0},
     [P_GOUT] = {"GRAINS FADE OUT", "FADE OUT", 0, 100, 74, FMT_FADE, 0},
     [P_GLATCH] = {"KEYS", "KEYS", 0, 1, 0, FMT_LATCH, 1},
+    [P_PRESET] = {"PRESET", "PRESET", 0, 19, 0, FMT_PCT, 1},   /* (max = NY_NPRESET - 1) */
 };
 
 static const char *const NY_XTYPE_NAME[X_COUNT] = {"SOFT", "HARD", "FOLD", "FUZZ", "CRUSH", "DECIMATE"};

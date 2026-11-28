@@ -38,6 +38,7 @@
 #include "nyma_fonts.h"
 #define NY_POOL __attribute__((section(".pool")))   /* the reverb and the delay: the big zeroed RAM */
 #include "../dsp/nyma_dsp.c"
+#include "../dsp/nyma_presets.h"
 #include "gfx.c"
 #include "ui.c"
 
@@ -424,7 +425,8 @@ static void app_main(void)
     boot_mark(1);
     dsp_init();
     ui_init();
-    store_boot();                              /* the sound as it was left (before the audio: it may erase) */
+    if (!store_boot())                         /* the sound as it was left (before the audio: it may erase) */
+        ny_preset_apply(0);                    /* (nothing kept yet: the first preset) */
     boot_mark(2);
     fm1_input_init();
     fm1_adc_init();
