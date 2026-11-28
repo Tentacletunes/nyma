@@ -305,16 +305,37 @@ static void gfx_poll(void)                     /* (not before the main loop: the
         ui_poll();
 }
 
+/* an LED's level: 0 dark, 1 a dim glow (it has a job), 2 lit (it is on), 3 breathing (press me) */
+enum { LED_OFF, LED_DIM, LED_ON, LED_BREATH };
+static void led_set(uint32_t id, uint32_t m)
+{
+    uint32_t p, r;
+    for (p = 0; p < FM1_NCOL; p++)
+        for (r = 1; r < 5u; r++)
+            if (FM1_KEYMAP[r][p] == (int8_t)id) {
+                uint8_t bit = (uint8_t)(1u << r);
+                fm1_led[p] = m == LED_ON ? (uint8_t)(fm1_led[p] | bit) : (uint8_t)(fm1_led[p] & ~bit);
+                fm1_led_dim[p] = m == LED_DIM ? (uint8_t)(fm1_led_dim[p] | bit) : (uint8_t)(fm1_led_dim[p] & ~bit);
+                fm1_led_breath[p] = m == LED_BREATH ? (uint8_t)(fm1_led_breath[p] | bit) : (uint8_t)(fm1_led_breath[p] & ~bit);
+            }
+}
+
+/* the buttons with a job glow; the one that is on is lit; PLAY breathes while the drone is stopped */
 static void ui_leds(void)
 {
-    uint32_t i;
+    uint32_t i, fx = PG_IS_FX(ui.page);
     for (i = 0; i < 14u; i++) {
-        uint32_t on = (i == BT_HOME && !PG_IS_FX(ui.page)) || (i == BT_FX && PG_IS_FX(ui.page)) ||
-                      (i == BT_PLAY && ny.drone) || (i == BT_GLO && ui.perf);
-        fm1_led_key(i, (int)on);
+        uint32_t m = LED_OFF;
+        switch (i) {
+        case BT_HOME: m = fx ? LED_DIM : LED_ON; break;
+        case BT_FX: m = fx ? LED_ON : LED_DIM; break;
+        case BT_PLAY: m = ny.drone ? LED_ON : LED_BREATH; break;
+        case BT_GLO: m = ui.perf ? LED_ON : LED_DIM; break;
+        }
+        led_set(i, m);
     }
     for (i = 0; i < 27u; i++)                      /* a key lit while its layer sounds (fading out too) */
-        fm1_led_key(14u + i, (int)(((ny.gkeys >> i) & 1u) || gr.fade[i] > 0));
+        led_set(14u + i, ((ny.gkeys >> i) & 1u) || gr.fade[i] > 0 ? LED_ON : LED_OFF);
 }
 
 /* ------------------------------------------------------------- values as text --- */
