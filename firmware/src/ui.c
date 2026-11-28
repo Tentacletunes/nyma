@@ -182,8 +182,8 @@ static void morph_step(void)
     el = fm1_ms - mo.t0;
     k = el >= mo.dur ? 256u : el * 256u / mo.dur;
     for (i = 0; i < P_COUNT; i++) {
-        if (ny_is_setting(i) || ((mo.done[i >> 5] >> (i & 31u)) & 1u))
-            continue;
+        if (ny_is_setting(i) || i == P_MOOD || ((mo.done[i >> 5] >> (i & 31u)) & 1u))
+            continue;                              /* (the mood changed at once: never one in between) */
         ny.p[i] = morph_slides(i) ? (int16_t)(mo.from[i] + (mo.to[i] - mo.from[i]) * (int32_t)k / 256)
                                   : (k >= 128u ? mo.to[i] : mo.from[i]);
     }
