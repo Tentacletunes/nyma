@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1 (beta)
+## 1.0
 
 - First build: four drone voices (level, tone, pitch, wave), noise (six types, tone, motion), PLAY fades all in and out.
 - The sound is kept over a power-off.

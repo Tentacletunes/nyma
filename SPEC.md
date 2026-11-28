@@ -1,5 +1,7 @@
 # NYMA: specification (v0.1)
 
+> The original v0.1 design document. The current behaviour is described in README.md and CHANGELOG.md.
+
 A four-voice drone synthesizer firmware for the M-VAVE FM-1, inspired by the Crows Electromusic OVUM. It is built on the
 ABYSS base (boot, guard, boot log, update mode, packaging); only the instrument is new.
 

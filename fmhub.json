@@ -1,0 +1,12 @@
+{
+  "what": "A four-voice drone synthesizer inspired by the Crows OVUM: free-tuned voices with cross FM, sub and detune, six noises, a huge reverb with freeze and shimmer, delay, drive. 27 granular key layers, 3 LFOs, 25 chords, 20 animated mood presets, scenes, morph and an endless AUTO player.",
+  "author": "Tentacle",
+  "kinds": [
+    "synth"
+  ],
+  "image": "docs/fmhub.png",
+  "color": "#F2B25C",
+  "sounds": "none",
+  "cheat": "https://tentacletunes.github.io/nyma/docs/cheatsheet.html",
+  "play": "https://tentacletunes.github.io/nyma/emu/"
+}
