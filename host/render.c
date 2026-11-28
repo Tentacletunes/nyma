@@ -1,0 +1,127 @@
+/* NYMA host test: render the engine to WAV files, check levels and stability.
+ *   cc -O1 -g -fsanitize=undefined -fno-sanitize-recover=all -Ibuild/gen -Ifirmware/dsp host/render.c -o build/render && build/render build/wav */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdint.h>
+#include "nyma_tables.h"
+#include "../firmware/dsp/nyma_dsp.c"
+
+static FILE *wav_open(const char *path)
+{
+    FILE *f = fopen(path, "wb");
+    if (!f) { perror(path); exit(1); }
+    fseek(f, 44, SEEK_SET);
+    return f;
+}
+static void wav_close(FILE *f)
+{
+    uint32_t n = (uint32_t)ftell(f) - 44u, fs = NY_FS;
+    uint8_t h[44];
+    memcpy(h, "RIFF", 4); *(uint32_t *)(h + 4) = 36 + n; memcpy(h + 8, "WAVEfmt ", 8);
+    *(uint32_t *)(h + 16) = 16; *(uint16_t *)(h + 20) = 1; *(uint16_t *)(h + 22) = 2;
+    *(uint32_t *)(h + 24) = fs; *(uint32_t *)(h + 28) = fs * 4; *(uint16_t *)(h + 32) = 4; *(uint16_t *)(h + 34) = 16;
+    memcpy(h + 36, "data", 4); *(uint32_t *)(h + 40) = n;
+    fseek(f, 0, SEEK_SET); fwrite(h, 1, 44, f); fclose(f);
+}
+
+static int32_t peak_all;
+static double sumsq; static long nsamp;
+static int measure = 1;
+static void run(FILE *f, double sec)
+{
+    int32_t buf[2 * NY_BLOCK];
+    long blocks = (long)(sec * NY_FS / NY_BLOCK), b;
+    for (b = 0; b < blocks; b++) {
+        uint32_t i;
+        dsp_render(buf, NY_BLOCK);
+        for (i = 0; i < 2 * NY_BLOCK; i++) {
+            int32_t v = buf[i];
+            int16_t s = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
+            if (v > 32767 || v < -32768) { fprintf(stderr, "overflow %d\n", v); exit(1); }
+            if (measure) {
+                if (abs(v) > peak_all) peak_all = abs(v);
+                sumsq += (double)v * v; nsamp++;
+            }
+            if (f) fwrite(&s, 2, 1, f);
+        }
+    }
+}
+static void report(const char *name)
+{
+    printf("%-26s peak %6d (%5.1f dBFS)  rms %5.1f dBFS\n", name, peak_all, 20 * __builtin_log10(peak_all / 32768.0 + 1e-9),
+           10 * __builtin_log10(sumsq / (nsamp ? nsamp : 1) / (32768.0 * 32768.0) + 1e-12));
+    peak_all = 0; sumsq = 0; nsamp = 0;
+}
+static void set(int p, int v) { ny.p[p] = (int16_t)v; }
+static void start(void) { dsp_init(); ny.drone = 1; measure = 0; run(NULL, 0.6); measure = 1; }
+
+int main(int argc, char **argv)
+{
+    char p[512];
+    const char *dir = argc > 1 ? argv[1] : ".";
+    FILE *f;
+    int i, k;
+
+    /* 1: the default drone, faded in and out with PLAY */
+    dsp_init();
+    snprintf(p, sizeof p, "%s/01_default.wav", dir); f = wav_open(p);
+    ny.drone = 1; run(f, 6.0); ny.drone = 0; run(f, 2.0); wav_close(f); report("01 default (PLAY on/off)");
+
+    /* 2: each wave alone on voice 1 at A2, tone open */
+    for (k = 0; k < W_COUNT; k++) {
+        char nm[64];
+        start();
+        set(P_LVL2, 0); set(P_LVL3, 0); set(P_LVL4, 0); set(P_LVL1, 100); set(P_TONE1, 127);
+        set(P_PIT1, 45 * NY_PIT_UNIT); set(P_WAV1, k);
+        snprintf(p, sizeof p, "%s/02_wave_%s.wav", dir, NY_WAVE_NAME[k]); f = wav_open(p);
+        run(f, 2.0); wav_close(f);
+        snprintf(nm, sizeof nm, "02 wave %s", NY_WAVE_NAME[k]); report(nm);
+    }
+
+    /* 3: all four at max, saws, tones open, unison-ish: the loudest it gets */
+    start();
+    for (k = 0; k < 4; k++) { set(P_LVL1 + k, 100); set(P_TONE1 + k, 127); set(P_WAV1 + k, W_SAW); set(P_PIT1 + k, 45 * NY_PIT_UNIT + k); }
+    set(P_NLVL, 100); set(P_NTYPE, N_WHITE); set(P_NTONE, 127);
+    snprintf(p, sizeof p, "%s/03_all_max.wav", dir); f = wav_open(p);
+    run(f, 4.0); wav_close(f); report("03 all max + white");
+
+    /* 4: each noise type alone, level 100, motion 60 */
+    for (k = 0; k < N_COUNT; k++) {
+        char nm[64];
+        start();
+        for (i = 0; i < 4; i++) set(P_LVL1 + i, 0);
+        set(P_NTYPE, k); set(P_NLVL, 100); set(P_NMOT, 60);
+        snprintf(p, sizeof p, "%s/04_noise_%s.wav", dir, NY_NOISE_NAME[k]); f = wav_open(p);
+        run(f, 4.0); wav_close(f);
+        snprintf(nm, sizeof nm, "04 noise %s", NY_NOISE_NAME[k]); report(nm);
+    }
+
+    /* 5: a dark beating drone: sines/triangles a few cents apart, wind */
+    start();
+    set(P_PIT1, 33 * NY_PIT_UNIT); set(P_PIT2, 33 * NY_PIT_UNIT + 2); set(P_PIT3, 40 * NY_PIT_UNIT); set(P_PIT4, 45 * NY_PIT_UNIT - 1);
+    set(P_WAV1, W_TRI); set(P_WAV2, W_SINE); set(P_WAV3, W_FOLD); set(P_WAV4, W_NARROW);
+    set(P_TONE3, 60); set(P_TONE4, 50); set(P_NLVL, 45); set(P_NTYPE, N_WIND); set(P_NMOT, 70);
+    snprintf(p, sizeof p, "%s/05_beating.wav", dir); f = wav_open(p);
+    run(f, 10.0); wav_close(f); report("05 beating + wind");
+
+    /* 6: a tone sweep and a pitch sweep while playing (knob turns), and every extreme */
+    start();
+    snprintf(p, sizeof p, "%s/06_sweeps.wav", dir); f = wav_open(p);
+    for (i = 0; i <= 127; i++) { for (k = 0; k < 4; k++) set(P_TONE1 + k, i); run(f, 0.02); }
+    for (i = NY_PIT_MIN; i <= NY_PIT_MAX; i += 8) { set(P_PIT1, i); run(f, 0.005); }
+    for (k = 0; k < 4; k++) { set(P_PIT1 + k, k & 1 ? NY_PIT_MAX : NY_PIT_MIN); set(P_LVL1 + k, 100); set(P_TONE1 + k, 127); set(P_WAV1 + k, W_NARROW); }
+    run(f, 2.0); wav_close(f); report("06 sweeps, extremes");
+
+    /* 7: fuzz: random parameters every 50 ms for 60 s, PLAY toggled now and then */
+    start();
+    srand(1);
+    for (i = 0; i < 1200; i++) {
+        k = rand() % P_COUNT;
+        ny.p[k] = (int16_t)(NY_P[k].min + rand() % (NY_P[k].max - NY_P[k].min + 1));
+        if (rand() % 40 == 0) ny.drone ^= 1;
+        run(NULL, 0.05);
+    }
+    report("07 fuzz 60 s");
+    return 0;
+}

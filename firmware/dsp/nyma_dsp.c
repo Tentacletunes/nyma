@@ -1,0 +1,314 @@
+/* NYMA sound engine: four free-running drone voices and a noise source. Portable C, 32-bit fixed point only (no
+ * FPU on the AC79, and no 64-bit multiplies in the per-sample loops). Built into the firmware's translation unit and
+ * into the host test (host/render.c): every symbol is static.
+ *
+ *   VOICE 1..4: oscillator (WAVE, PITCH) ─ 2-pole low-pass (TONE, a little resonance) ─ LEVEL ─ pan ┐
+ *   NOISE: white / pink / brown / wind / crackle / digital ─ TONE ─ LEVEL x MOTION ─────────────────┼─ PLAY fade
+ *                                                                                                   ─ soft clip ─ MASTER
+ * PLAY fades everything in (0.5 s) and out (1.5 s). The oscillators never restart: like an analog drone, their
+ * phases run on whether you hear them or not.
+ * Samples are Q15 (32768 = full scale) in int32. Control values are recomputed once per block of NY_BLOCK. */
+#include "nyma_params.h"
+
+#define NY_BLOCK 32u
+#define NY_SCOPE_N 512u
+#define NY_NV 4u
+
+typedef struct {
+    int16_t p[P_COUNT];          /* written by the UI */
+    volatile uint8_t drone;      /* PLAY: the four voices sound */
+    volatile int16_t master;     /* Q15 output level (the MASTER pot) */
+} ny_ctl_t;
+
+static ny_ctl_t ny;
+
+typedef struct {
+    uint32_t ph;                 /* oscillator phase */
+    int32_t lp, bp;              /* filter state */
+    int32_t f_cur;               /* filter coefficient, Q14, smoothed */
+    int32_t g;                   /* level, Q15, at the end of the last block */
+} ny_voice_t;
+
+static struct {
+    ny_voice_t v[NY_NV];
+    uint32_t rng;
+    int32_t amp;                 /* PLAY fade, Q15 linear; heard as amp^2 */
+    int32_t pk0, pk1, pk2;       /* pink noise poles */
+    int32_t brown;               /* brown noise integrator */
+    int32_t crk;                 /* CRACKLE: the decaying click */
+    uint32_t nph, lfsr;          /* DIGITAL: the register's clock and the register */
+    int32_t nlp, nbp, nf_cur;    /* the noise's filter */
+    int32_t ng;                  /* noise level at the end of the last block, Q15 */
+    uint32_t mot_ph;             /* MOTION: a slow random wander, smoothed twice */
+    int32_t mot_tgt, mot_a, mot_b;
+} st;
+
+static int32_t ny_sum_l[NY_BLOCK], ny_sum_r[NY_BLOCK];
+
+static int16_t ny_scope[NY_SCOPE_N];   /* the output, every other sample: the UI's waveform */
+static volatile uint32_t ny_scope_w;
+
+/* ---------------------------------------------------------------- helpers --- */
+static inline int32_t ny_clamp(int32_t x, int32_t lo, int32_t hi) { return x < lo ? lo : x > hi ? hi : x; }
+
+static uint32_t ny_pitch_inc(int32_t p)          /* 1/64 semitone from MIDI 0 -> phase increment */
+{
+    int32_t sh = 0;
+    p = ny_clamp(p, 0, NY_PITCH_TOP + 767);
+    while (p < NY_PITCH_TOP) {
+        p += 768;
+        sh++;
+    }
+    return NY_OCT_INC[p - NY_PITCH_TOP] >> sh;
+}
+
+/* PolyBLEP residual at a discontinuity at phase 0, Q15 */
+static inline int32_t ny_blep(uint32_t ph, uint32_t inc, uint32_t div)
+{
+    int32_t t;
+    uint32_t q;
+    if (ph < inc) {
+        q = ph / div;
+        t = q > 32767u ? 32767 : (int32_t)q;
+        return 2 * t - ((t * t) >> 15) - 32768;
+    }
+    if (ph > 0u - inc) {
+        q = (0u - ph) / div;
+        t = q > 32767u ? 32767 : (int32_t)q;
+        return ((t * t) >> 15) - 2 * t + 32768;
+    }
+    return 0;
+}
+
+static inline int32_t ny_tri(uint32_t ph)
+{
+    return ph < 0x80000000u ? (int32_t)(ph >> 15) - 32768 : 32767 - (int32_t)((ph - 0x80000000u) >> 15);
+}
+
+static inline int32_t ny_osc(uint32_t w, uint32_t ph, uint32_t inc, uint32_t div)
+{
+    uint32_t pw;
+    switch (w) {
+    case W_SINE: {
+        uint32_t i = ph >> 22, fr = (ph >> 6) & 0xFFFFu;
+        int32_t a = NY_SINE[i], b = NY_SINE[i + 1u];
+        return a + (((b - a) * (int32_t)fr) >> 16);
+    }
+    case W_TRI:
+        return ny_tri(ph);
+    case W_SAW:
+        return (int32_t)(ph >> 16) - 32768 - ny_blep(ph, inc, div);
+    case W_FOLD: {                               /* a triangle driven 2.5x and folded back: hollow, buzzy */
+        int32_t v = ny_tri(ph) * 5 / 2, u = (v + 32768) & 0x1FFFF;
+        return u < 65536 ? u - 32768 : 98304 - u;
+    }
+    default:                                     /* square / pulse 25 % / narrow 12.5 % */
+        pw = w == W_SQR ? 0x80000000u : w == W_PULSE ? 0x40000000u : 0x20000000u;   /* (minus its DC: centred) */
+        return (ph < pw ? 30000 : -30000) + (w == W_SQR ? 0 : w == W_PULSE ? 15000 : 22500) + ny_blep(ph, inc, div) -
+               ny_blep(ph - pw, inc, div);
+    }
+}
+
+static inline uint32_t ny_rand(void)
+{
+    uint32_t x = st.rng;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    return st.rng = x;
+}
+
+/* cubic soft clip: linear-ish to 0.5, 1.0 at 1.5 and above. Q15 in, Q15 out */
+static inline int32_t ny_softclip(int32_t x)
+{
+    int32_t q = ny_clamp(x, -49152, 49152) >> 1;  /* Q14, |q| <= 1.5 */
+    int32_t x2 = (q * q) >> 14;
+    int32_t x3 = (x2 * q) >> 14;
+    return (q - ((x3 * 4855) >> 15)) * 2;
+}
+
+static int32_t ny_cut_f(int32_t cut)             /* TONE in 1/256 knob steps -> filter coefficient, Q14 */
+{
+    int32_t k, fr;
+    cut = ny_clamp(cut, 0, 127 * 256);
+    k = cut >> 8;
+    fr = cut & 255;
+    return NY_CUT_F[k] + (((NY_CUT_F[k + 1] - NY_CUT_F[k]) * fr) >> 8);
+}
+
+static int32_t ny_level_q15(int32_t pct) { return pct * pct * 32767 / 10000; }   /* 0..100 % -> an audio taper */
+
+/* ---------------------------------------------------------------- engine --- */
+static void dsp_init(void)
+{
+    uint32_t i;
+    uint8_t *z = (uint8_t *)&st;
+    for (i = 0; i < sizeof st; i++)
+        z[i] = 0;
+    for (i = 0; i < P_COUNT; i++)
+        ny.p[i] = NY_P[i].def;
+    ny.drone = 0;
+    ny.master = 26000;
+    for (i = 0; i < NY_NV; i++) {
+        st.v[i].ph = i * 0x3C6EF372u;            /* the voices do not start in phase */
+        st.v[i].f_cur = NY_CUT_F[NY_P[P_TONE1 + i].def];
+    }
+    st.nf_cur = NY_CUT_F[NY_P[P_NTONE].def];
+    st.rng = 0x2545F491u;
+    st.lfsr = 1u;
+}
+
+/* the frequency voice k plays, in 0.1 Hz (the screen) */
+static __attribute__((noinline)) uint32_t dsp_hz10(int32_t pitch)
+{
+    uint32_t inc = ny_pitch_inc(pitch * (64 / NY_PIT_UNIT));
+    return (inc + 4868u) / 9735u;                /* 2^32 / (FS x 10): no 64-bit multiply */
+}
+
+#define NY_DAMP 24767            /* the voices' filter: Q14 1.5, a little resonance (Q ~0.66) */
+#define NY_MIX 18000             /* the voices' and noise's sum into the soft clip, Q15 */
+
+/* one voice's block into ny_sum_l / ny_sum_r */
+static __attribute__((noinline)) void ny_voice_run(ny_voice_t *v, uint32_t w, uint32_t inc, int32_t g0, int32_t g1,
+                                                   int32_t gl, int32_t gr, uint32_t n)
+{
+    uint32_t i, div = (inc >> 15) | 1u;
+    int32_t f = v->f_cur;
+    for (i = 0; i < n; i++) {
+        int32_t x = ny_clamp(ny_osc(w, v->ph, inc, div), -60000, 60000), hp, k, g, y;
+        v->ph += inc;
+        for (k = 0; k < 2; k++) {                /* 2x oversampled state-variable low-pass */
+            v->lp += (f * v->bp) >> 14;
+            hp = ny_clamp(x - v->lp - ((NY_DAMP * v->bp) >> 14), -131071, 131071);
+            v->bp += (f * hp) >> 14;
+            v->bp = ny_clamp(v->bp, -65535, 65535);
+            v->lp = ny_clamp(v->lp, -65535, 65535);
+        }
+        g = g0 + (((g1 - g0) * (int32_t)i) >> 5);     /* the level ramped over the block */
+        y = ((v->lp >> 1) * g) >> 14;
+        ny_sum_l[i] += (y * gl) >> 15;
+        ny_sum_r[i] += (y * gr) >> 15;
+    }
+}
+
+static void dsp_render(int32_t *out, uint32_t n)        /* n == NY_BLOCK; out: L, R interleaved, Q15 */
+{
+    static const int16_t PAN_L[NY_NV] = {24576, 16384, 22938, 18022}, PAN_R[NY_NV] = {16384, 24576, 18022, 22938};
+    uint32_t i, k, nt = (uint32_t)ny.p[P_NTYPE], ninc = 0;
+    int32_t a0, a1, master = ny.master, mot, m, ng0, ng1, ncut, nf, ndamp;
+
+    /* ---- PLAY: the fade, as amp^2 ---- */
+    a0 = (st.amp * st.amp) >> 15;
+    st.amp = ny_clamp(st.amp + (ny.drone ? 48 : -16), 0, 32767);   /* 0.5 s in, 1.5 s out */
+    a1 = (st.amp * st.amp) >> 15;
+
+    for (i = 0; i < n; i++)
+        ny_sum_l[i] = ny_sum_r[i] = 0;
+
+    /* ---- the voices ---- */
+    for (k = 0; k < NY_NV; k++) {
+        ny_voice_t *v = &st.v[k];
+        int32_t g0 = v->g, f_t = NY_CUT_F[ny_clamp(ny.p[P_TONE1 + k], 0, 127)];
+        uint32_t inc = ny_pitch_inc(ny.p[P_PIT1 + k] * (64 / NY_PIT_UNIT));
+        v->g += (ny_level_q15(ny.p[P_LVL1 + k]) - v->g) >> 2;
+        v->f_cur += (f_t - v->f_cur) >> 1;
+        if (!a0 && !a1) {                         /* silent: only the phase runs on */
+            v->ph += inc * n;
+            continue;
+        }
+        if (g0 || v->g || v->lp || v->bp)
+            ny_voice_run(v, (uint32_t)ny.p[P_WAV1 + k], inc, g0, v->g, PAN_L[k], PAN_R[k], n);
+    }
+
+    /* ---- MOTION: a random wander, new target ~0.4 times a second, smoothed twice ---- */
+    {
+        uint32_t ph = st.mot_ph;
+        st.mot_ph += 1246000u;
+        if (st.mot_ph < ph)
+            st.mot_tgt = (int32_t)ny_rand() >> 16;
+        st.mot_a += (st.mot_tgt - st.mot_a) >> 8;
+        st.mot_b += (st.mot_a - st.mot_b) >> 8;
+    }
+    mot = ny.p[P_NMOT];
+    m = st.mot_b;                                 /* Q15 bipolar */
+    {   /* level: from 1 down to (1 - MOTION) as it wanders; each type brought to about the same loudness */
+        static const uint16_t NG[N_COUNT] = {768, 448, 448, 768, 1024, 256};   /* Q8 */
+        int32_t u = (m + 32768) >> 1, fac = 32767 - (((mot * 327) * (32767 - u)) >> 15);
+        int32_t g = ny_clamp((ny_level_q15(ny.p[P_NLVL]) * NG[nt < N_COUNT ? nt : 0]) >> 8, 0, 98301);
+        ng0 = st.ng;
+        st.ng = (g * (fac >> 1)) >> 14;
+        ng1 = st.ng;
+    }
+    ncut = ny.p[P_NTONE] * 256 + (((m >> 7) * mot * 40) / 100);   /* MOTION: +-40 knob steps */
+    nf = ny_cut_f(ncut);
+    st.nf_cur += (nf - st.nf_cur) >> 1;
+    ndamp = nt == N_WIND ? 2600 : 23000;          /* WIND: a narrow resonant band; the rest: a plain low-pass */
+    if (nt == N_DIGI) {                           /* DIGITAL: TONE is the register's clock, ~65 Hz .. 16 kHz */
+        ninc = ny_pitch_inc(36 * 64 + ny_clamp(ncut, 0, 127 * 256) * 48 / 256);
+    }
+
+    /* ---- the noise, the mix, PLAY, the soft clip, MASTER ---- */
+    for (i = 0; i < n; i++) {
+        uint32_t r = ny_rand();
+        int32_t nz = (int32_t)r >> 16, L, R, x, g, a, hp, j;
+        if (ng0 || ng1) {
+            switch (nt) {
+            case N_PINK:                         /* Kellet's economy pink: three poles, -3 dB / octave */
+                st.pk0 += ((nz * 3245) >> 15) - ((st.pk0 * 77) >> 15);
+                st.pk1 += ((nz * 9716) >> 15) - ((st.pk1 * 1212) >> 15);
+                st.pk2 += ((nz * 34494) >> 15) - ((st.pk2 * 14090) >> 15);
+                nz = (st.pk0 + st.pk1 + st.pk2 + ((nz * 6056) >> 15)) >> 2;
+                break;
+            case N_BROWN:                        /* leaky integration: -6 dB / octave above ~20 Hz */
+                st.brown += (nz >> 4) - (st.brown >> 7);
+                st.brown = ny_clamp(st.brown, -98304, 98304);
+                nz = st.brown;
+                break;
+            case N_CRACKLE:                      /* sparse clicks, each a short decay: vinyl, embers */
+                if ((r & 0x3FFu) < 3u)
+                    st.crk = (int32_t)(r & 0x80000000u ? -30000 : 30000);
+                st.crk -= st.crk >> 4;
+                nz = st.crk;
+                break;
+            case N_DIGI: {                       /* a 15-bit register, sampled and held */
+                uint32_t q = st.nph;
+                st.nph += ninc;
+                if (st.nph < q) {
+                    uint32_t b = (st.lfsr ^ (st.lfsr >> 1)) & 1u;
+                    st.lfsr = (st.lfsr >> 1) | (b << 14);
+                }
+                nz = st.lfsr & 1u ? 12000 : -12000;
+                break;
+            }
+            }
+            if (nt != N_DIGI) {
+                x = nt == N_WIND ? nz >> 1 : nz;
+                for (j = 0; j < 2; j++) {
+                    st.nlp += (st.nf_cur * st.nbp) >> 14;
+                    hp = ny_clamp(x - st.nlp - ((ndamp * st.nbp) >> 14), -131071, 131071);
+                    st.nbp += (st.nf_cur * hp) >> 14;
+                    st.nbp = ny_clamp(st.nbp, -65535, 65535);
+                    st.nlp = ny_clamp(st.nlp, -65535, 65535);
+                }
+                nz = nt == N_WIND ? st.nbp : st.nlp;
+            }
+            g = ng0 + (((ng1 - ng0) * (int32_t)i) >> 5);
+            nz = ((nz >> 1) * (g >> 1)) >> 13;   /* (g <= 98301: the product stays below 2^31) */
+        } else {
+            nz = 0;
+        }
+        L = ny_clamp(ny_sum_l[i] + nz, -262143, 262143);
+        R = ny_clamp(ny_sum_r[i] + nz, -262143, 262143);
+        L = ((L >> 2) * NY_MIX) >> 13;
+        R = ((R >> 2) * NY_MIX) >> 13;
+        a = a0 + (((a1 - a0) * (int32_t)i) >> 5);
+        L = (ny_clamp(L, -65535, 65535) * (a >> 1)) >> 14;
+        R = (ny_clamp(R, -65535, 65535) * (a >> 1)) >> 14;
+        L = (ny_softclip(L) * master) >> 15;
+        R = (ny_softclip(R) * master) >> 15;
+        out[2u * i] = L;
+        out[2u * i + 1u] = R;
+        if (i & 1u)
+            ny_scope[ny_scope_w++ & (NY_SCOPE_N - 1u)] = (int16_t)((L + R) >> 1);
+    }
+}
