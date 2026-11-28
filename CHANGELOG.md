@@ -5,3 +5,10 @@
 - First build: four drone voices (level, tone, pitch, wave), noise (six types, tone, motion), PLAY fades all in and out.
 - The sound is kept over a power-off.
 - Built on the ABYSS base: boot guard, boot log, update mode (OCT- + OCT+ at power-on), identity FM-1_1350.
+- CROSS FM page; effects (big modulated reverb with FREEZE and SHIMMER, modulated delay, six drives) in any order.
+- 27 granular key layers (HOLD / LATCH) that fade in and out; 3 LFOs with 22 targets.
+- 20 mood presets with a mood animation each (interactive with the sound), 10 user presets (SAVE), MORPH between
+  sounds, scenes A / B / C (SCL ARP SEQ).
+- SUB and DETUNE per voice, SWELL and PLAY fades (ENV), TRANSPOSE (OCT), TUNING free / semitones / just, voice mutes
+  (REC + K1..K4), MIDI clock sync, MIDI CC in and out, SETUP page (EDIT).
+- Intro animation and key light sweep at power-on; every button with a job glows.
