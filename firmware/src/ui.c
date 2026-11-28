@@ -408,8 +408,12 @@ static void value_text_v(int32_t pi, int32_t v, char *num, char *unit, uint32_t 
     case FMT_FADE: put_fix(num, NY_GFADE10[v], 10u, NY_GFADE10[v] >= 100u ? 0u : 1u); put_s(unit, brief ? "s" : " s"); break;
     case FMT_LATCH: put_s(num, v ? "LATCH" : "HOLD"); break;
     case FMT_XTYPE: put_s(num, brief ? NY_XTYPE_BRIEF[v] : NY_XTYPE_NAME[v]); break;
-    case FMT_ORDER: {                              /* "DRV > DLY > REV" */
+    case FMT_ORDER: {                              /* "DRV > DLY > REV"; brief "4/6" */
         uint32_t k;
+        if (brief) {
+            put_s(put_u(num, (uint32_t)v + 1u), "/6");
+            break;
+        }
         for (k = 0; k < 3u; k++) {
             num = put_s(num, NY_FX_BRIEF[NY_ORDER_FX[v][k]]);
             if (k < 2u)
@@ -441,7 +445,7 @@ static void draw_wave_icon(int32_t x, int32_t y, uint32_t w, uint16_t c)
 }
 
 #define Y_TOP 26                                  /* the top bar: 0..Y_TOP */
-#define Y_BOT 204                                 /* the bottom bar: Y_BOT..240; between them, the mood */
+#define Y_BOT 198                                 /* the bottom bar: Y_BOT..240; between them, the mood */
 
 /* the four short labels of the bottom bar */
 static const char *tiny_label(uint32_t pg, uint32_t i)
@@ -473,7 +477,6 @@ static void draw_top(void)
         gfx_fill(x, 11, 6, 1, C_DIM); gfx_fill(x, 16, 6, 1, C_DIM);
         gfx_fill(x, 11, 1, 6, C_DIM); gfx_fill(x + 5, 11, 1, 6, C_DIM);
     }
-    gfx_text(x + 12, 9, &F_LABEL, PAGES[ui.page].tag, C_DIM);
     q = t;
     if (ny.p[P_PRESET] < 9)
         *q++ = '0';
@@ -488,14 +491,22 @@ static void draw_top(void)
 static void draw_bottom(void)
 {
     uint32_t i;
-    gfx_fill(12, Y_BOT + 1, 216, 1, C_RULE);
+    char n[8], *q;
+    int32_t tw = gfx_text_w(&F_LABEL, PAGES[ui.page].tag), nw;
+    q = put_u(n, PG_IS_FX(ui.page) ? ui.page - PG_NVOICE + 1u : ui.page + 1u);   /* the page, on the rule: "LEVEL --- 1/6" */
+    *q++ = '/';
+    put_u(q, PG_IS_FX(ui.page) ? PG_COUNT - PG_NVOICE : PG_NVOICE);
+    nw = gfx_text_w(&F_LABEL, n);
+    gfx_text(12, Y_BOT + 1, &F_LABEL, PAGES[ui.page].tag, C_ACC);
+    gfx_fill(12 + tw + 6, Y_BOT + 7, 216 - tw - nw - 12, 1, C_RULE);
+    gfx_text(228 - nw, Y_BOT + 1, &F_LABEL, n, C_DIM);
     for (i = 0; i < 4u; i++) {
         char num[16], unit[8];
         int32_t pi = slot_of(ui.page, i), x = 12 + (int32_t)i * 56;
         value_text(pi, num, unit, 1);
-        gfx_text(x, Y_BOT + 6, &F_LABEL, tiny_label(ui.page, i), C_DIM);
-        x = gfx_text(x, Y_BOT + 20, &F_LABEL, num, C_INK);
-        gfx_text(x + 1, Y_BOT + 20, &F_LABEL, unit[0] == ' ' ? unit + 1 : unit, C_DIM);
+        gfx_text(x, Y_BOT + 15, &F_LABEL, tiny_label(ui.page, i), C_DIM);
+        x = gfx_text(x, Y_BOT + 28, &F_LABEL, num, C_INK);
+        gfx_text(x + 1, Y_BOT + 28, &F_LABEL, unit[0] == ' ' ? unit + 1 : unit, C_DIM);
     }
 }
 
@@ -536,6 +547,11 @@ static void edit_titles(int32_t pi, int32_t all, char *who, char *what)
     if (all) {
         put_s(who, "ALL VOICES");
         put_s(what, PAGES[ui.page].tag);
+        return;
+    }
+    if (pi == P_ORDER) {
+        put_s(who, "FX CHAIN");
+        put_s(what, "ORDER");
         return;
     }
     if (pi >= P_FM1 && pi <= P_FM4) {

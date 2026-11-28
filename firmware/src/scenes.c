@@ -20,7 +20,7 @@ typedef struct {
 
 #define SC(k, r1, g1, b1, r2, g2, b2, a, s, f) {k, RGB(r1, g1, b1), RGB(r2, g2, b2), a, s, f}
 static const sc_t SCENES[20] = {
-    SC(S_WAVES,   0xC8, 0xE8, 0xFF, 0x70, 0xA8, 0xE0, 22, 10, 12),   /* ARCTIC SPRING: icy waves */
+    SC(S_WAVES,   0xC8, 0xE8, 0xFF, 0x70, 0xA8, 0xE0, 16, 10, 12),   /* ARCTIC SPRING: icy waves */
     SC(S_RAYS,    0x30, 0xC8, 0xD8, 0x10, 0x60, 0x90, 18,  6, 10),   /* DEEP OCEAN: light rays over teal water */
     SC(S_DUNES,   0xF2, 0x9A, 0x3C, 0xFF, 0xC8, 0x70, 14,  5,  6),   /* DESERT HEAT */
     SC(S_AURORA,  0x40, 0xF0, 0x9C, 0x9C, 0x60, 0xF0, 10,  7,  9),   /* NORTHERN LIGHTS */
@@ -95,7 +95,7 @@ static void sc_ridge(int32_t base, int32_t height, int32_t step, int32_t off, ui
         int32_t h0 = (int32_t)(sc_hash((uint32_t)k + seed) % 1000u), h1 = (int32_t)(sc_hash((uint32_t)k + 1u + seed) % 1000u);
         int32_t h = h0 + ((h1 - h0) * fr) / step, y;
         if (jag)
-            h += (int32_t)(sc_hash((uint32_t)wx / 4u + seed * 3u) % 160u) - 80;
+            h += (int32_t)(sc_hash((uint32_t)wx / 8u + seed * 3u) % 80u) - 40;
         y = base - (height * h) / 1000;
         if (x > -step)
             gfx_aline(px, py, x, y, c, a);
@@ -136,11 +136,11 @@ static void scene_draw(uint32_t preset, int32_t y0, int32_t y1, int32_t t, int32
         sc_particles(y0, y1, t, 22, -1, s->c2, 5u, 0, 240);
         break;
     case S_AURORA:
-        for (i = 0; i < 80; i++) {                                   /* the curtains */
-            int32_t x = i * 3, top = y0 + 14 + ((sc_sin(i * 9 + t / 11) * 16 + sc_sin(i * 23 - t / 7) * 8) >> 15);
+        for (i = 0; i < 60; i++) {                                   /* the curtains */
+            int32_t x = i * 4, top = y0 + 14 + ((sc_sin(i * 9 + t / 11) * 16 + sc_sin(i * 23 - t / 7) * 8) >> 15);
             int32_t len = 34 + (((sc_sin(i * 13 - t / 9) + 32768) * 38) >> 16) + ((lvl - 256) >> 3);
             gfx_aline(x, top, x, top + len / 3, s->c2, 4u);
-            gfx_aline(x, top + len / 3, x, top + len, s->c1, 7u + (uint32_t)((sc_sin(i * 31 + t / 4) + 32768) >> 14));
+            gfx_aline(x, top + len / 3, x, top + len, s->c1, 4u + (uint32_t)((sc_sin(i * 31 + t / 4) + 32768) >> 14));
         }
         sc_waves(s, hz + 30, y1, t, lvl, 8, 180, RGB(0x10, 0x50, 0x48), s->c1, -1);
         break;
@@ -208,17 +208,23 @@ static void scene_draw(uint32_t preset, int32_t y0, int32_t y1, int32_t t, int32
     case S_GALAXY:
     case S_VOID: {
         int32_t cx = 120, cy = (y0 + y1) / 2, rot = t * s->speed / 30;
-        for (i = 0; i < 160; i++) {                                  /* two arms of stars on a tilted disc */
+        for (i = 0; i < 240; i++) {                                  /* two arms of stars on a tilted disc */
             uint32_t r = sc_hash((uint32_t)i + 99u);
-            int32_t rad = 6 + i * 70 / 160 + (int32_t)(r & 7), arm = (i & 1) * 512;
-            int32_t a = arm + rad * 9 + rot + (int32_t)((r >> 8) & 63);
-            int32_t x = cx + ((sc_cos(a) * rad * 15 / 10) >> 15), y = cy + ((sc_sin(a) * rad * 5 / 10) >> 15);
+            int32_t rad = 4 + i * 74 / 240 + (int32_t)(r & 7), arm = (i & 1) * 512;
+            int32_t a = arm + rad * 10 + rot + (int32_t)((r >> 8) & 63);
+            int32_t x = cx + ((sc_cos(a) * rad * 16 / 10) >> 15), y = cy + ((sc_sin(a) * rad * 6 / 10) >> 15);
+            uint32_t al = (uint32_t)(15 - rad / 8);
             if (s->kind == S_VOID && rad < 20)
                 continue;
-            gfx_pix(x, y, i & 3 ? s->c1 : s->c2, (uint32_t)(15 - rad / 7));
-            if (s->kind == S_GALAXY && rad < 18)
-                gfx_pix(x + 1, y, s->c1, 12u);
+            gfx_pix(x, y, i & 3 ? s->c1 : s->c2, al);
+            if (s->kind == S_GALAXY) {
+                gfx_pix(x + 1, y, i & 3 ? s->c1 : s->c2, al / 2u);
+                gfx_pix(x, y + 1, i & 3 ? s->c1 : s->c2, al / 3u);
+            }
         }
+        if (s->kind == S_GALAXY)                                     /* the bright core */
+            for (k = 0; k < 4; k++)
+                gfx_ellipse(cx, cy, 4 + k * 3, 2 + k, 0, 32, s->c1, (uint32_t)(14 - k * 3));
         if (s->kind == S_VOID) {                                     /* the event horizon: a bright ring, a black core */
             int32_t rr = 26 + ((lvl - 256) >> 4);
             for (k = 0; k < 3; k++)
@@ -315,8 +321,11 @@ static void scene_intro(int32_t t, const char *build)
     gfx_clip_lo = 0;
     gfx_clip_hi = 240;
     a = t < 900 ? t * 256 / 900 : 256;                                   /* the waves rise */
-    sc_waves(&S, 70 + (900 - (t < 900 ? t : 900)) / 12, 236, t, 160 + a / 2, 16, 256, RGB(0x30, 0x18, 0x08),
+    sc_waves(&S, 150 + (900 - (t < 900 ? t : 900)) / 10, 238, t, 160 + a / 2, 12, 256, RGB(0x30, 0x18, 0x08),
              sc_mix(RGB(0x30, 0x18, 0x08), S.c1, a), -1);
+    for (k = 0; k < 14; k++)                                             /* and their glow, faint, behind the title */
+        gfx_aline(0, 60 + k * 6 + ((sc_sin(t / 4 + k * 70) * 8) >> 15), 240, 64 + k * 6 + ((sc_sin(t / 5 + k * 50) * 10) >> 15),
+                  RGB(0x60, 0x34, 0x14), (uint32_t)(a * 3 / 256));
     if (t > 800) {                                                       /* N Y M A, a letter at a time */
         static const char *L = "NYMA";
         int32_t w = gfx_text_w(&F_LOGO, "NYMA") - 16;
@@ -326,8 +335,8 @@ static void scene_intro(int32_t t, const char *build)
             int32_t f = (t - 800 - k * 180) * 15 / 500;
             uint16_t c = RGB(0xF6, 0xF2, 0xEC);
             if (f > 0) {
-                gfx_fill(x, 78, gfx_text_w(&F_LOGO, ch) - 16, 46, RGB(0x05, 0x05, 0x07));   /* (no wave through it) */
-                gfx_text(x, 80, &F_LOGO, ch, f >= 15 ? c : sc_mix(RGB(0x05, 0x05, 0x07), c, f * 17));
+                gfx_fill(x - 2, 68, gfx_text_w(&F_LOGO, ch) - 12, 48, RGB(0x05, 0x05, 0x07));   /* (no glow through it) */
+                gfx_text(x, 70, &F_LOGO, ch, f >= 15 ? c : sc_mix(RGB(0x05, 0x05, 0x07), c, f * 17));
             }
             x += gfx_text_w(&F_LOGO, ch);
         }
@@ -335,13 +344,14 @@ static void scene_intro(int32_t t, const char *build)
     if (t > 1500) {
         static const char *SUB = "FOUR VOICE DRONE SYNTHESIZER";
         int32_t f = (t - 1500) * 256 / 500;
-        gfx_text((240 - gfx_text_w(&F_LABEL, SUB)) / 2, 138, &F_LABEL, SUB,
+        gfx_fill(0, 124, 240, 18, RGB(0x05, 0x05, 0x07));
+        gfx_text((240 - gfx_text_w(&F_LABEL, SUB)) / 2, 127, &F_LABEL, SUB,
                  sc_mix(RGB(0x05, 0x05, 0x07), RGB(0xC8, 0xA8, 0x80), f > 256 ? 256 : f));
     }
     if (t > 1200) {                                                      /* the progress line */
         int32_t p = (t - 1200) * 80 / 1300;
-        gfx_fill(80, 166, 80, 2, RGB(0x30, 0x2C, 0x28));
-        gfx_fill(80, 166, p > 80 ? 80 : p, 2, RGB(0xF2, 0xB2, 0x5C));
+        gfx_fill(80, 148, 80, 2, RGB(0x30, 0x2C, 0x28));
+        gfx_fill(80, 148, p > 80 ? 80 : p, 2, RGB(0xF2, 0xB2, 0x5C));
     }
     gfx_text((240 - gfx_text_w(&F_LABEL, build)) / 2, 222, &F_LABEL, build, RGB(0x50, 0x48, 0x40));
 }
