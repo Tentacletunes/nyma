@@ -199,8 +199,8 @@ static const char *const NY_LDEST_NAME[T_COUNT] = {"PITCH ALL", "PITCH V1", "PIT
     "LEVEL ALL", "LEVEL V1", "LEVEL V2", "LEVEL V3", "LEVEL V4", "TONE ALL", "TONE V1", "TONE V2", "TONE V3", "TONE V4",
     "CROSS FM", "NOISE LEVEL", "NOISE TONE", "REVERB MIX", "DELAY TIME", "DELAY MIX", "DRIVE"};
 static const char *const NY_LDEST_BRIEF[T_COUNT] = {"PIT ALL", "PIT V1", "PIT V2", "PIT V3", "PIT V4",
-    "LVL ALL", "LVL V1", "LVL V2", "LVL V3", "LVL V4", "TONE ALL", "TONE V1", "TONE V2", "TONE V3", "TONE V4",
-    "FM", "NOISE", "N TONE", "REV MIX", "DLY TIME", "DLY MIX", "DRIVE"};
+    "LVL ALL", "LVL V1", "LVL V2", "LVL V3", "LVL V4", "TN ALL", "TN V1", "TN V2", "TN V3", "TN V4",
+    "FM", "NOISE", "N TONE", "REV", "DLY T", "DLY", "DRIVE"};
 
 static const char *const NY_XTYPE_NAME[X_COUNT] = {"SOFT", "HARD", "FOLD", "FUZZ", "CRUSH", "DECIMATE"};
 static const char *const NY_XTYPE_BRIEF[X_COUNT] = {"SOFT", "HARD", "FOLD", "FUZZ", "CRUSH", "DECIM"};
@@ -213,6 +213,6 @@ static const char *const NY_FX_BRIEF[3] = {"REV", "DLY", "DRV"};
 static const uint8_t NY_FX_MIX[3] = {P_RMIX, P_DMIX, P_XMIX};
 
 static const char *const NY_WAVE_NAME[W_COUNT] = {"SINE", "TRIANGLE", "SAW", "SQUARE", "PULSE", "NARROW", "FOLD"};
-static const char *const NY_WAVE_BRIEF[W_COUNT] = {"SINE", "TRI", "SAW", "SQUARE", "PULSE", "NARROW", "FOLD"};
+static const char *const NY_WAVE_BRIEF[W_COUNT] = {"SINE", "TRI", "SAW", "SQR", "PULSE", "NARR", "FOLD"};
 static const char *const NY_NOISE_NAME[N_COUNT] = {"WHITE", "PINK", "BROWN", "WIND", "CRACKLE", "DIGITAL"};
-static const char *const NY_NOISE_BRIEF[N_COUNT] = {"WHITE", "PINK", "BROWN", "WIND", "CRACKLE", "DIGITAL"};
+static const char *const NY_NOISE_BRIEF[N_COUNT] = {"WHITE", "PINK", "BROWN", "WIND", "CRACK", "DIGI"};

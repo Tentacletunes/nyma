@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1
+
+- The bottom bar: short names where the long ones did not fit (SQR, NARR, CRACK, DIGI, TN V1, REV, DLY T, DLY);
+  full screen keeps the full names.
+
 ## 1.0
 
 - The start: no title splash before the intro, only the intro's dark with the version and the start-up dots.
