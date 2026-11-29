@@ -18,7 +18,7 @@
 
 ## About
 
-**Version 1.0.** Four free-running drone voices (level, tone, free pitch, seven waves, sub-octave, detune, cross FM
+**Version 1.0.1.** Four free-running drone voices (level, tone, free pitch, seven waves, sub-octave, detune, cross FM
 in a ring) and a noise source (white, pink, brown, wind, crackle, digital). **PLAY** starts and stops the whole
 drone, fading in and out. The keys do not play notes: each of the 27 is a **granular layer** of the drone that
 fades in while you hold it (or latch it). A big modulated **reverb** (with FREEZE and SHIMMER), a modulated
