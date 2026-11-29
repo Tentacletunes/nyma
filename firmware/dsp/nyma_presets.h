@@ -93,7 +93,7 @@ static const ny_preset_t NY_PRESETS[] = {
     {"STORM", {                                          /* E and F grinding, howling wind, drive */
         V4(P_PIT1, PIT(40, 0), PIT(47, 0), PIT(52, 0), PIT(41, 0)), V4(P_WAV1, W_SAW, W_SAW, W_NARROW, W_SAW),
         V4(P_LVL1, 73, 58, 47, 41), V4(P_TONE1, 85, 90, 95, 80), V4(P_FM1, 15, 0, 15, 0),
-        {P_NTYPE, N_WIND}, {P_NLVL, 15}, {P_NTONE, 80}, {P_NMOT, 100},
+        {P_NTYPE, N_WIND}, {P_NLVL, 20}, {P_NTONE, 80}, {P_NMOT, 100},
         {P_XTYPE, X_SOFT}, {P_XDRV, 55}, {P_XMIX, 45},
         {P_RSIZE, 88}, {P_RTONE, 40}, {P_RMIX, 80}, LFO(1, 0, 25, LW_DRIFT, T_NLVL), LFO(2, 55, 40, LW_DRIFT, T_NTONE), LFO(3, 50, 10, LW_DRIFT, T_PITALL), {P_SUB1, 20}, END}},
     {"TEMPLE BELLS", {                                   /* C major, heavy cross FM: bell-like, ringing out */
