@@ -20,13 +20,13 @@ static const ny_preset_t NY_PRESETS[] = {
     {"DEEP OCEAN", {                                     /* D minor, low and slow, brown noise swells */
         V4(P_PIT1, PIT(26, 0), PIT(33, 0), PIT(38, 1), PIT(41, 0)), V4(P_WAV1, W_TRI, W_SINE, W_TRI, W_SAW),
         V4(P_LVL1, 62, 51, 41, 21), V4(P_TONE1, 55, 50, 60, 45),
-        {P_NTYPE, N_BROWN}, {P_NLVL, 40}, {P_NTONE, 60}, {P_NMOT, 80},
+        {P_NTYPE, N_BROWN}, {P_NLVL, 22}, {P_NTONE, 60}, {P_NMOT, 80},
         {P_RSIZE, 92}, {P_RTONE, 25}, {P_RMOD, 40}, {P_RMIX, 90},
         {P_DMIX, 20}, {P_DTIME, 120}, {P_DFB, 50}, {P_DMOD, 40}, LFO(1, 22, 30, LW_SINE, T_LVLALL), LFO(2, 40, 30, LW_DRIFT, T_TONE1), {P_SUB1, 50}, END}},
     {"DESERT HEAT", {                                    /* E phrygian, hot saws, a little fold and grit */
         V4(P_PIT1, PIT(40, 0), PIT(47, 0), PIT(52, 0), PIT(53, 2)), V4(P_WAV1, W_SAW, W_NARROW, W_SAW, W_TRI),
         V4(P_LVL1, 72, 47, 52, 37), V4(P_TONE1, 80, 70, 85, 90), V4(P_FM1, 10, 0, 0, 8),
-        {P_NTYPE, N_PINK}, {P_NLVL, 15}, {P_NTONE, 90}, {P_NMOT, 50},
+        {P_NTYPE, N_PINK}, {P_NLVL, 13}, {P_NTONE, 90}, {P_NMOT, 50},
         {P_XTYPE, X_SOFT}, {P_XDRV, 40}, {P_XMIX, 50}, {P_XTONE, 70},
         {P_DMIX, 25}, {P_DTIME, 80}, {P_DFB, 35}, {P_RSIZE, 70}, {P_RTONE, 70}, {P_RMIX, 75}, {P_ORDER, O_XDR}, LFO(1, 50, 10, LW_DRIFT, T_PITALL), LFO(2, 30, 20, LW_TRI, T_TONEALL), {P_DET1, 20}, {P_DET3, 20}, END}},
     {"NORTHERN LIGHTS", {                                /* C add9, sines and folds shimmering in a near-endless hall */
@@ -36,7 +36,7 @@ static const ny_preset_t NY_PRESETS[] = {
     {"IRON FOUNDRY", {                                   /* clashing low saws, cross FM, fuzz, digital hiss */
         V4(P_PIT1, PIT(33, 0), PIT(34, 0), PIT(40, 0), PIT(45, 3)), V4(P_WAV1, W_SAW, W_SQR, W_SAW, W_PULSE),
         V4(P_LVL1, 54, 42, 39, 31), V4(P_TONE1, 75, 65, 80, 70), V4(P_FM1, 40, 25, 0, 30),
-        {P_NTYPE, N_DIGI}, {P_NLVL, 22}, {P_NTONE, 70}, {P_NMOT, 40},
+        {P_NTYPE, N_DIGI}, {P_NLVL, 12}, {P_NTONE, 70}, {P_NMOT, 40},
         {P_XTYPE, X_FUZZ}, {P_XDRV, 70}, {P_XMIX, 60}, {P_XTONE, 60},
         {P_RSIZE, 60}, {P_RTONE, 35}, {P_RMIX, 75}, {P_ORDER, O_RXD}, {P_DMIX, 15}, {P_DTIME, 50}, LFO(1, 75, 30, LW_SQR, T_XDRV), LFO(2, 60, 40, LW_STEP, T_FMALL), END}},
     {"MONASTERY", {                                      /* open fifths, stone and candle light */
@@ -46,28 +46,28 @@ static const ny_preset_t NY_PRESETS[] = {
     {"RAIN FOREST", {                                    /* G major 7, crackling rain, echoes between the trees */
         V4(P_PIT1, PIT(43, 0), PIT(50, 0), PIT(59, 0), PIT(66, 1)), V4(P_WAV1, W_TRI, W_SINE, W_TRI, W_SINE),
         V4(P_LVL1, 76, 66, 49, 38), V4(P_TONE1, 80, 85, 95, 100),
-        {P_NTYPE, N_CRACKLE}, {P_NLVL, 45}, {P_NTONE, 110}, {P_NMOT, 60},
+        {P_NTYPE, N_CRACKLE}, {P_NLVL, 19}, {P_NTONE, 110}, {P_NMOT, 60},
         {P_DMIX, 30}, {P_DTIME, 75}, {P_DFB, 45}, {P_DMOD, 50}, {P_RSIZE, 70}, {P_RMIX, 80}, {P_ORDER, O_DRX}, LFO(1, 50, 40, LW_DRIFT, T_NLVL), LFO(2, 30, 15, LW_SINE, T_TONEALL), END}},
     {"FOG HARBOR", {                                     /* B flat minor, low wind, distant horn */
         V4(P_PIT1, PIT(34, 0), PIT(41, 0), PIT(46, 0), PIT(49, 1)), V4(P_WAV1, W_SAW, W_TRI, W_SINE, W_TRI),
         V4(P_LVL1, 83, 77, 64, 51), V4(P_TONE1, 50, 60, 65, 70),
-        {P_NTYPE, N_WIND}, {P_NLVL, 50}, {P_NTONE, 55}, {P_NMOT, 85},
+        {P_NTYPE, N_WIND}, {P_NLVL, 25}, {P_NTONE, 55}, {P_NMOT, 85},
         {P_RSIZE, 88}, {P_RTONE, 30}, {P_RMIX, 90}, {P_DMIX, 15}, {P_DTIME, 115}, {P_DFB, 55}, LFO(1, 25, 40, LW_SINE, T_NTONE), LFO(2, 15, 40, LW_SINE, T_LVL1), END}},
     {"COSMIC DUST", {                                    /* E lydian sparkle, FM ring, an endless modulated space */
         V4(P_PIT1, PIT(52, 0), PIT(59, 0), PIT(66, 0), PIT(70, 2)), V4(P_WAV1, W_SINE, W_SINE, W_TRI, W_SINE),
         V4(P_LVL1, 83, 76, 63, 56), V4(P_TONE1, 105, 110, 100, 110), V4(P_FM1, 20, 15, 25, 10),
-        {P_NTYPE, N_CRACKLE}, {P_NLVL, 25}, {P_NTONE, 120}, {P_NMOT, 50},
+        {P_NTYPE, N_CRACKLE}, {P_NLVL, 22}, {P_NTONE, 120}, {P_NMOT, 50},
         {P_RSIZE, 99}, {P_RTONE, 75}, {P_RMOD, 100}, {P_RMIX, 95}, LFO(1, 55, 40, LW_STEP, T_FMALL), LFO(2, 45, 15, LW_SINE, T_PIT4), LFO(3, 20, 20, LW_SINE, T_RMIX), {P_RSHIM, 40}, END}},
     {"BROKEN RADIO", {                                   /* detuned F, crushed, wobbling echoes, static */
         V4(P_PIT1, PIT(41, 0), PIT(42, 6), PIT(48, 0), PIT(53, 0)), V4(P_WAV1, W_SQR, W_PULSE, W_SAW, W_NARROW),
         V4(P_LVL1, 63, 46, 52, 37), V4(P_TONE1, 85, 80, 90, 75), V4(P_FM1, 0, 20, 0, 0),
-        {P_NTYPE, N_DIGI}, {P_NLVL, 40}, {P_NTONE, 95}, {P_NMOT, 70},
+        {P_NTYPE, N_DIGI}, {P_NLVL, 21}, {P_NTONE, 95}, {P_NMOT, 70},
         {P_XTYPE, X_CRUSH}, {P_XDRV, 60}, {P_XMIX, 70},
         {P_DMIX, 40}, {P_DTIME, 70}, {P_DFB, 70}, {P_DMOD, 80}, {P_RSIZE, 55}, {P_RMIX, 75}, {P_ORDER, O_DXR}, LFO(1, 80, 50, LW_STEP, T_TONEALL), LFO(2, 90, 15, LW_DRIFT, T_PIT2), LFO(3, 50, 30, LW_STEP, T_DTIME), END}},
     {"GLACIER", {                                        /* F, a sub and a fifth, cold wind across a vast space */
         V4(P_PIT1, PIT(29, 0), PIT(36, 0), PIT(41, 1), PIT(43, -1)), V4(P_WAV1, W_SINE, W_TRI, W_SINE, W_TRI),
         V4(P_LVL1, 65, 46, 39, 27), V4(P_TONE1, 60, 65, 70, 75),
-        {P_NTYPE, N_WIND}, {P_NLVL, 55}, {P_NTONE, 85}, {P_NMOT, 100},
+        {P_NTYPE, N_WIND}, {P_NLVL, 21}, {P_NTONE, 85}, {P_NMOT, 100},
         {P_RSIZE, 98}, {P_RTONE, 30}, {P_RMOD, 60}, {P_RMIX, 92}, LFO(1, 40, 50, LW_DRIFT, T_NLVL), LFO(2, 15, 25, LW_SINE, T_TONEALL), {P_SUB1, 60}, END}},
     {"SUNRISE", {                                        /* D add9 opening up, warm saws, bright air */
         V4(P_PIT1, PIT(50, 0), PIT(54, 0), PIT(57, 1), PIT(64, 0)), V4(P_WAV1, W_SAW, W_SAW, W_TRI, W_SINE),
@@ -82,7 +82,7 @@ static const ny_preset_t NY_PRESETS[] = {
     {"VOLCANO", {                                        /* low G against A flat, fuzz, rumbling brown noise */
         V4(P_PIT1, PIT(31, 0), PIT(38, 0), PIT(44, 0), PIT(43, 3)), V4(P_WAV1, W_SAW, W_SAW, W_SQR, W_SAW),
         V4(P_LVL1, 71, 52, 43, 37), V4(P_TONE1, 60, 55, 65, 50), V4(P_FM1, 0, 0, 0, 25),
-        {P_NTYPE, N_BROWN}, {P_NLVL, 42}, {P_NTONE, 50}, {P_NMOT, 80},
+        {P_NTYPE, N_BROWN}, {P_NLVL, 10}, {P_NTONE, 50}, {P_NMOT, 80},
         {P_XTYPE, X_FUZZ}, {P_XDRV, 85}, {P_XMIX, 55}, {P_XTONE, 45},
         {P_RSIZE, 75}, {P_RTONE, 20}, {P_RMIX, 78}, {P_ORDER, O_XRD}, LFO(1, 45, 40, LW_DRIFT, T_XDRV), LFO(2, 60, 35, LW_STEP, T_NLVL), END}},
     {"MOONLIGHT", {                                      /* A minor 7, soft sines, a gentle echo */
@@ -93,7 +93,7 @@ static const ny_preset_t NY_PRESETS[] = {
     {"STORM", {                                          /* E and F grinding, howling wind, drive */
         V4(P_PIT1, PIT(28, 0), PIT(35, 0), PIT(40, 0), PIT(41, 0)), V4(P_WAV1, W_SAW, W_SAW, W_NARROW, W_SAW),
         V4(P_LVL1, 64, 51, 41, 36), V4(P_TONE1, 70, 75, 80, 65), V4(P_FM1, 15, 0, 15, 0),
-        {P_NTYPE, N_WIND}, {P_NLVL, 60}, {P_NTONE, 80}, {P_NMOT, 100},
+        {P_NTYPE, N_WIND}, {P_NLVL, 25}, {P_NTONE, 80}, {P_NMOT, 100},
         {P_XTYPE, X_SOFT}, {P_XDRV, 55}, {P_XMIX, 45},
         {P_RSIZE, 88}, {P_RTONE, 40}, {P_RMIX, 80}, LFO(1, 60, 60, LW_DRIFT, T_NLVL), LFO(2, 55, 40, LW_DRIFT, T_NTONE), LFO(3, 50, 10, LW_DRIFT, T_PITALL), {P_SUB1, 40}, END}},
     {"TEMPLE BELLS", {                                   /* C major, heavy cross FM: bell-like, ringing out */
@@ -113,7 +113,7 @@ static const ny_preset_t NY_PRESETS[] = {
     {"VOID", {                                           /* almost nothing: C sub and a semitone, a black space */
         V4(P_PIT1, PIT(24, 0), PIT(25, 0), PIT(31, 0), PIT(36, 1)), V4(P_WAV1, W_SINE, W_TRI, W_SINE, W_TRI),
         V4(P_LVL1, 98, 60, 66, 42), V4(P_TONE1, 45, 50, 55, 50),
-        {P_NTYPE, N_BROWN}, {P_NLVL, 30}, {P_NTONE, 45}, {P_NMOT, 100},
+        {P_NTYPE, N_BROWN}, {P_NLVL, 25}, {P_NTONE, 45}, {P_NMOT, 100},
         {P_XTYPE, X_DECIM}, {P_XDRV, 25}, {P_XMIX, 30},
         {P_RSIZE, 99}, {P_RTONE, 10}, {P_RMOD, 60}, {P_RMIX, 95}, {P_ORDER, O_XRD}, LFO(1, 12, 40, LW_SINE, T_LVL1), LFO(2, 35, 40, LW_DRIFT, T_NTONE), LFO(3, 10, 20, LW_SINE, T_RMIX), {P_SUB1, 70}, END}},
 };

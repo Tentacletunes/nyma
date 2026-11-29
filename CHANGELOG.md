@@ -4,6 +4,7 @@
 
 - The bottom bar: short names where the long ones did not fit (SQR, NARR, CRACK, DIGI, TN V1, REV, DLY T, DLY);
   full screen keeps the full names.
+- Quieter noise in the presets: at most 25 %, each about as far under the voices as ARCTIC SPRING's wind.
 
 ## 1.0
 
