@@ -6,6 +6,9 @@
   full screen keeps the full names.
 - Quieter noise in the presets: at most 25 %, each about as far under the voices as ARCTIC SPRING's wind.
 - HAUNTED HOUSE: noise 20 %. STORM: noise 15 %, its noise LFO 25 % deep at 0.02 Hz.
+- Every preset about as loud as ARCTIC SPRING to the ear (within ~2.5 dB). The deep ones (DEEP OCEAN, VOID, GLACIER,
+  SUBMARINE, FOG HARBOR, VOLCANO, STORM) had their weight below hearing: voices under C2 an octave up, tones a little
+  more open, subs halved, then levelled.
 
 ## 1.0
 
