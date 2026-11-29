@@ -77,7 +77,7 @@ static const ny_preset_t NY_PRESETS[] = {
     {"HAUNTED HOUSE", {                                  /* a tritone and a minor third, wobbling FM, long echoes */
         V4(P_PIT1, PIT(36, 0), PIT(42, 0), PIT(48, 1), PIT(51, -2)), V4(P_WAV1, W_PULSE, W_TRI, W_SINE, W_FOLD),
         V4(P_LVL1, 54, 50, 45, 36), V4(P_TONE1, 65, 70, 80, 75), V4(P_FM1, 0, 0, 30, 15),
-        {P_NTYPE, N_WIND}, {P_NLVL, 25}, {P_NTONE, 70}, {P_NMOT, 90},
+        {P_NTYPE, N_WIND}, {P_NLVL, 20}, {P_NTONE, 70}, {P_NMOT, 90},
         {P_DMIX, 30}, {P_DTIME, 105}, {P_DFB, 80}, {P_DMOD, 60}, {P_RSIZE, 90}, {P_RMOD, 70}, {P_RMIX, 88}, LFO(1, 35, 25, LW_DRIFT, T_DTIME), LFO(2, 65, 12, LW_SINE, T_PIT3), LFO(3, 40, 50, LW_TRI, T_LVL4), END}},
     {"VOLCANO", {                                        /* low G against A flat, fuzz, rumbling brown noise */
         V4(P_PIT1, PIT(31, 0), PIT(38, 0), PIT(44, 0), PIT(43, 3)), V4(P_WAV1, W_SAW, W_SAW, W_SQR, W_SAW),
@@ -92,10 +92,10 @@ static const ny_preset_t NY_PRESETS[] = {
         {P_RSIZE, 85}, {P_RTONE, 60}, {P_RMIX, 85}, {P_ORDER, O_DRX}, LFO(1, 25, 20, LW_SINE, T_LVLALL), LFO(2, 18, 30, LW_SINE, T_DMIX), {P_DET1, 15}, {P_DET2, 15}, END}},
     {"STORM", {                                          /* E and F grinding, howling wind, drive */
         V4(P_PIT1, PIT(28, 0), PIT(35, 0), PIT(40, 0), PIT(41, 0)), V4(P_WAV1, W_SAW, W_SAW, W_NARROW, W_SAW),
-        V4(P_LVL1, 64, 51, 41, 36), V4(P_TONE1, 70, 75, 80, 65), V4(P_FM1, 15, 0, 15, 0),
-        {P_NTYPE, N_WIND}, {P_NLVL, 25}, {P_NTONE, 80}, {P_NMOT, 100},
+        V4(P_LVL1, 59, 47, 38, 33), V4(P_TONE1, 70, 75, 80, 65), V4(P_FM1, 15, 0, 15, 0),
+        {P_NTYPE, N_WIND}, {P_NLVL, 15}, {P_NTONE, 80}, {P_NMOT, 100},
         {P_XTYPE, X_SOFT}, {P_XDRV, 55}, {P_XMIX, 45},
-        {P_RSIZE, 88}, {P_RTONE, 40}, {P_RMIX, 80}, LFO(1, 60, 60, LW_DRIFT, T_NLVL), LFO(2, 55, 40, LW_DRIFT, T_NTONE), LFO(3, 50, 10, LW_DRIFT, T_PITALL), {P_SUB1, 40}, END}},
+        {P_RSIZE, 88}, {P_RTONE, 40}, {P_RMIX, 80}, LFO(1, 0, 25, LW_DRIFT, T_NLVL), LFO(2, 55, 40, LW_DRIFT, T_NTONE), LFO(3, 50, 10, LW_DRIFT, T_PITALL), {P_SUB1, 40}, END}},
     {"TEMPLE BELLS", {                                   /* C major, heavy cross FM: bell-like, ringing out */
         V4(P_PIT1, PIT(48, 0), PIT(55, 0), PIT(60, 0), PIT(64, 0)), V4(P_WAV1, W_SINE, W_SINE, W_SINE, W_SINE),
         V4(P_LVL1, 74, 63, 57, 52), V4(P_TONE1, 110, 110, 115, 115), V4(P_FM1, 55, 45, 60, 40),

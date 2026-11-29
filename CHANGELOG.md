@@ -5,6 +5,7 @@
 - The bottom bar: short names where the long ones did not fit (SQR, NARR, CRACK, DIGI, TN V1, REV, DLY T, DLY);
   full screen keeps the full names.
 - Quieter noise in the presets: at most 25 %, each about as far under the voices as ARCTIC SPRING's wind.
+- HAUNTED HOUSE: noise 20 %. STORM: noise 15 %, its noise LFO 25 % deep at 0.02 Hz.
 
 ## 1.0
 
