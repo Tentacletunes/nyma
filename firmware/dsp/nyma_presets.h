@@ -1,4 +1,4 @@
-/* NYMA presets: 20 moods. Each is the default sound with these values changed (units as in nyma_params.h: pitch as
+/* NYMA presets: 20 moods and BLANK (the last: a start from zero). Each is the default sound with these values changed (units as in nyma_params.h: pitch as
  * PIT(MIDI note, 1/32 semitone), TONE 0..127 = 40 Hz .. 16 kHz (64 ~ 800 Hz, 90 ~ 2.8 kHz, 110 ~ 7 kHz), % ...).
  * Portable: the host test renders them all. KEYS (HOLD / LATCH) and PRESET are settings: a preset leaves them. */
 #pragma once
@@ -116,9 +116,14 @@ static const ny_preset_t NY_PRESETS[] = {
         {P_NTYPE, N_BROWN}, {P_NLVL, 24}, {P_NTONE, 45}, {P_NMOT, 100},
         {P_XTYPE, X_DECIM}, {P_XDRV, 25}, {P_XMIX, 30},
         {P_RSIZE, 99}, {P_RTONE, 18}, {P_RMOD, 60}, {P_RMIX, 95}, {P_ORDER, O_XRD}, LFO(1, 12, 40, LW_SINE, T_LVL1), LFO(2, 35, 40, LW_DRIFT, T_NTONE), LFO(3, 10, 20, LW_SINE, T_RMIX), {P_SUB1, 15}, END}},
+    {"BLANK", {                                          /* a start from zero: C in four octaves, plain sines, nothing else */
+        V4(P_PIT1, PIT(36, 0), PIT(48, 0), PIT(60, 0), PIT(72, 0)), V4(P_WAV1, W_SINE, W_SINE, W_SINE, W_SINE),
+        V4(P_LVL1, 50, 50, 50, 50), V4(P_TONE1, 127, 127, 127, 127),
+        {P_NLVL, 0}, {P_RMIX, 0}, {P_DMIX, 0}, {P_XMIX, 0}, {P_RSHIM, 0}, {P_SWDEPTH, 0}, END}},
 };
 #define NY_NPRESET ((uint32_t)(sizeof NY_PRESETS / sizeof NY_PRESETS[0]))
-typedef char ny_preset_count_check[(sizeof NY_PRESETS / sizeof NY_PRESETS[0]) == 20u ? 1 : -1];   /* = P_PRESET's max + 1 */
+#define NY_BLANK (NY_NPRESET - 1u)                  /* the last factory preset: a start from zero */
+typedef char ny_preset_count_check[(sizeof NY_PRESETS / sizeof NY_PRESETS[0]) == 21u ? 1 : -1];   /* = P_PRESET's max + 1 - 10 user slots */
 
 static void ny_preset_values(uint32_t k, int16_t *p);
 static void ny_preset_apply(uint32_t k);          /* (below) */

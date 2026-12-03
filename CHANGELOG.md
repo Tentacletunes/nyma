@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1
+
+- BLANK, preset 21: a start from zero. C in four octaves (C2, C3, C4, C5), plain sines at 50 %, tone open, and nothing
+  else: no noise, reverb, delay, drive, shimmer, LFOs, cross FM, sub, detune or swell. Its scene is four plain lines,
+  one a voice. AUTO never picks it. Program change 20; the user presets now start at 21.
+- The kept sound (v3 records): a sound kept by an older NYMA on a user preset comes back as that user preset.
+
 ## 1.0.1
 
 - The bottom bar: short names where the long ones did not fit (SQR, NARR, CRACK, DIGI, TN V1, REV, DLY T, DLY);

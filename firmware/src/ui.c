@@ -461,7 +461,7 @@ static void auto_poll(void)
         uint32_t n = pl_count(), i = pl_index(ny.p[P_PRESET]), j = i;
         int32_t chord = -1;
         char t[16];
-        while (n > 1u && j == i)
+        while (n > 2u && (j == i || pl_entry(j) == (int32_t)NY_BLANK))   /* (never BLANK: nothing to hear in it) */
             j = au_rand() % n;
         if (ny.p[P_ACHORD] && (au_rand() & 1u))
             chord = (int32_t)(1u + au_rand() % (NY_NCHORD - 1u));

@@ -11,7 +11,7 @@ static uint32_t sc_hash(uint32_t x)
 }
 
 enum { S_WAVES, S_DUNES, S_AURORA, S_RIDGE, S_ARCH, S_RAIN, S_FOG, S_GALAXY, S_BARS, S_HOUSE, S_VOLCANO,
-       S_MOON, S_STORM, S_RINGS, S_SONAR, S_DREAM, S_VOID, S_RAYS };
+       S_MOON, S_STORM, S_RINGS, S_SONAR, S_DREAM, S_VOID, S_RAYS, S_BLANK };
 typedef struct {
     uint8_t kind;
     uint16_t c1, c2;              /* the main colour, the second (depth, sparks, the sun) */
@@ -19,7 +19,7 @@ typedef struct {
 } sc_t;
 
 #define SC(k, r1, g1, b1, r2, g2, b2, a, s, f) {k, RGB(r1, g1, b1), RGB(r2, g2, b2), a, s, f}
-static const sc_t SCENES[20] = {
+static const sc_t SCENES[21] = {
     SC(S_WAVES,   0xC8, 0xE8, 0xFF, 0x70, 0xA8, 0xE0, 16, 10, 12),   /* ARCTIC SPRING: icy waves */
     SC(S_RAYS,    0x30, 0xC8, 0xD8, 0x10, 0x60, 0x90, 18,  6, 10),   /* DEEP OCEAN: light rays over teal water */
     SC(S_DUNES,   0xF2, 0x9A, 0x3C, 0xFF, 0xC8, 0x70, 14,  5,  6),   /* DESERT HEAT */
@@ -40,6 +40,7 @@ static const sc_t SCENES[20] = {
     SC(S_SONAR,   0x30, 0xE0, 0xE0, 0x20, 0x80, 0x90, 0,   7,  0),   /* SUBMARINE */
     SC(S_DREAM,   0xF0, 0x60, 0xD0, 0x60, 0x80, 0xFF, 20,  8, 10),   /* DREAM MACHINE */
     SC(S_VOID,    0xD8, 0xD8, 0xE8, 0x80, 0x70, 0xB0, 0,   4,  0),   /* VOID: a black hole */
+    SC(S_BLANK,   0xD0, 0xD0, 0xD0, 0x78, 0x78, 0x78, 10,  6, 10),   /* BLANK: four plain lines, one a voice */
 };
 
 /* what the sound is doing, for the moods (ui.c sets it each frame; neutral for the intro) */
@@ -212,7 +213,7 @@ static void sc_grains(int32_t y0, int32_t y1, int32_t t)
 
 static void scene_draw(uint32_t preset, int32_t y0, int32_t y1, int32_t t, int32_t lvl)
 {
-    const sc_t *s = &SCENES[preset < 20u ? preset : 0u];
+    const sc_t *s = &SCENES[preset < 21u ? preset : 0u];
     int32_t hz = y0 + (y1 - y0) * 38 / 100, i, k;
     gfx_clip_lo = y0;
     gfx_clip_hi = y1;
@@ -220,6 +221,9 @@ static void scene_draw(uint32_t preset, int32_t y0, int32_t y1, int32_t t, int32
     case S_WAVES:
         sc_waves(s, hz, y1, t, lvl, 14, 256, s->c2, s->c1, -1);
         sc_particles(y0, hz + 20, t, 18, 1, s->c1, 11u, 0, 240);   /* (a few ice crystals) */
+        break;
+    case S_BLANK:                                                    /* four lines, one a voice: level, pitch, wave, tone */
+        sc_waves(s, y0 + (y1 - y0) * 30 / 100, y1 - 6, t, lvl, 4, 200, s->c2, s->c1, -1);
         break;
     case S_RAYS:
         for (i = 0; i < 9; i++) {                                    /* light from above, swaying */

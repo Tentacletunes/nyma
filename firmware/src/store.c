@@ -3,8 +3,9 @@
  * (nyma_params.h): an older record loads with the new ones at their defaults.
  *
  * THE SOUND (0xF3000): the sound as you left it, back after a power-off. Records appended to the sector, the last
- * valid one wins: v2 'N' 'Y' np 02, np values (int16), zeros, a 16-bit checksum, 256 bytes (v1, 128 bytes, is read
- * too: a sector holding v1 records is rewritten as v2 at start-up). An erase stops the audio for ~20 ms: done at
+ * valid one wins: v3 'N' 'Y' np 03, np values (int16), zeros, a 16-bit checksum, 256 bytes (v2 the same with PRESET
+ * numbered before BLANK, see st_load; v1, 128 bytes, is read
+ * too: a sector holding v1 records is rewritten as v3 at start-up). An erase stops the audio for ~20 ms: done at
  * start-up (before the audio runs) when the sector is nearly full or holds someone else's data, and otherwise only
  * while the drone is silent. Written 3 s after the last change.
  *
@@ -32,9 +33,9 @@ static uint32_t st_sum(const uint8_t *r, uint32_t len)
     return s;
 }
 
-static uint32_t st_valid(const uint8_t *r)     /* the record's length (v1 128, v2 256), 0: not one */
+static uint32_t st_valid(const uint8_t *r)     /* the record's length (v1 128, v2 / v3 256), 0: not one */
 {
-    uint32_t len = r[3] == 1u ? ST_REC1 : r[3] == 2u ? ST_REC : 0u;
+    uint32_t len = r[3] == 1u ? ST_REC1 : r[3] == 2u || r[3] == 3u ? ST_REC : 0u;
     if (!len || r[0] != 'N' || r[1] != 'Y' || r[2] < 1u || r[2] > (len - 6u) / 2u)
         return 0;
     return st_sum(r, len) == ((uint32_t)r[len - 2u] | (uint32_t)r[len - 1u] << 8) ? len : 0u;
@@ -45,6 +46,9 @@ static void st_load(const uint8_t *r)
     uint32_t i, np = r[2];
     for (i = 0; i < P_COUNT && i < np; i++) {
         int32_t v = (int16_t)(r[4u + 2u * i] | r[5u + 2u * i] << 8);
+        if (i == P_PRESET && r[3] < 3u && v >= 20)   /* (v1, v2: 20 factory presets, the user slots from 20; BLANK came
+                                                  * in at 20 with v3, the user slots from 21) */
+            v++;
         ny.p[i] = (int16_t)(v < NY_P[i].min ? NY_P[i].min : v > NY_P[i].max ? NY_P[i].max : v);
     }
 }
@@ -58,7 +62,7 @@ static int st_write(void)
     r[0] = 'N';
     r[1] = 'Y';
     r[2] = P_COUNT;
-    r[3] = 2u;
+    r[3] = 3u;
     for (i = 0; i < P_COUNT; i++) {
         r[4u + 2u * i] = (uint8_t)ny.p[i];
         r[5u + 2u * i] = (uint8_t)((uint16_t)ny.p[i] >> 8);

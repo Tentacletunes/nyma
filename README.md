@@ -18,14 +18,14 @@
 
 ## About
 
-**Version 1.0.1.** Four free-running drone voices (level, tone, free pitch, seven waves, sub-octave, detune, cross FM
+**Version 1.1.** Four free-running drone voices (level, tone, free pitch, seven waves, sub-octave, detune, cross FM
 in a ring) and a noise source (white, pink, brown, wind, crackle, digital). **PLAY** starts and stops the whole
 drone, fading in and out. The keys do not play notes: each of the 27 is a **granular layer** of the drone that
 fades in while you hold it (or latch it). A big modulated **reverb** (with FREEZE and SHIMMER), a modulated
 **delay** and six **drives**, in any order. Three **LFOs** with 22 targets, **CHORDS** from plain to dissonant,
 **TRANSPOSE**, just-intonation **TUNING**, a **SWELL** that opens the tone with PLAY.
 
-**20 mood presets**, each with its own animated scene that breathes with the sound, 10 user presets, **MORPH**
+**20 mood presets**, each with its own animated scene that breathes with the sound, **BLANK** to start from zero, 10 user presets, **MORPH**
 between sounds, three **scenes** to glide between, and **AUTO**: an endless player that wanders through the presets
 by itself. The sound is kept over a power-off. MIDI in and out over USB and the TRS jack, clock sync.
 
@@ -43,7 +43,7 @@ Five groups of pages, one button each. Every page has four values on **K1–K4**
 | K1–K4 | the page's four values |
 | ALGORITHM | voice pages: all four voices at once (WAVE: all to one wave) · PITCH: **CHORD** · REVERB: **SHIMMER** |
 | SELECT knob | turn through all the pages |
-| PRESETS | the 20 moods, then your user presets (they glide in over MORPH TIME) |
+| PRESETS | the 20 moods, BLANK, then your user presets (they glide in over MORPH TIME) |
 | MASTER | output level |
 | **PLAY** | the drone on / off (breathing while stopped) |
 | **SAVE** | a user preset: K1 picks USER 1–10, SAVE again stores, any other button cancels |
@@ -100,7 +100,7 @@ USB-MIDI and TRS MIDI IN (type A), any channel.
 | Message | Does |
 |---|---|
 | Notes F3 – G5 (53 – 79) | the keys' granular layers |
-| Program change | the PRESETS list (0–19 the moods, then user presets) |
+| Program change | the PRESETS list (0–19 the moods, 20 BLANK, then user presets) |
 | START / CONTINUE · STOP | the drone on (START also restarts the LFOs) · off |
 | Clock | MIDI CLOCK SYNC |
 | CC 16–19 | the shown page's K1–K4 |
@@ -122,9 +122,11 @@ With **CC OUT** on (SETUP), turning a knob sends the same CC over USB (channel 1
 
 1 ARCTIC SPRING · 2 DEEP OCEAN · 3 DESERT HEAT · 4 NORTHERN LIGHTS · 5 IRON FOUNDRY · 6 MONASTERY · 7 RAIN FOREST ·
 8 FOG HARBOR · 9 COSMIC DUST · 10 BROKEN RADIO · 11 GLACIER · 12 SUNRISE · 13 HAUNTED HOUSE · 14 VOLCANO ·
-15 MOONLIGHT · 16 STORM · 17 TEMPLE BELLS · 18 SUBMARINE · 19 DREAM MACHINE · 20 VOID.
+15 MOONLIGHT · 16 STORM · 17 TEMPLE BELLS · 18 SUBMARINE · 19 DREAM MACHINE · 20 VOID · 21 BLANK.
 
-Each has its own chord, waves, noise, effects and chain, LFO movement and an animated scene. The sound as you left
+Each mood has its own chord, waves, noise, effects and chain, LFO movement and an animated scene. **BLANK** is a
+start from zero: C in four octaves (C2–C5), plain sines at 50 %, tone open, no noise, effects, LFOs, cross FM, sub,
+detune or swell; AUTO never picks it. The sound as you left
 it comes back after a power-off (written 3 s after a change); user presets and scenes live in flash (two
 alternating sectors, so a power cut during a save loses only that save; a save dips the sound for ~50 ms).
 
