@@ -4,7 +4,7 @@
  *   FX          REVERB (ALGORITHM: SHIMMER), DELAY, DRIVE, FX CHAIN (K1 the order; K2..K4 the mixes in it), GRAINS
  *   LFO         LFO 1, 2, 3: RATE, DEPTH, WAVE, TARGET
  *   ENV         DRONE SWELL: the drone's tone opening with PLAY, its FADE IN / OUT; the composition (nyma_phrase.c): MIX (DRONE,
- *               TAPE, PAD, NOISE), MELODY (INSTRUMENT, FIT, VARIATION, CHANCE), PAD (PAD, CHANCE, SWELL, TONE),
+ *               TAPE, PAD, NOISE), MELODY (INSTRUMENT, FIT, VARIATION, CHANCE), AUTO PAD (PAD, CHANCE, SWELL, TONE),
  *               TAPE (WEAR, WOW, FLUTTER, AGE)
  *   EDIT        SETUP: MORPH TIME, TUNING (FREE / SEMITONES / JUST), MIDI CLOCK SYNC, CC OUT (settings);
  *               AUTO: the endless player (on / off, time a preset, key effects now and then, random chords)
@@ -78,7 +78,7 @@ static const page_t PAGES[PG_COUNT] = {
     [PG_SWELL] = {"DRONE SWELL", {P_SWTIME, P_SWDEPTH, P_FADEIN, P_FADEOUT}, 0, -1},
     [PG_MIX] = {"MIX", {P_MDRONE, P_MTAPE, P_MPAD, P_NLVL}, 0, -1},
     [PG_MELODY] = {"MELODY", {P_INSTR, P_FIT, P_VAR, P_MCHANCE}, 0, -1},
-    [PG_PAD] = {"PAD", {P_PAD, P_PCHANCE, P_PSWELL, P_PTONE}, 0, -1},
+    [PG_PAD] = {"AUTO PAD", {P_PAD, P_PCHANCE, P_PSWELL, P_PTONE}, 0, -1},
     [PG_TAPE] = {"TAPE", {P_WEAR, P_WOW, P_FLUT, P_AGE}, 0, -1},
     [PG_SETUP] = {"SETUP", {P_MORPH, P_SNAP, P_SYNC, P_CCOUT}, 0, -1},
     [PG_AUTO] = {"AUTO", {P_AUTO, P_ATIME, P_AKEYS, P_ACHORD}, 0, -1},

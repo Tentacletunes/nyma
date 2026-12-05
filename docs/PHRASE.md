@@ -25,7 +25,7 @@ One slot. Recording again replaces it. Kept in flash ('NP' records in the sound 
 - VARIATION per pass: tempo 0.69 – 1.16 · a fragment (first or second half) · notes left out · octaves · loose
   timing · softer notes · passing notes in leaps · an echo of the last two notes.
 - CHANCE: after a pass a breath (1.2 s + up to half a pass), then 15 – 100 % the next pass, else a silence.
-- The pad: at each pass the triad on the scale degree that holds most of the pass's notes (the root preferred),
+- The auto pad: at each pass the triad on the scale degree that holds most of the pass's notes (the root preferred),
   root / fifth / third + octave / octave + fifth around C3 – B3, gliding; a second chord at the middle of passes
   longer than 5 s; on with PAD CHANCE (stays on more easily than it comes); swell 0.4 – 14 s.
 
@@ -34,7 +34,8 @@ One slot. Recording again replaces it. Kept in flash ('NP' records in the sound 
 - Instruments: 2-operator FM (ratio, index from strike to hold, ADSR, breath, vibrato, octave), 3 voices.
 - Pads: 2 oscillators a voice (waves, detune, octave), 2-pole low-pass, chorus wobble; 4 voices panned.
 - Tape (melody only): wow and flutter through a 1024-sample delay, saturation, AGE (low-pass, high-pass, hiss),
-  dropouts; WEAR adds to WOW, FLUTTER and AGE and drives saturation and dropouts.
+  dropouts; WEAR adds to WOW, FLUTTER and AGE and drives saturation and dropouts. Wow up to about +-45 cents,
+  flutter about +-13 cents (at 100); defaults WEAR 35, WOW 25, FLUTTER 25, AGE 30.
 - Levels: every instrument and pad normalised (gain fields), then each mood's melody ~2 dB and pad ~6 dB under its
   drone through its effects (NY_KITG). MIX scales DRONE (the four voices), TAPE, PAD, NOISE.
 - Cost on the AC79: ~39 % CPU with drone, melody and pad (from ~30 %), no late audio.

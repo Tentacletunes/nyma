@@ -369,15 +369,15 @@ static void ph_tape_run(uint32_t n)
     int32_t flut = ny_clamp(ny.p[P_FLUT] + wear / 2, 0, 100), age = ny_clamp(ny.p[P_AGE] + wear * 6 / 10, 0, 100);
     int32_t dly0, dly1, alp, ahp, sat = wear, i, hiss;
     uint32_t p;
-    /* wow: a drifting target (new every ~1.5 s) and a slow sine; up to ~1.2 % of pitch */
+    /* wow: a drifting target (new every ~2 s) and a slow sine (~0.5 Hz); at 100 about +-45 cents */
     ph.wow_ph += 1500000u;
     if (ph.wow_ph < 1500000u)
         ph.wow_t = (int32_t)(ph_rand() >> 17) - 16384;
     ph.wow_d += (ph.wow_t - ph.wow_d) >> 9;
     ph.flut_ph += 21000000u;                     /* flutter ~6.7 Hz */
     dly0 = ph.flut_d;
-    ph.flut_d = (int32_t)(300 << 8) + (((ph.wow_d + (NY_SINE[ph.wow_ph >> 22] >> 1)) * wow) >> 6) +
-                ((NY_SINE[ph.flut_ph >> 22] * flut) >> 13);   /* delay in samples x 256: +-170 (wow), +-1.6 (flutter) */
+    ph.flut_d = (int32_t)(480 << 8) + (((ph.wow_d + (NY_SINE[ph.wow_ph >> 22] >> 1)) * wow) >> 5) +
+                ((NY_SINE[ph.flut_ph >> 22] * flut) >> 11);   /* delay in samples x 256: +-400 (wow), +-6 (flutter, ~13 cents) */
     dly1 = ph.flut_d;
     if (!dly0)
         dly0 = dly1;
@@ -385,13 +385,13 @@ static void ph_tape_run(uint32_t n)
     if (ph.drop_until && (int32_t)(ph.now - ph.drop_until) >= 0) {
         ph.drop_until = 0;
         ph.drop_t = 32767;
-    } else if (!ph.drop_until && wear > 20 && ph_rnd(60000u) < (uint32_t)(wear - 20)) {
+    } else if (!ph.drop_until && wear > 15 && ph_rnd(60000u) < (uint32_t)(wear - 15)) {   /* (WEAR 50: every ~1.2 s) */
         ph.drop_until = ph.now + MS2B(40u + ph_rnd(90u));
         ph.drop_t = 6000 + (int32_t)ph_rnd(14000u);
     }
-    alp = 32767 - age * 250;                     /* AGE: the highs go (one pole), the lows go (one pole) */
-    ahp = 60 + age * 6;
-    hiss = ny.p[P_AGE] + wear > 10 ? (age * age) / 40 : 0;
+    alp = 32767 - age * 290;                     /* AGE: the highs go (one pole, ~800 Hz at 100), the lows go */
+    ahp = 60 + age * 8;
+    hiss = ny.p[P_AGE] + wear > 10 ? (age * age) / 12 : 0;   /* (-50 dB at 35, -32 dB at 100) */
     ph.hiss_g += ((ph.playing ? hiss : 0) - ph.hiss_g) >> 6;
     for (i = 0; i < (int32_t)n; i++) {
         int32_t x = ny_clamp(ph_mel[i], -32767, 32767), d = dly0 + (((dly1 - dly0) * i) >> 5), y, a, b;
@@ -402,7 +402,7 @@ static void ph_tape_run(uint32_t n)
         y = a + (((b - a) * (int32_t)(p & 255u)) >> 8);
         ph.tw++;
         if (sat)                                 /* saturation: driven into the soft clip, brought back */
-            y = (ny_softclip(y + ((y * sat) >> 6)) * (64 * 32 - sat * 9)) >> 11;
+            y = (ny_softclip(y + ((y * sat) >> 5)) * (64 * 32 - sat * 11)) >> 11;
         ph.lp += ((y - ph.lp) * (alp >> 1)) >> 14;
         ph.hp += ((ph.lp - ph.hp) * ahp) >> 15;
         y = ph.lp - ph.hp;

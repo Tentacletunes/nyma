@@ -31,8 +31,8 @@ by itself. The sound is kept over a power-off. MIDI in and out over USB and the 
 
 **The tape** (new in 2.0): press **REC**, play a few notes, any notes, press **REC** again. NYMA keeps your idea like a
 cassette loop and turns it into an endless piece: it fits the notes to the drone, plays them on one of the mood's
-three instruments through a worn tape, a little different every time, with silences, and a pad that follows the
-melody. Drone + pad + melody + noise: a composition, from a few seconds of playing.
+three instruments through a worn tape, a little different every time, with silences, and an auto pad that follows
+the melody. Drone + pad + melody + noise: a composition, from a few seconds of playing.
 
 ## Controls
 
@@ -43,7 +43,7 @@ Five groups of pages, one button each. Every page has four values on **K1–K4**
 | **HOME** | LEVEL · TONE · PITCH · WAVE · SUB · DETUNE · CROSS FM · NOISE |
 | **FX** | REVERB · DELAY · DRIVE · FX CHAIN · GRAINS |
 | **LFO** | LFO 1 · LFO 2 · LFO 3 |
-| **ENV** | DRONE SWELL · MIX · MELODY · PAD · TAPE |
+| **ENV** | DRONE SWELL · MIX · MELODY · AUTO PAD · TAPE |
 | **EDIT** | SETUP · AUTO |
 | K1–K4 | the page's four values |
 | ALGORITHM | voice pages: all four voices at once (WAVE: all to one wave) · PITCH: **CHORD** · REVERB: **SHIMMER** |
@@ -79,9 +79,9 @@ scenes, the last sound; press SAVE again to erase, any other button keeps everyt
 | GRAINS | level | fade in | fade out | keys: HOLD / LATCH |
 | LFO 1–3 | rate (0.02 – 20 Hz) | depth | wave | target |
 | DRONE SWELL | time | depth (the drone starts dark and opens over TIME) | drone fade in (PLAY) | drone fade out |
-| MIX | drone | tape (the melody) | pad | noise |
+| MIX | drone | tape (the melody) | auto pad | noise |
 | MELODY | instrument (the mood's 1 / 2 / 3) | fit | variation | chance |
-| PAD | off / the mood's pad 1 / 2 / 3 | chance | swell | tone |
+| AUTO PAD | off / the mood's pad 1 / 2 / 3 | chance | swell (how slowly it comes and goes) | tone |
 | TAPE | wear | wow | flutter | age |
 | SETUP | morph time | tuning (free, semitones, just) | MIDI clock sync | CC out |
 | AUTO | on / off | time a preset (1–15 min) | key effects | random chords |
@@ -117,11 +117,11 @@ What NYMA does with it:
   a little faster or slower, loose timing.
 - **CHANCE**: after each pass a breath, then the next pass, or a silence for a while.
 - When the drone changes (a preset, a chord, AUTO), the next pass fits the new harmony.
-- **PAD**: four voices on the chord the melody suggests (from the drone's scale), gliding to the next; one chord a
+- **AUTO PAD**: four voices on the chord the melody suggests (from the drone's scale), gliding to the next; one chord a
   pass, two for long ones. CHANCE: how often it plays; SWELL: how slowly it comes and goes (0.4 – 14 s); TONE.
-- **TAPE**, on the melody only: WOW (a slow drift), FLUTTER (a fast wobble), AGE (duller, thinner, a hiss); WEAR
-  moves them all and adds saturation and now and then a dropout.
-- **MIX**: the drone's four voices, the tape, the pad, the noise.
+- **TAPE**, on the melody only: WOW (a slow drift, up to about ±45 cents), FLUTTER (a fast wobble), AGE (duller,
+  thinner, a hiss); WEAR moves them all and adds saturation and dropouts. A fresh NYMA starts at WEAR 35.
+- **MIX**: the drone's four voices, the tape, the auto pad, the noise.
 - Each mood has its own **kit**: three instruments (from e-piano, kalimba, glass, bell, marimba, flute, soft lead,
   music box, harp, choir) and three pads (warm, glass, air, strings, dark, choir, hollow, shimmer), made to fit it.
 - In play mode MIDI notes play the instrument too.
@@ -151,7 +151,7 @@ USB-MIDI and TRS MIDI IN (type A), any channel.
 | CC 52–63 | LFO 1, 2, 3: rate, depth, wave, target |
 | CC 48–51 | DRONE SWELL time, depth, fade in, fade out |
 | CC 14 · 80–83 · 9 | transpose · voice mutes 1–4 · grains level |
-| CC 91–94 · 95–98 | MELODY instrument, fit, variation, chance · PAD pad, chance, swell, tone |
+| CC 91–94 · 95–98 | MELODY instrument, fit, variation, chance · AUTO PAD pad, chance, swell, tone |
 | CC 32–35 · 36–38 | TAPE wear, wow, flutter, age · MIX drone, tape, pad |
 | CC 120, 123 | all off |
 
