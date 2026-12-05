@@ -3,7 +3,7 @@
  *   HOME        LEVEL, TONE, PITCH, WAVE, SUB, DETUNE, CROSS FM, NOISE (voice pages: ALGORITHM moves all four)
  *   FX          REVERB (ALGORITHM: SHIMMER), DELAY, DRIVE, FX CHAIN (K1 the order; K2..K4 the mixes in it), GRAINS
  *   LFO         LFO 1, 2, 3: RATE, DEPTH, WAVE, TARGET
- *   ENV         SWELL: the tone opening with PLAY, PLAY's FADE IN / OUT; the composition (nyma_phrase.c): MIX (DRONE,
+ *   ENV         DRONE SWELL: the drone's tone opening with PLAY, its FADE IN / OUT; the composition (nyma_phrase.c): MIX (DRONE,
  *               TAPE, PAD, NOISE), MELODY (INSTRUMENT, FIT, VARIATION, CHANCE), PAD (PAD, CHANCE, SWELL, TONE),
  *               TAPE (WEAR, WOW, FLUTTER, AGE)
  *   EDIT        SETUP: MORPH TIME, TUNING (FREE / SEMITONES / JUST), MIDI CLOCK SYNC, CC OUT (settings);
@@ -75,7 +75,7 @@ static const page_t PAGES[PG_COUNT] = {
     [PG_LFO1] = {"LFO 1", {P_L1RATE, P_L1DEPTH, P_L1WAVE, P_L1DEST}, 0, -1},
     [PG_LFO2] = {"LFO 2", {P_L2RATE, P_L2DEPTH, P_L2WAVE, P_L2DEST}, 0, -1},
     [PG_LFO3] = {"LFO 3", {P_L3RATE, P_L3DEPTH, P_L3WAVE, P_L3DEST}, 0, -1},
-    [PG_SWELL] = {"SWELL", {P_SWTIME, P_SWDEPTH, P_FADEIN, P_FADEOUT}, 0, -1},
+    [PG_SWELL] = {"DRONE SWELL", {P_SWTIME, P_SWDEPTH, P_FADEIN, P_FADEOUT}, 0, -1},
     [PG_MIX] = {"MIX", {P_MDRONE, P_MTAPE, P_MPAD, P_NLVL}, 0, -1},
     [PG_MELODY] = {"MELODY", {P_INSTR, P_FIT, P_VAR, P_MCHANCE}, 0, -1},
     [PG_PAD] = {"PAD", {P_PAD, P_PCHANCE, P_PSWELL, P_PTONE}, 0, -1},
@@ -1017,7 +1017,7 @@ static const char *tiny_label(uint32_t pg, uint32_t i)
         [PG_DELAY] = {"TIME", "FDBK", "MOD", "MIX"}, [PG_DRIVE] = {"TYPE", "DRIVE", "TONE", "MIX"},
         [PG_GRAINS] = {"LEVEL", "IN", "OUT", "KEYS"}, [PG_LFO1] = {"RATE", "DEPTH", "WAVE", "TARGET"},
         [PG_LFO2] = {"RATE", "DEPTH", "WAVE", "TARGET"}, [PG_LFO3] = {"RATE", "DEPTH", "WAVE", "TARGET"},
-        [PG_SWELL] = {"SWELL", "DEPTH", "FADE IN", "OUT"}, [PG_SETUP] = {"MORPH", "TUNING", "SYNC", "CC OUT"},
+        [PG_SWELL] = {"TIME", "DEPTH", "FADE IN", "OUT"}, [PG_SETUP] = {"MORPH", "TUNING", "SYNC", "CC OUT"},
         [PG_AUTO] = {"AUTO", "TIME", "KEY FX", "CHORDS"}, [PG_MIX] = {"DRONE", "TAPE", "PAD", "NOISE"},
         [PG_MELODY] = {"INSTR", "FIT", "VARY", "CHANCE"}, [PG_PAD] = {"PAD", "CHANCE", "SWELL", "TONE"},
         [PG_TAPE] = {"WEAR", "WOW", "FLUTTR", "AGE"}, [PG_REC] = {"INSTR", "WEAR", "TAPE", "DRONE"}};

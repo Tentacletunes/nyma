@@ -10,6 +10,7 @@
 - A TAPE on the melody: WEAR, WOW, FLUTTER, AGE (and saturation, hiss, dropouts).
 - MIX: DRONE, TAPE, PAD, NOISE.
 - Each mood its kit: 3 instruments (of 10) and 3 pads (of 8), balanced against its drone.
+- SWELL is now DRONE SWELL (it shapes the drone's start with PLAY, not the pad).
 - New ENV pages MIX, MELODY, PAD, TAPE; MIDI CCs 91–98, 32–38; the REC light breathes in play mode, lit with a tape in.
 
 ## 1.1

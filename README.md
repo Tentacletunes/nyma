@@ -23,7 +23,7 @@ in a ring) and a noise source (white, pink, brown, wind, crackle, digital). **PL
 drone, fading in and out. The keys do not play notes: each of the 27 is a **granular layer** of the drone that
 fades in while you hold it (or latch it). A big modulated **reverb** (with FREEZE and SHIMMER), a modulated
 **delay** and six **drives**, in any order. Three **LFOs** with 22 targets, **CHORDS** from plain to dissonant,
-**TRANSPOSE**, just-intonation **TUNING**, a **SWELL** that opens the tone with PLAY.
+**TRANSPOSE**, just-intonation **TUNING**, a **DRONE SWELL** that opens the drone's tone with PLAY.
 
 **20 mood presets**, each with its own animated scene that breathes with the sound, **BLANK** to start from zero, 10 user presets, **MORPH**
 between sounds, three **scenes** to glide between, and **AUTO**: an endless player that wanders through the presets
@@ -43,7 +43,7 @@ Five groups of pages, one button each. Every page has four values on **K1–K4**
 | **HOME** | LEVEL · TONE · PITCH · WAVE · SUB · DETUNE · CROSS FM · NOISE |
 | **FX** | REVERB · DELAY · DRIVE · FX CHAIN · GRAINS |
 | **LFO** | LFO 1 · LFO 2 · LFO 3 |
-| **ENV** | SWELL · MIX · MELODY · PAD · TAPE |
+| **ENV** | DRONE SWELL · MIX · MELODY · PAD · TAPE |
 | **EDIT** | SETUP · AUTO |
 | K1–K4 | the page's four values |
 | ALGORITHM | voice pages: all four voices at once (WAVE: all to one wave) · PITCH: **CHORD** · REVERB: **SHIMMER** |
@@ -78,7 +78,7 @@ scenes, the last sound; press SAVE again to erase, any other button keeps everyt
 | FX CHAIN | order (any of 6) | mix of the 1st | 2nd | 3rd effect |
 | GRAINS | level | fade in | fade out | keys: HOLD / LATCH |
 | LFO 1–3 | rate (0.02 – 20 Hz) | depth | wave | target |
-| SWELL | time | depth | PLAY fade in | PLAY fade out |
+| DRONE SWELL | time | depth (the drone starts dark and opens over TIME) | drone fade in (PLAY) | drone fade out |
 | MIX | drone | tape (the melody) | pad | noise |
 | MELODY | instrument (the mood's 1 / 2 / 3) | fit | variation | chance |
 | PAD | off / the mood's pad 1 / 2 / 3 | chance | swell | tone |
@@ -149,7 +149,7 @@ USB-MIDI and TRS MIDI IN (type A), any channel.
 | CC 75–78 | DELAY time, feedback, mod, mix |
 | CC 70–73 · 89 | DRIVE type, drive, tone, mix · FX CHAIN order |
 | CC 52–63 | LFO 1, 2, 3: rate, depth, wave, target |
-| CC 48–51 | SWELL time, depth, fade in, fade out |
+| CC 48–51 | DRONE SWELL time, depth, fade in, fade out |
 | CC 14 · 80–83 · 9 | transpose · voice mutes 1–4 · grains level |
 | CC 91–94 · 95–98 | MELODY instrument, fit, variation, chance · PAD pad, chance, swell, tone |
 | CC 32–35 · 36–38 | TAPE wear, wow, flutter, age · MIX drone, tape, pad |
