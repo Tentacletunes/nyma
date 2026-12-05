@@ -4,6 +4,7 @@
  *
  *   VOICE 1..4: oscillator (WAVE, PITCH, CROSS FM) ─ 2-pole low-pass (TONE, a little resonance) ─ LEVEL ─ pan ┐
  *   NOISE: white / pink / brown / wind / crackle / digital ─ TONE ─ LEVEL x MOTION ─────────────────┼─ PLAY fade
+ *   MIX DRONE on the voices; the TAPE (melody) and the PAD (nyma_phrase.c) join after PLAY's fade ┘
  *                                    ─ + GRAINS (the keys) ─ FX CHAIN (REVERB, DELAY, DRIVE in any order) ─ soft clip ─ MASTER
  * CROSS FM: each oscillator's phase is moved by the next one's output (1 by 2, 2 by 3, 3 by 4, 4 by 1), the raw
  * oscillator before its TONE and LEVEL (a silent voice can still be a modulator). 100 % = an index of 2 pi.
@@ -161,6 +162,8 @@ static int32_t ny_level_q15(int32_t pct) { return pct * pct * 32767 / 10000; }  
 static uint32_t ny_synced(void) { return ny.p[P_SYNC] && ny.spq; }
 #include "nyma_fx.c"
 #include "nyma_grain.c"
+static int32_t ny_base_pitch(uint32_t k);
+#include "nyma_phrase.c"
 
 /* ---------------------------------------------------------------- engine --- */
 static void dsp_init(void)
@@ -182,6 +185,7 @@ static void dsp_init(void)
     st.lfsr = 1u;
     fx_init();
     grain_init();
+    phrase_init();
     ny.gkeys = 0;
 }
 
@@ -420,6 +424,15 @@ static void dsp_render(int32_t *out, uint32_t n)        /* n == NY_BLOCK; out: L
         ninc = ny_pitch_inc(36 * 64 + ny_clamp(ncut, 0, 127 * 256) * 48 / 256);
     }
 
+    /* ---- MIX: DRONE, the four voices' fader ---- */
+    if (ny.p[P_MDRONE] < 100) {
+        int32_t gd = ny_level_q15(ny.p[P_MDRONE]);
+        for (i = 0; i < n; i++) {
+            ny_sum_l[i] = ((ny_sum_l[i] >> 2) * gd) >> 13;
+            ny_sum_r[i] = ((ny_sum_r[i] >> 2) * gd) >> 13;
+        }
+    }
+
     /* ---- the noise, the mix, PLAY, the soft clip, MASTER ---- */
     for (i = 0; i < n; i++) {
         uint32_t r = ny_rand();
@@ -477,6 +490,13 @@ static void dsp_render(int32_t *out, uint32_t n)        /* n == NY_BLOCK; out: L
         a = a0 + (((a1 - a0) * (int32_t)i) >> 5);
         ny_sum_l[i] = (ny_clamp(L, -65535, 65535) * (a >> 1)) >> 14;
         ny_sum_r[i] = (ny_clamp(R, -65535, 65535) * (a >> 1)) >> 14;
+    }
+
+    /* ---- the tape (the melody) and the pad ---- */
+    phrase_run(ny_sum_l, ny_sum_r, n);
+    for (i = 0; i < n; i++) {
+        ny_sum_l[i] = ny_clamp(ny_sum_l[i], -65535, 65535);
+        ny_sum_r[i] = ny_clamp(ny_sum_r[i], -65535, 65535);
     }
 
     /* ---- the keys' grain layers (from the drone, into the effects with it) ---- */

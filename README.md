@@ -18,7 +18,7 @@
 
 ## About
 
-**Version 1.1.** Four free-running drone voices (level, tone, free pitch, seven waves, sub-octave, detune, cross FM
+**Version 2.0.** Four free-running drone voices (level, tone, free pitch, seven waves, sub-octave, detune, cross FM
 in a ring) and a noise source (white, pink, brown, wind, crackle, digital). **PLAY** starts and stops the whole
 drone, fading in and out. The keys do not play notes: each of the 27 is a **granular layer** of the drone that
 fades in while you hold it (or latch it). A big modulated **reverb** (with FREEZE and SHIMMER), a modulated
@@ -29,6 +29,11 @@ fades in while you hold it (or latch it). A big modulated **reverb** (with FREEZ
 between sounds, three **scenes** to glide between, and **AUTO**: an endless player that wanders through the presets
 by itself. The sound is kept over a power-off. MIDI in and out over USB and the TRS jack, clock sync.
 
+**The tape** (new in 2.0): press **REC**, play a few notes, any notes, press **REC** again. NYMA keeps your idea like a
+cassette loop and turns it into an endless piece: it fits the notes to the drone, plays them on one of the mood's
+three instruments through a worn tape, a little different every time, with silences, and a pad that follows the
+melody. Drone + pad + melody + noise: a composition, from a few seconds of playing.
+
 ## Controls
 
 Five groups of pages, one button each. Every page has four values on **K1–K4**; turning one shows it full screen.
@@ -38,7 +43,7 @@ Five groups of pages, one button each. Every page has four values on **K1–K4**
 | **HOME** | LEVEL · TONE · PITCH · WAVE · SUB · DETUNE · CROSS FM · NOISE |
 | **FX** | REVERB · DELAY · DRIVE · FX CHAIN · GRAINS |
 | **LFO** | LFO 1 · LFO 2 · LFO 3 |
-| **ENV** | SWELL |
+| **ENV** | SWELL · MIX · MELODY · PAD · TAPE |
 | **EDIT** | SETUP · AUTO |
 | K1–K4 | the page's four values |
 | ALGORITHM | voice pages: all four voices at once (WAVE: all to one wave) · PITCH: **CHORD** · REVERB: **SHIMMER** |
@@ -49,6 +54,7 @@ Five groups of pages, one button each. Every page has four values on **K1–K4**
 | **SAVE** | a user preset: K1 picks USER 1–10, SAVE again stores, any other button cancels |
 | **SEL · ARP · SEQ** | scenes A · B · C: tap to recall (it morphs) · hold 1 s to store the sound (a bar fills; let go early and nothing happens) |
 | **OCT− / OCT+** | transpose a semitone (both: back to 0) |
+| **REC** | tap: play mode, the keys play the mood's instrument (a cassette on the screen) · tap again: the last phrase is the tape · hold 2 s: erase the tape |
 | **REC** + K1–K4 | mute (turn left) / unmute (right) a voice |
 | **GLO** | tap: CLEAN (the mood animation alone) · hold 1 s: AUTO on / off |
 | Keys | 27 granular layers (HOLD or LATCH on the GRAINS page) |
@@ -73,6 +79,10 @@ scenes, the last sound; press SAVE again to erase, any other button keeps everyt
 | GRAINS | level | fade in | fade out | keys: HOLD / LATCH |
 | LFO 1–3 | rate (0.02 – 20 Hz) | depth | wave | target |
 | SWELL | time | depth | PLAY fade in | PLAY fade out |
+| MIX | drone | tape (the melody) | pad | noise |
+| MELODY | instrument (the mood's 1 / 2 / 3) | fit | variation | chance |
+| PAD | off / the mood's pad 1 / 2 / 3 | chance | swell | tone |
+| TAPE | wear | wow | flutter | age |
 | SETUP | morph time | tuning (free, semitones, just) | MIDI clock sync | CC out |
 | AUTO | on / off | time a preset (1–15 min) | key effects | random chords |
 
@@ -88,6 +98,33 @@ note divisions.
 cloud, fifth, fifth + octave, shimmer, reverse octave, major, minor, sus, minor 7, ninth, tritone, octaves, high
 shimmer, dust, glitch, scatter, bells, sparkle. The grains are made from the last 1.5 s of the drone and go through
 the effects.
+
+**The tape, step by step**
+
+1. Choose a mood (PRESETS) and shape the drone.
+2. Press **REC**: a cassette fills the screen and the keys play the mood's instrument. K1 picks one of its three
+   instruments (K2 WEAR, K3 the tape's level, K4 the drone's). Play freely, as long as you like: nothing is fixed yet.
+3. Press **REC** again: NYMA takes the last phrase you played (the notes since your last pause of 1.5 s, up to 24)
+   and the keys are grains again. With PLAY on it starts at once; a little cassette in the top bar shows a tape is in.
+4. Hold **REC** 2 s to erase the tape. Recording again replaces it. The tape is kept over a power-off.
+
+What NYMA does with it:
+
+- **FIT** tidies the idea: slips out (very short notes, double presses), into a good register above the drone, onto
+  the drone's scale (from 34 %; from 67 % a five-note scale, and the keys themselves can't play a wrong note), the
+  timing evened out (never onto a grid), the last note on a chord tone, held. At 0 your notes stay as played.
+- **VARIATION**: each pass its own version: notes left out, octaves, passing notes, only a half, an echo of the end,
+  a little faster or slower, loose timing.
+- **CHANCE**: after each pass a breath, then the next pass, or a silence for a while.
+- When the drone changes (a preset, a chord, AUTO), the next pass fits the new harmony.
+- **PAD**: four voices on the chord the melody suggests (from the drone's scale), gliding to the next; one chord a
+  pass, two for long ones. CHANCE: how often it plays; SWELL: how slowly it comes and goes (0.4 – 14 s); TONE.
+- **TAPE**, on the melody only: WOW (a slow drift), FLUTTER (a fast wobble), AGE (duller, thinner, a hiss); WEAR
+  moves them all and adds saturation and now and then a dropout.
+- **MIX**: the drone's four voices, the tape, the pad, the noise.
+- Each mood has its own **kit**: three instruments (from e-piano, kalimba, glass, bell, marimba, flute, soft lead,
+  music box, harp, choir) and three pads (warm, glass, air, strings, dark, choir, hollow, shimmer), made to fit it.
+- In play mode MIDI notes play the instrument too.
 
 **AUTO** plays on by itself: every few minutes (AUTO TIME ±20 %) another preset at random gliding in, now and then
 a key layer for 15–40 s, optionally a random chord. Turning it on starts the drone; stopping PLAY pauses it. It
@@ -114,6 +151,8 @@ USB-MIDI and TRS MIDI IN (type A), any channel.
 | CC 52–63 | LFO 1, 2, 3: rate, depth, wave, target |
 | CC 48–51 | SWELL time, depth, fade in, fade out |
 | CC 14 · 80–83 · 9 | transpose · voice mutes 1–4 · grains level |
+| CC 91–94 · 95–98 | MELODY instrument, fit, variation, chance · PAD pad, chance, swell, tone |
+| CC 32–35 · 36–38 | TAPE wear, wow, flutter, age · MIX drone, tape, pad |
 | CC 120, 123 | all off |
 
 With **CC OUT** on (SETUP), turning a knob sends the same CC over USB (channel 1): record automation in a DAW.

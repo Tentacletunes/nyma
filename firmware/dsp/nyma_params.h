@@ -30,6 +30,11 @@ enum {
     P_MOOD,                                  /* the mood (animation) of the sound: the factory preset it came from */
     P_CHORD,                                 /* CHORD (ALGORITHM on PITCH): voices 2..4 at its intervals over voice 1 */
     P_AUTO, P_ATIME, P_AKEYS, P_ACHORD,      /* AUTO (EDIT): the endless player, settings */
+    P_INSTR, P_FIT, P_VAR, P_MCHANCE,        /* MELODY (ENV): the tape's instrument (1 of the mood's 3), how much the
+                                              * idea is corrected, how far each pass strays, how often it plays */
+    P_PAD, P_PCHANCE, P_PSWELL, P_PTONE,     /* PAD (ENV): off / the mood's pad 1..3, how often, its swell, its tone */
+    P_WEAR, P_WOW, P_FLUT, P_AGE,            /* TAPE (ENV): the melody's cassette */
+    P_MDRONE, P_MTAPE, P_MPAD,               /* MIX (ENV): the drone, the tape, the pad (and NOISE's level) */
     P_COUNT
 };
 
@@ -68,6 +73,8 @@ enum {                       /* how a value reads on the screen */
     FMT_ONOFF,               /* 0 OFF, 1 ON */
     FMT_CHORD,               /* names */
     FMT_MIN,                 /* minutes */
+    FMT_INSTR,               /* the mood's instrument 1..3, by name */
+    FMT_PAD,                 /* OFF, the mood's pad 1..3, by name */
 };
 
 typedef struct {
@@ -162,6 +169,21 @@ static const ny_param_t NY_P[P_COUNT] = {
     [P_ATIME] = {"AUTO TIME", "TIME", 1, 15, 5, FMT_MIN, 1},
     [P_AKEYS] = {"AUTO KEY FX", "KEY FX", 0, 100, 30, FMT_PCT, 0},
     [P_ACHORD] = {"AUTO CHORDS", "CHORDS", 0, 1, 0, FMT_ONOFF, 1},
+    [P_INSTR] = {"INSTRUMENT", "INSTR", 0, 2, 0, FMT_INSTR, 1},
+    [P_FIT] = {"FIT", "FIT", 0, 100, 75, FMT_PCT, 0},
+    [P_VAR] = {"VARIATION", "VARY", 0, 100, 40, FMT_PCT, 0},
+    [P_MCHANCE] = {"MELODY CHANCE", "CHANCE", 0, 100, 70, FMT_PCT, 0},
+    [P_PAD] = {"PAD", "PAD", 0, 3, 1, FMT_PAD, 1},
+    [P_PCHANCE] = {"PAD CHANCE", "CHANCE", 0, 100, 60, FMT_PCT, 0},
+    [P_PSWELL] = {"PAD SWELL", "SWELL", 0, 100, 50, FMT_PCT, 0},
+    [P_PTONE] = {"PAD TONE", "TONE", 0, 100, 50, FMT_PCT, 0},
+    [P_WEAR] = {"TAPE WEAR", "WEAR", 0, 100, 25, FMT_PCT, 0},
+    [P_WOW] = {"WOW", "WOW", 0, 100, 20, FMT_PCT, 0},
+    [P_FLUT] = {"FLUTTER", "FLUTTER", 0, 100, 15, FMT_PCT, 0},
+    [P_AGE] = {"TAPE AGE", "AGE", 0, 100, 20, FMT_PCT, 0},
+    [P_MDRONE] = {"DRONE LEVEL", "DRONE", 0, 100, 100, FMT_PCT, 0},
+    [P_MTAPE] = {"TAPE LEVEL", "TAPE", 0, 100, 70, FMT_PCT, 0},
+    [P_MPAD] = {"PAD LEVEL", "PAD", 0, 100, 60, FMT_PCT, 0},
 };
 
 /* CHORD: voices 2, 3, 4 over voice 1, in 1/64 semitone (64 = a semitone), from plain to weird to dissonant */

@@ -8,6 +8,8 @@
  * too: a sector holding v1 records is rewritten as v3 at start-up). An erase stops the audio for ~20 ms: done at
  * start-up (before the audio runs) when the sector is nearly full or holds someone else's data, and otherwise only
  * while the drone is silent. Written 3 s after the last change.
+ * THE TAPE (the same sector): 'N' 'P' 01 n, n notes of 6 bytes (note, velocity, start, length in 10 ms), zeros, the
+ * checksum, 256 bytes: written when an idea is recorded or erased; the last one wins.
  *
  * USER PRESETS AND SCENES (0xF0000 / 0xF1000): 10 user presets and the 3 scenes in one record, written to the two
  * sectors in turn (magic, sequence, np, which slots are used, the values, a checksum): at start-up the valid record
@@ -39,6 +41,51 @@ static uint32_t st_valid(const uint8_t *r)     /* the record's length (v1 128, v
     if (!len || r[0] != 'N' || r[1] != 'Y' || r[2] < 1u || r[2] > (len - 6u) / 2u)
         return 0;
     return st_sum(r, len) == ((uint32_t)r[len - 2u] | (uint32_t)r[len - 1u] << 8) ? len : 0u;
+}
+
+static uint32_t st_is_tape(const uint8_t *r)  /* a tape record (256 bytes, its checksum good) */
+{
+    return r[0] == 'N' && r[1] == 'P' && r[2] == 1u && r[3] <= PH_MAXN &&
+           st_sum(r, ST_REC) == ((uint32_t)r[ST_REC - 2u] | (uint32_t)r[ST_REC - 1u] << 8);
+}
+static void st_load_tape(const uint8_t *r)
+{
+    uint32_t i;
+    ny_phr.n = r[3];
+    for (i = 0; i < ny_phr.n; i++) {
+        const uint8_t *q = r + 4u + 6u * i;
+        ny_phr.e[i].note = q[0];
+        ny_phr.e[i].vel = q[1];
+        ny_phr.e[i].t = (uint16_t)(q[2] | q[3] << 8);
+        ny_phr.e[i].d = (uint16_t)(q[4] | q[5] << 8);
+    }
+}
+static int st_write_tape(void)
+{
+    static uint8_t r[ST_REC];
+    uint32_t i, s;
+    for (i = 0; i < ST_REC; i++)
+        r[i] = 0;
+    r[0] = 'N';
+    r[1] = 'P';
+    r[2] = 1u;
+    r[3] = ny_phr.n;
+    for (i = 0; i < ny_phr.n && i < PH_MAXN; i++) {
+        uint8_t *q = r + 4u + 6u * i;
+        q[0] = ny_phr.e[i].note;
+        q[1] = ny_phr.e[i].vel;
+        q[2] = (uint8_t)ny_phr.e[i].t;
+        q[3] = (uint8_t)(ny_phr.e[i].t >> 8);
+        q[4] = (uint8_t)ny_phr.e[i].d;
+        q[5] = (uint8_t)(ny_phr.e[i].d >> 8);
+    }
+    s = st_sum(r, ST_REC);
+    r[ST_REC - 2u] = (uint8_t)s;
+    r[ST_REC - 1u] = (uint8_t)(s >> 8);
+    if (fl_write(ST_SECT + st_at, r, ST_REC))
+        return -1;
+    st_at += ST_REC;
+    return 0;
 }
 
 static void st_load(const uint8_t *r)
@@ -89,7 +136,7 @@ static void st_erase(void)
 static uint32_t store_boot(void)
 {
     static uint8_t buf[256];
-    uint32_t o, i, f, found = 0, foreign = 0, v1 = 0;
+    uint32_t o, i, f, found = 0, foreign = 0, v1 = 0, tape = 0;
     st_at = ST_END;
     if (!flash_ok)
         return 0;
@@ -102,6 +149,12 @@ static uint32_t store_boot(void)
             if (buf[i] == 0xFFu) {                 /* the end of the records */
                 st_at = o + i;
                 break;
+            }
+            if (i == 0u && st_is_tape(buf)) {      /* (a tape record: always a whole 256) */
+                st_load_tape(buf);
+                tape = 1;
+                i += ST_REC;
+                continue;
             }
             len = st_valid(buf + i);
             if (!len || i + len > 256u) {          /* not ours (or broken): start the sector again */
@@ -118,7 +171,10 @@ static uint32_t store_boot(void)
         st_erase();
         if (found)
             st_write();
+        if (tape && ny_phr.n)
+            st_write_tape();
     }
+    ny_phr_changed = 0;
     return found;
 }
 
@@ -128,17 +184,32 @@ static void store_mark(void)
     st_due = fm1_ms + 3000u;
 }
 
+static uint32_t st_quiet(void) { return !ny.drone && !st.amp && !ph.tail && !ph.pad_env; }   /* nothing sounds */
 static void store_service(void)                /* main loop */
 {
-    if (!st_dirty || (int32_t)(fm1_ms - st_due) < 0 || !flash_ok)
+    uint32_t tape = ny_phr_changed, snd = st_dirty && (int32_t)(fm1_ms - st_due) >= 0;
+    if ((!tape && !snd) || !flash_ok)
         return;
-    if (st_at + ST_REC > ST_END) {             /* full: erase only while nothing sounds (no click in a drone) */
-        if (ny.drone || st.amp)
+    if (st_at + ST_REC > ST_END) {             /* full: erase only while nothing sounds (no click in a drone), then
+                                                * the sound and the tape again */
+        if (!st_quiet())
             return;
         st_erase();
+        st_dirty = 0;
+        st_write();
+        if (ny_phr.n || tape) {
+            ny_phr_changed = 0;
+            st_write_tape();
+        }
+        return;
     }
-    st_dirty = 0;
-    st_write();
+    if (tape) {
+        ny_phr_changed = 0;
+        st_write_tape();
+    } else {
+        st_dirty = 0;
+        st_write();
+    }
 }
 
 /* ---------------------------------------------------------------- user presets and scenes --- */
@@ -278,6 +349,8 @@ static int store_erase_all(void)
     pr_sector = 0;
     st_at = 0;
     st_dirty = 0;
+    ny_phr.n = 0;                              /* (the tape too) */
+    ny_phr_changed = 0;
     for (i = 0; i < P_COUNT; i++)
         ny.p[i] = NY_P[i].def;
     ny_preset_apply(0);

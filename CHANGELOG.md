@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.0
+
+- THE TAPE. REC: the keys play the mood's instrument (a cassette on the screen; K1 instrument, K2 wear, K3 the tape's
+  level, K4 the drone's). REC again: the last phrase played becomes the tape; held 2 s: erased. Kept over a power-off.
+- NYMA turns the idea into an endless piece: FIT (corrected onto the drone's scale, register, timing, ending),
+  VARIATION (each pass different), CHANCE (silences); refitted when the drone changes.
+- A PAD that follows the melody: 4 gliding voices on the chord it suggests (PAD, CHANCE, SWELL, TONE).
+- A TAPE on the melody: WEAR, WOW, FLUTTER, AGE (and saturation, hiss, dropouts).
+- MIX: DRONE, TAPE, PAD, NOISE.
+- Each mood its kit: 3 instruments (of 10) and 3 pads (of 8), balanced against its drone.
+- New ENV pages MIX, MELODY, PAD, TAPE; MIDI CCs 91–98, 32–38; the REC light breathes in play mode, lit with a tape in.
+
 ## 1.1
 
 - BLANK, preset 21: a start from zero. C in four octaves (C2, C3, C4, C5), plain sines at 50 %, tone open, and nothing

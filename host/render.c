@@ -242,6 +242,54 @@ int main(int argc, char **argv)
     set(P_PIT1, NY_PIT_MAX); set(P_CHORD, 1); run(f, 1.0);                       /* (top: clamped) */
     wav_close(f); report("22 chords");
 
+    /* 23: the tape: an idea over ARCTIC SPRING, then over VOID (refitted), 40 s each */
+    {
+        static const uint8_t NT[8] = {69, 72, 76, 74, 72, 69, 67, 69};
+        static const uint16_t TT[8] = {0, 45, 90, 140, 190, 230, 280, 330}, DD[8] = {40, 40, 45, 40, 35, 45, 40, 90};
+        dsp_init(); ny_preset_apply(0); ny.drone = 1; measure = 0; run(NULL, 1.0); measure = 1;
+        snprintf(p, sizeof p, "%s/23_tape.wav", dir); f = wav_open(p);
+        ny_phr.n = 8;
+        for (k = 0; k < 8; k++) { ny_phr.e[k].note = NT[k]; ny_phr.e[k].vel = 100; ny_phr.e[k].t = TT[k]; ny_phr.e[k].d = DD[k]; }
+        run(f, 40.0); report("23 tape over ARCTIC");
+        ny_preset_apply(19); run(f, 40.0); wav_close(f); report("23 tape over VOID");
+    }
+    /* 24: REC: rehearsal, a few notes played (one wrong, one slip), REC again: the idea, then 25 s of it */
+    {
+        static const uint8_t NT[6] = {60, 62, 61, 67, 65, 64};
+        dsp_init(); ny_preset_apply(14); ny.drone = 1; measure = 0; run(NULL, 1.0); measure = 1;
+        snprintf(p, sizeof p, "%s/24_rec.wav", dir); f = wav_open(p);
+        phrase_send(PE_REHEARSE, 0, 0); run(f, 0.5);
+        for (k = 0; k < 6; k++) { phrase_send(PE_ON, NT[k], 90); run(f, k == 2 ? 0.02 : 0.35); phrase_send(PE_OFF, NT[k], 0); run(f, 0.15); }
+        run(f, 2.5);                                                   /* a pause: the next notes are the idea */
+        for (k = 0; k < 6; k++) { phrase_send(PE_ON, NT[5 - k], 90); run(f, 0.3); phrase_send(PE_OFF, NT[5 - k], 0); run(f, 0.1); }
+        phrase_send(PE_COMMIT, 0, 0); run(f, 25.0); wav_close(f);
+        printf("24 the idea: %u notes (6 expected) first %u last %u\n", ny_phr.n, ny_phr.n ? ny_phr.e[0].note : 0, ny_phr.n ? ny_phr.e[ny_phr.n - 1].note : 0);
+        report("24 rec, then the tape");
+        phrase_send(PE_ERASE, 0, 0); run(NULL, 3.0); printf("24 erased: %u notes\n", ny_phr.n);
+    }
+    /* 25: every mood's kit: its 3 instruments and 3 pads, 4 s each */
+    {
+        static const uint8_t NT[5] = {64, 67, 71, 69, 72};
+        for (k = 0; k < (int)NY_NPRESET; k++) {
+            int j;
+            char nm[64];
+            dsp_init(); ny_preset_apply((uint32_t)k); ny.drone = 1; measure = 0; run(NULL, 0.5); measure = 1;
+            ny_phr.n = 5;
+            for (j = 0; j < 5; j++) { ny_phr.e[j].note = NT[j]; ny_phr.e[j].vel = 110; ny_phr.e[j].t = (uint16_t)(j * 50); ny_phr.e[j].d = 45; }
+            set(P_MCHANCE, 100); set(P_PCHANCE, 100); set(P_VAR, 0);
+            for (j = 0; j < 3; j++) { set(P_INSTR, j); set(P_PAD, j + 1); run(NULL, 4.0); }
+            snprintf(nm, sizeof nm, "25 %2d kit", k + 1); report(nm);
+        }
+    }
+    /* 26: everything at its limit: a worn tape, all faders up, the drone down, a fast pad, max variation */
+    dsp_init(); ny_preset_apply(15); ny.drone = 1;
+    snprintf(p, sizeof p, "%s/26_limits.wav", dir); f = wav_open(p);
+    ny_phr.n = 24;
+    for (k = 0; k < 24; k++) { ny_phr.e[k].note = (uint8_t)(48 + (k * 7) % 40); ny_phr.e[k].vel = 127; ny_phr.e[k].t = (uint16_t)(k * 12); ny_phr.e[k].d = 30; }
+    set(P_WEAR, 100); set(P_WOW, 100); set(P_FLUT, 100); set(P_AGE, 100); set(P_MTAPE, 100); set(P_MPAD, 100);
+    set(P_MDRONE, 0); set(P_PSWELL, 0); set(P_VAR, 100); set(P_MCHANCE, 100); set(P_PCHANCE, 100); set(P_FIT, 0);
+    run(f, 20.0); set(P_FIT, 100); set(P_MDRONE, 100); run(f, 20.0); wav_close(f); report("26 limits");
+
     /* 7: fuzz: random parameters every 50 ms for 60 s, PLAY toggled now and then */
     start();
     srand(1);
@@ -252,5 +300,24 @@ int main(int argc, char **argv)
         run(NULL, 0.05);
     }
     report("07 fuzz 60 s");
+    /* 27: fuzz with a tape in and rehearsals now and then */
+    start();
+    srand(2);
+    ny_phr.n = 6;
+    for (k = 0; k < 6; k++) { ny_phr.e[k].note = (uint8_t)(55 + k * 3); ny_phr.e[k].vel = 90; ny_phr.e[k].t = (uint16_t)(k * 30); ny_phr.e[k].d = 25; }
+    for (i = 0; i < 1200; i++) {
+        k = rand() % P_COUNT;
+        ny.p[k] = (int16_t)(NY_P[k].min + rand() % (NY_P[k].max - NY_P[k].min + 1));
+        if (rand() % 40 == 0) ny.drone ^= 1;
+        switch (rand() % 60) {
+        case 0: phrase_send(PE_REHEARSE, 0, 0); break;
+        case 1: phrase_send(PE_COMMIT, 0, 0); break;
+        case 2: phrase_send(PE_ON, (uint32_t)(36 + rand() % 60), (uint32_t)(rand() % 128)); break;
+        case 3: phrase_send(PE_OFF, (uint32_t)(36 + rand() % 60), 0); break;
+        case 4: if (rand() % 10 == 0) phrase_send(PE_ERASE, 0, 0); break;
+        }
+        run(NULL, 0.05);
+    }
+    report("27 fuzz with the tape 60 s");
     return 0;
 }

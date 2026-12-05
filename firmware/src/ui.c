@@ -3,7 +3,9 @@
  *   HOME        LEVEL, TONE, PITCH, WAVE, SUB, DETUNE, CROSS FM, NOISE (voice pages: ALGORITHM moves all four)
  *   FX          REVERB (ALGORITHM: SHIMMER), DELAY, DRIVE, FX CHAIN (K1 the order; K2..K4 the mixes in it), GRAINS
  *   LFO         LFO 1, 2, 3: RATE, DEPTH, WAVE, TARGET
- *   ENV         SWELL: the tone opening with PLAY, PLAY's FADE IN / OUT
+ *   ENV         SWELL: the tone opening with PLAY, PLAY's FADE IN / OUT; the composition (nyma_phrase.c): MIX (DRONE,
+ *               TAPE, PAD, NOISE), MELODY (INSTRUMENT, FIT, VARIATION, CHANCE), PAD (PAD, CHANCE, SWELL, TONE),
+ *               TAPE (WEAR, WOW, FLUTTER, AGE)
  *   EDIT        SETUP: MORPH TIME, TUNING (FREE / SEMITONES / JUST), MIDI CLOCK SYNC, CC OUT (settings);
  *               AUTO: the endless player (on / off, time a preset, key effects now and then, random chords)
  *   PITCH       ALGORITHM: CHORD (PRESET, then plain to weird to dissonant); voice 1 the root
@@ -12,6 +14,8 @@
  *   SAVE        a user preset: K1 (or PRESETS) the slot, SAVE again stores, any other button cancels
  *   SEL ARP SEQ scenes A B C: a tap recalls (MORPH), held 1 s stores the sound
  *   OCT- OCT+   TRANSPOSE a semitone; both: 0
+ *   REC         tap: the keys play the mood's instrument (a cassette on the screen; K1..K4 INSTRUMENT, WEAR, TAPE,
+ *               DRONE); tap again: the last phrase played is the tape, the keys are grains again; held 2 s: the tape erased
  *   REC + K1..K4  mute (left) / unmute (right) a voice
  *   PLAY        the drone on / off          GLO   tap: CLEAN (the mood alone); held 1 s: AUTO on / off
  *   KEYS        granular layers (HOLD or LATCH, GRAINS page); MIDI notes F3..G5 too
@@ -33,13 +37,14 @@
 enum { PG_LEVEL, PG_TONE, PG_PITCH, PG_WAVE, PG_SUB, PG_DET, PG_FM, PG_NOISE,   /* the voice pages (HOME) */
        PG_REVERB, PG_DELAY, PG_DRIVE, PG_CHAIN, PG_GRAINS,                     /* the effects (FX) */
        PG_LFO1, PG_LFO2, PG_LFO3,                                              /* the LFOs (LFO) */
-       PG_SWELL,                                                               /* ENV */
+       PG_SWELL, PG_MIX, PG_MELODY, PG_PAD, PG_TAPE,                           /* ENV */
        PG_SETUP, PG_AUTO,                                                      /* EDIT */
+       PG_REC,                                                                 /* (REC's play mode: on no button) */
        PG_COUNT };
 #define PG_NVOICE PG_REVERB
 /* the groups of pages, one button each: HOME, FX, LFO, ENV, EDIT */
 enum { GP_VOICE, GP_FX, GP_LFO, GP_ENV, GP_SETUP, GP_N };
-static const uint8_t GP_FIRST[GP_N + 1] = {0, PG_REVERB, PG_LFO1, PG_SWELL, PG_SETUP, PG_COUNT};
+static const uint8_t GP_FIRST[GP_N + 1] = {0, PG_REVERB, PG_LFO1, PG_SWELL, PG_SETUP, PG_REC};
 static uint32_t pg_group(uint32_t p)
 {
     uint32_t g = 0;
@@ -71,8 +76,13 @@ static const page_t PAGES[PG_COUNT] = {
     [PG_LFO2] = {"LFO 2", {P_L2RATE, P_L2DEPTH, P_L2WAVE, P_L2DEST}, 0, -1},
     [PG_LFO3] = {"LFO 3", {P_L3RATE, P_L3DEPTH, P_L3WAVE, P_L3DEST}, 0, -1},
     [PG_SWELL] = {"SWELL", {P_SWTIME, P_SWDEPTH, P_FADEIN, P_FADEOUT}, 0, -1},
+    [PG_MIX] = {"MIX", {P_MDRONE, P_MTAPE, P_MPAD, P_NLVL}, 0, -1},
+    [PG_MELODY] = {"MELODY", {P_INSTR, P_FIT, P_VAR, P_MCHANCE}, 0, -1},
+    [PG_PAD] = {"PAD", {P_PAD, P_PCHANCE, P_PSWELL, P_PTONE}, 0, -1},
+    [PG_TAPE] = {"TAPE", {P_WEAR, P_WOW, P_FLUT, P_AGE}, 0, -1},
     [PG_SETUP] = {"SETUP", {P_MORPH, P_SNAP, P_SYNC, P_CCOUT}, 0, -1},
     [PG_AUTO] = {"AUTO", {P_AUTO, P_ATIME, P_AKEYS, P_ACHORD}, 0, -1},
+    [PG_REC] = {"CASSETTE", {P_INSTR, P_WEAR, P_MTAPE, P_MDRONE}, 0, -1},
 };
 /* the parameter on knob i (0..3) of page pg: FX CHAIN's K2..K4 are the mixes of its effects in order */
 static int32_t slot_of(uint32_t pg, uint32_t i)
@@ -127,7 +137,11 @@ static struct {
     uint32_t au_on_ms;                    /* AUTO: when it came on (its sign bright for 2.5 s) */
     uint8_t live;                         /* the main loop runs: the keys are read */
     int32_t wave_gain;                    /* waveform display gain, Q8 */
+    uint8_t rehearse;                     /* REC: the keys play the instrument */
+    uint8_t rec_used;                     /* REC held: a knob turned (a mute, not a tap or an erase) */
+    uint32_t rec_down;                    /* REC: when pressed (0: not held) */
 } ui;
+static uint32_t vpage(void) { return ui.rehearse ? PG_REC : ui.page; }   /* the page the knobs and the bottom bar are on */
 
 static char *put_u(char *b, uint32_t v);
 static char *put_s(char *b, const char *s);
@@ -145,7 +159,8 @@ static void say(const char *a, const char *b, uint32_t hot)   /* a line over the
 static const uint8_t CCMAP[][3] = {      /* first CC, first parameter, how many */
     {20, P_LVL1, 12}, {102, P_WAV1, 4}, {106, P_NTYPE, 4}, {110, P_FM1, 4}, {70, P_XTYPE, 4}, {75, P_DTIME, 4},
     {85, P_RSIZE, 4}, {89, P_ORDER, 1}, {90, P_RSHIM, 1}, {40, P_SUB1, 4}, {44, P_DET1, 4}, {48, P_SWTIME, 4},
-    {52, P_L1RATE, 12}, {14, P_TRANS, 1}, {80, P_MUTE1, 4}, {9, P_GLVL, 1}};
+    {52, P_L1RATE, 12}, {14, P_TRANS, 1}, {80, P_MUTE1, 4}, {9, P_GLVL, 1},
+    {91, P_INSTR, 4}, {95, P_PAD, 4}, {32, P_WEAR, 4}, {36, P_MDRONE, 3}};
 static int32_t cc_param(uint32_t cc)
 {
     uint32_t i;
@@ -381,6 +396,50 @@ static void button(uint32_t b)
         break;
     case BT_GLO: ui.glo_down = stamp(fm1_ms); break;   /* tap: CLEAN; held 1 s: AUTO (glo_poll) */
     case BT_PLAY: ny.drone ^= 1u; break;
+    case BT_REC: ui.rec_down = stamp(fm1_ms); ui.rec_used = 0; break;   /* tap / hold / + a knob: rec_poll */
+    }
+}
+
+/* REC: a tap, the keys play the instrument (or, again, the last phrase becomes the tape); held 2 s, the tape erased
+ * (a bar fills from 0.4 s; let go before: nothing); a knob turned while held is a voice mute, nothing else */
+static void rec_poll(uint32_t rel)
+{
+    uint32_t t;
+    if (!ui.rec_down)
+        return;
+    t = fm1_ms - ui.rec_down;
+    if (((rel >> BT_REC) & 1u) || !((fm1_in.buttons >> BT_REC) & 1u)) {   /* let go */
+        ui.rec_down = 0;
+        if (ui.rec_used)
+            return;
+        if (t < 400u) {
+            ui.full = 1;
+            if (!ui.rehearse) {
+                ui.rehearse = 1;
+                phrase_send(PE_REHEARSE, 0, 0);
+                ui.msg_ms = 0;
+            } else {
+                ui.rehearse = 0;
+                phrase_send(PE_COMMIT, 0, 0);
+                say("ON TAPE", "", 1);
+            }
+        } else {
+            say("TAPE", "  -", 0);
+        }
+        return;
+    }
+    if (ui.rec_used || t < 400u)
+        return;
+    if (t >= 2000u) {
+        ui.rec_down = 0;
+        ui.rehearse = 0;
+        ui.full = 1;
+        phrase_send(PE_ERASE, 0, 0);
+        say("TAPE ERASED", "", 1);
+    } else {
+        static const char *const BAR[5] = {"  .    ", "  ..   ", "  ...  ", "  .... ", "  ....."};
+        uint32_t k = (t - 400u) * 5u / 1600u;
+        say("ERASE TAPE", BAR[k > 4u ? 4u : k], 0);
     }
 }
 
@@ -543,6 +602,10 @@ static void key_down(uint32_t k)
     char t[20];
     if (k >= GR_KEYS)
         return;
+    if (ui.rehearse) {                             /* REC: the instrument */
+        phrase_send(PE_ON, 53u + k, 100u);
+        return;
+    }
     if (ny.p[P_GLATCH])
         ny.gkeys ^= 1u << k;
     else
@@ -552,6 +615,10 @@ static void key_down(uint32_t k)
 }
 static void key_up(uint32_t k)
 {
+    if (ui.rehearse && k < GR_KEYS) {
+        phrase_send(PE_OFF, 53u + k, 0);
+        return;
+    }
     if (k < GR_KEYS && !ny.p[P_GLATCH])
         ny.gkeys &= ~(1u << k);
 }
@@ -611,6 +678,10 @@ static void midi_poll(void)
                 preset_load(pl_entry(d1));
             continue;
         }
+        if (ui.rehearse && (st == 0x90u || st == 0x80u)) {   /* REC: any note plays the instrument */
+            phrase_send(st == 0x90u && d2 ? PE_ON : PE_OFF, d1, d2);
+            continue;
+        }
         if (st == 0x90u && d2 && d1 >= 53u) {      /* notes F3 .. G5: the keys' layers */
             key_down(d1 - 53u);
             continue;
@@ -648,6 +719,7 @@ static void ui_poll(void)                      /* buttons, knobs, MIDI: often, a
             button(i);
     scenes_poll(rel);
     glo_poll(rel);
+    rec_poll(rel);
     auto_poll();
     if (ny.spq && fm1_ms - ui.ck_last > 600u) {    /* the clock stopped: free running again */
         ny.spq = 0;
@@ -668,7 +740,7 @@ static void ui_poll(void)                      /* buttons, knobs, MIDI: often, a
         }
         if (i == EN_SELECT) {                      /* SELECT: the pages, one a click */
             int32_t n = (int32_t)ui.page + (s > 0 ? 1 : -1);
-            page_go((uint32_t)(n < 0 ? 0 : n >= PG_COUNT ? PG_COUNT - 1 : n));
+            page_go((uint32_t)(n < 0 ? 0 : n >= PG_REC ? PG_REC - 1 : n));
             continue;
         }
         if (i == EN_PRESETS) {                     /* the presets, one a click, loaded as they come */
@@ -678,6 +750,7 @@ static void ui_poll(void)                      /* buttons, knobs, MIDI: often, a
         dt = now - ui.enc_ms[i];
         ui.enc_ms[i] = now;
         if (rec && i >= EN_K1 && i < EN_K1 + 4) {  /* REC held: K1..K4 mute (left) or unmute (right) a voice */
+            ui.rec_used = 1;
             pi = P_MUTE1 + (int32_t)(i - EN_K1);
             param_set(pi, s < 0);
             show(pi);
@@ -701,7 +774,7 @@ static void ui_poll(void)                      /* buttons, knobs, MIDI: often, a
             }
             continue;
         }
-        pi = slot_of(ui.page, i - EN_K1);
+        pi = slot_of(vpage(), i - EN_K1);
         if (pi >= P_PIT2 && pi <= P_PIT4 && ny.p[P_CHORD]) {   /* a CHORD: its notes become the voices' tuning */
             for (k = 1; k < 4; k++)
                 param_set(P_PIT1 + k, ny_base_pitch((uint32_t)k) / (64 / NY_PIT_UNIT));
@@ -754,7 +827,7 @@ static void ui_leds(void)
         case BT_SEQ: m = pr_used(NY_SCENE0 + 2u) ? LED_ON : LED_DIM; break;
         case BT_OCTDN: m = ny.p[P_TRANS] < 0 ? LED_ON : LED_DIM; break;
         case BT_OCTUP: m = ny.p[P_TRANS] > 0 ? LED_ON : LED_DIM; break;
-        case BT_REC: m = ny.p[P_MUTE1] | ny.p[P_MUTE2] | ny.p[P_MUTE3] | ny.p[P_MUTE4] ? LED_ON : LED_DIM; break;
+        case BT_REC: m = ui.rehearse ? LED_BREATH : ny_phr.n || ny.p[P_MUTE1] | ny.p[P_MUTE2] | ny.p[P_MUTE3] | ny.p[P_MUTE4] ? LED_ON : LED_DIM; break;
         case BT_PLAY: m = ny.drone ? LED_ON : LED_BREATH; break;
         case BT_GLO: m = ui.perf ? LED_ON : LED_DIM; break;
         }
@@ -887,6 +960,8 @@ static void value_text_v(int32_t pi, int32_t v, char *num, char *unit, uint32_t 
     }
     case FMT_LWAVE: put_s(num, brief ? NY_LWAVE_BRIEF[v] : NY_LWAVE_NAME[v]); break;
     case FMT_LDEST: put_s(num, brief ? NY_LDEST_BRIEF[v] : NY_LDEST_NAME[v]); break;
+    case FMT_INSTR: put_s(num, brief ? ph_instr(v)->brief : ph_instr(v)->name); break;
+    case FMT_PAD: put_s(num, !v ? "OFF" : brief ? ph_pad(v - 1)->brief : ph_pad(v - 1)->name); break;
     case FMT_XTYPE: put_s(num, brief ? NY_XTYPE_BRIEF[v] : NY_XTYPE_NAME[v]); break;
     case FMT_ORDER: {                              /* "DRV > DLY > REV"; brief "4/6" */
         uint32_t k;
@@ -943,7 +1018,9 @@ static const char *tiny_label(uint32_t pg, uint32_t i)
         [PG_GRAINS] = {"LEVEL", "IN", "OUT", "KEYS"}, [PG_LFO1] = {"RATE", "DEPTH", "WAVE", "TARGET"},
         [PG_LFO2] = {"RATE", "DEPTH", "WAVE", "TARGET"}, [PG_LFO3] = {"RATE", "DEPTH", "WAVE", "TARGET"},
         [PG_SWELL] = {"SWELL", "DEPTH", "FADE IN", "OUT"}, [PG_SETUP] = {"MORPH", "TUNING", "SYNC", "CC OUT"},
-        [PG_AUTO] = {"AUTO", "TIME", "KEY FX", "CHORDS"}};
+        [PG_AUTO] = {"AUTO", "TIME", "KEY FX", "CHORDS"}, [PG_MIX] = {"DRONE", "TAPE", "PAD", "NOISE"},
+        [PG_MELODY] = {"INSTR", "FIT", "VARY", "CHANCE"}, [PG_PAD] = {"PAD", "CHANCE", "SWELL", "TONE"},
+        [PG_TAPE] = {"WEAR", "WOW", "FLUTTR", "AGE"}, [PG_REC] = {"INSTR", "WEAR", "TAPE", "DRONE"}};
     if (PAGES[pg].voices)
         return V[i];
     if (pg == PG_CHAIN)
@@ -954,6 +1031,50 @@ static const char *tiny_label(uint32_t pg, uint32_t i)
 static int32_t text_mid(int32_t y, const ny_font_t *f, const char *t, uint16_t c)   /* centred */
 {
     return gfx_text((240 - gfx_text_w(f, t)) / 2, y, f, t, c);
+}
+
+/* a cassette, w x h around (cx, cy), line art; its reels turned to rot (0..1023); label: on its label (or none) */
+static void draw_cassette(int32_t cx, int32_t cy, int32_t w, int32_t h, uint32_t rot, const char *label, uint16_t c,
+                          uint32_t a)
+{
+    int32_t x0 = cx - w / 2, x1 = cx + w / 2, y0 = cy - h / 2, y1 = cy + h / 2, r = h / 7 + 1, k, rx = w / 6;
+    int32_t cr = w / 24 + 1;                     /* the corners, cut */
+    gfx_aline(x0 + cr, y0, x1 - cr, y0, c, a); gfx_aline(x0 + cr, y1, x1 - cr, y1, c, a);
+    gfx_aline(x0, y0 + cr, x0, y1 - cr, c, a); gfx_aline(x1, y0 + cr, x1, y1 - cr, c, a);
+    gfx_aline(x0, y0 + cr, x0 + cr, y0, c, a); gfx_aline(x1 - cr, y0, x1, y0 + cr, c, a);
+    gfx_aline(x0, y1 - cr, x0 + cr, y1, c, a); gfx_aline(x1 - cr, y1, x1, y1 - cr, c, a);
+    if (w >= 60) {                               /* the label, the window, the head opening, the screws */
+        int32_t ly0 = y0 + h / 10, ly1 = cy - h / 8, wy0 = cy - h / 12, wy1 = cy + h / 4;
+        gfx_aline(x0 + w / 14, ly0, x1 - w / 14, ly0, c, a / 2u); gfx_aline(x0 + w / 14, ly1, x1 - w / 14, ly1, c, a / 2u);
+        gfx_aline(x0 + w / 14, ly0, x0 + w / 14, ly1, c, a / 2u); gfx_aline(x1 - w / 14, ly0, x1 - w / 14, ly1, c, a / 2u);
+        if (label)
+            gfx_text(cx - gfx_text_w(&F_LABEL, label) / 2, (ly0 + ly1) / 2 - 6, &F_LABEL, label, C_INK);
+        gfx_aline(cx - w / 4, wy0, cx + w / 4, wy0, C_RULE, 15u); gfx_aline(cx - w / 4, wy1, cx + w / 4, wy1, C_RULE, 15u);
+        gfx_aline(cx - w / 4, wy0, cx - w / 4, wy1, C_RULE, 15u); gfx_aline(cx + w / 4, wy0, cx + w / 4, wy1, C_RULE, 15u);
+        gfx_aline(x0 + w / 5, y1, x0 + w / 5 + h / 8, y1 - h / 7, c, a / 2u);
+        gfx_aline(x1 - w / 5, y1, x1 - w / 5 - h / 8, y1 - h / 7, c, a / 2u);
+        gfx_aline(x0 + w / 5 + h / 8, y1 - h / 7, x1 - w / 5 - h / 8, y1 - h / 7, c, a / 2u);
+        gfx_fill(x0 + 4, y0 + 4, 2, 2, c); gfx_fill(x1 - 5, y0 + 4, 2, 2, c);
+        gfx_fill(x0 + 4, y1 - 5, 2, 2, c); gfx_fill(x1 - 5, y1 - 5, 2, 2, c);
+        cy = (wy0 + wy1) / 2;
+        gfx_aline(cx - rx, cy + r, cx + rx, cy + r, C_DIM, 10u);   /* the tape between the reels */
+    } else {
+        cy += h / 12;
+    }
+    for (k = -1; k <= 1; k += 2) {               /* the two reels, their spokes turning */
+        int32_t rcx = cx + k * rx, j;
+        gfx_ellipse(rcx, cy, r, r, 0, 32, c, a);
+        if (w >= 60)
+            gfx_ellipse(rcx, cy, r / 3 + 1, r / 3 + 1, 0, 32, c, a / 2u);
+        for (j = 0; j < 3; j++) {
+            uint32_t an = rot + (uint32_t)j * 341u;
+            int32_t dx = (NY_SINE[(an + 256u) & 1023u] * (r - 1)) >> 15, dy = (NY_SINE[an & 1023u] * (r - 1)) >> 15;
+            if (w >= 60)
+                gfx_aline(rcx + dx / 3, cy - dy / 3, rcx + dx, cy - dy, c, a);
+            else
+                gfx_pix(rcx + dx / 2, cy - dy / 2, c, a);
+        }
+    }
 }
 
 static void draw_top(void)
@@ -967,6 +1088,10 @@ static void draw_top(void)
         gfx_fill(x, 13, 1, 6, C_DIM); gfx_fill(x + 5, 13, 1, 6, C_DIM);
     }
     int32_t xa = x + 6;
+    if (ny_phr.n) {                                /* a tape in: a little cassette, its reels turning as it plays */
+        draw_cassette(xa + 14, 15, 16, 10, ph.playing ? (fm1_ms / 120u % 6u) * 57u : 0u, 0, ph.playing ? C_ACC : C_DIM, 15u);
+        xa += 22;
+    }
     {
         char nb[16];
         const char *nm = preset_name(ny.p[P_PRESET], nb);
@@ -986,19 +1111,23 @@ static void draw_top(void)
 
 static void draw_bottom(void)
 {
-    uint32_t i;
+    uint32_t i, pg = vpage();
     char n[8], *q;
-    int32_t tw = gfx_text_w(&F_LABEL, PAGES[ui.page].tag), nw;
-    q = put_u(n, ui.page - GP_FIRST[pg_group(ui.page)] + 1u);   /* the page, on the rule: "LEVEL --- 1/6" */
-    *q++ = '/';
-    put_u(q, (uint32_t)(GP_FIRST[pg_group(ui.page) + 1u] - GP_FIRST[pg_group(ui.page)]));
+    int32_t tw = gfx_text_w(&F_LABEL, PAGES[pg].tag), nw;
+    if (pg == PG_REC) {                            /* (REC's play mode: no group) */
+        put_s(n, "REC");
+    } else {
+        q = put_u(n, pg - GP_FIRST[pg_group(pg)] + 1u);   /* the page, on the rule: "LEVEL --- 1/6" */
+        *q++ = '/';
+        put_u(q, (uint32_t)(GP_FIRST[pg_group(pg) + 1u] - GP_FIRST[pg_group(pg)]));
+    }
     nw = gfx_text_w(&F_LABEL, n);
-    gfx_text(12, Y_BOT + 1, &F_LABEL, PAGES[ui.page].tag, C_ACC);
-    if (PAGES[ui.page].alg >= 0) {                 /* the page's fifth value (ALGORITHM), on the rule: "SHIMMER 30%" */
+    gfx_text(12, Y_BOT + 1, &F_LABEL, PAGES[pg].tag, C_ACC);
+    if (PAGES[pg].alg >= 0) {                 /* the page's fifth value (ALGORITHM), on the rule: "SHIMMER 30%" */
         char an[16], au[8], at[40];
         int32_t aw;
-        value_text(PAGES[ui.page].alg, an, au, 1);
-        put_s(put_s(put_s(put_s(at, NY_P[PAGES[ui.page].alg].brief), " "), an), au);
+        value_text(PAGES[pg].alg, an, au, 1);
+        put_s(put_s(put_s(put_s(at, NY_P[PAGES[pg].alg].brief), " "), an), au);
         aw = gfx_text_w(&F_LABEL, at);
         gfx_text(228 - nw - 10 - aw, Y_BOT + 1, &F_LABEL, at, C_DIM);
         nw += aw + 10;
@@ -1007,9 +1136,9 @@ static void draw_bottom(void)
     gfx_text(228 - (gfx_text_w(&F_LABEL, n)), Y_BOT + 1, &F_LABEL, n, C_DIM);
     for (i = 0; i < 4u; i++) {
         char num[16], unit[8];
-        int32_t pi = slot_of(ui.page, i), x = 12 + (int32_t)i * 56;
+        int32_t pi = slot_of(pg, i), x = 12 + (int32_t)i * 56;
         value_text(pi, num, unit, 1);
-        gfx_text(x, Y_BOT + 15, &F_LABEL, tiny_label(ui.page, i), C_DIM);
+        gfx_text(x, Y_BOT + 15, &F_LABEL, tiny_label(pg, i), C_DIM);
         x = gfx_text(x, Y_BOT + 28, &F_LABEL, num, C_INK);
         gfx_text(x + 1, Y_BOT + 28, &F_LABEL, unit[0] == ' ' ? unit + 1 : unit, C_DIM);
     }
@@ -1023,9 +1152,23 @@ static void draw_mood(int32_t y0, int32_t y1)
         gfx_fade(y0, y1, ui.trail, C_BG);
     else
         gfx_fill(0, y0, 240, y1 - y0, C_BG);
-    gfx_amul = (uint32_t)ui.vbright;
-    scene_draw((uint32_t)ny.p[P_MOOD], y0, y1, (int32_t)(ui.vt & 0xFFFFFFu), ui.lvl + ui.kick);
-    gfx_amul = 256;
+    if (ui.rehearse) {                             /* REC: the cassette; the reels turn while a note sounds */
+        static uint32_t rot;
+        uint32_t k2, sounding = 0;
+        for (k2 = 0; k2 < PH_MV; k2++)
+            sounding |= ph.mv[k2].stage;
+        rot += sounding ? 24u : 6u;
+        gfx_fill(0, y0, 240, y1 - y0, C_BG);
+        draw_cassette(120, (y0 + y1) / 2 - 6, 176, 104, rot, ph_instr(ny.p[P_INSTR])->name, C_INK, 13u);
+        if ((now / 500u) & 1u)
+            gfx_fill(28, y0 + 10, 7, 7, C_ACC);
+        gfx_text(40, y0 + 7, &F_LABEL, "REC", C_ACC);
+        text_mid(y1 - 26, &F_LABEL, "PLAY YOUR IDEA    REC: DONE", C_DIM);
+    } else {
+        gfx_amul = (uint32_t)ui.vbright;
+        scene_draw((uint32_t)ny.p[P_MOOD], y0, y1, (int32_t)(ui.vt & 0xFFFFFFu), ui.lvl + ui.kick);
+        gfx_amul = 256;
+    }
     if (now < ui.pr_ms) {
         char t[16], nb[16], *q = t;
         const char *nm = preset_name(ny.p[P_PRESET], nb);
@@ -1232,16 +1375,18 @@ static void band_sig(uint32_t b, char *s)
 {
     char *p = s, num[16], unit[8];
     int32_t i;
-    *p++ = (char)('A' + ui.page);
+    *p++ = (char)('A' + vpage());
     *p++ = (char)('0' + ui.perf);
     if (b == 0) {                                  /* the top */
         *p++ = (char)('0' + ny.drone);
         *p++ = (char)('0' + ny.p[P_AUTO]);
         *p++ = (char)('a' + ny.p[P_PRESET]);
         *p++ = (char)('0' + ui.pr_edited);
+        *p++ = (char)('0' + (ny_phr.n > 0) + 2 * ph.playing);
+        *p++ = (char)('0' + (ph.playing ? (fm1_ms / 120u) % 6u : 0u));   /* (the little cassette's reels turning) */
     } else if (b == 1) {                           /* the bottom */
         for (i = 0; i < 4; i++) {
-            value_text(slot_of(ui.page, (uint32_t)i), num, unit, 1);
+            value_text(slot_of(vpage(), (uint32_t)i), num, unit, 1);
             p = put_s(p, num);
             *p++ = '|';
         }
