@@ -33,8 +33,10 @@ One slot. Recording again replaces it. Kept in flash ('NP' records in the sound 
 
 - Instruments: 2-operator FM (ratio, index from strike to hold, ADSR, breath, vibrato, octave), 3 voices.
 - Pads: 2 oscillators a voice (waves, detune, octave), 2-pole low-pass, chorus wobble; 4 voices panned.
-- Tape (melody only): wow and flutter through a 1024-sample delay, saturation, AGE (low-pass, high-pass, hiss),
-  dropouts; WEAR adds to WOW, FLUTTER and AGE and drives saturation and dropouts. Wow up to about +-45 cents,
+- Tape (melody only): through a 1024-sample delay WOW (a 2.5 - 4 Hz random waver, smoothed twice, over a ~3 s drift),
+  FLUTTER (6.7 Hz) and failures (a ~50 cent sag, WEAR > 30); saturation; AGE (a 2-pole low-pass from ~16 kHz to ~900 Hz,
+  a ~120 Hz head bump, a 40 Hz high-pass, hiss through the tone); dropouts; the tape starting (from 1/4 speed, ~0.35 s)
+  or stopping (~1.3 s) at a pass, each with chance WEAR / 3 %; WEAR adds to WOW, FLUTTER and AGE and drives saturation and dropouts. Wow up to about +-45 cents,
   flutter about +-13 cents (at 100); defaults WEAR 35, WOW 25, FLUTTER 25, AGE 30.
 - Levels: every instrument and pad normalised (gain fields), then each mood's melody ~2 dB and pad ~6 dB under its
   drone through its effects (NY_KITG). MIX scales DRONE (the four voices), TAPE, PAD, NOISE.

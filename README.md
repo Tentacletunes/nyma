@@ -119,8 +119,10 @@ What NYMA does with it:
 - When the drone changes (a preset, a chord, AUTO), the next pass fits the new harmony.
 - **AUTO PAD**: four voices on the chord the melody suggests (from the drone's scale), gliding to the next; one chord a
   pass, two for long ones. CHANCE: how often it plays; SWELL: how slowly it comes and goes (0.4 – 14 s); TONE.
-- **TAPE**, on the melody only: WOW (a slow drift, up to about ±45 cents), FLUTTER (a fast wobble), AGE (duller,
-  thinner, a hiss); WEAR moves them all and adds saturation and dropouts. A fresh NYMA starts at WEAR 35.
+- **TAPE**, on the melody only: WOW (an irregular waver of 2.5 – 4 Hz over a slow drift), FLUTTER (a fast shimmer),
+  AGE (a cassette's tone: a darker top, a warm bump low down, and its hiss); WEAR moves them all and adds saturation,
+  dropouts, now and then a failure (the pitch sags and recovers) and the tape starting or stopping (the pitch rising
+  up to speed at the start of a pass, or slowing to a halt at its end). A fresh NYMA starts at WEAR 35.
 - **MIX**: the drone's four voices, the tape, the auto pad, the noise.
 - Each mood has its own **kit**: three instruments (from e-piano, kalimba, glass, bell, marimba, flute, soft lead,
   music box, harp, choir) and three pads (warm, glass, air, strings, dark, choir, hollow, shimmer), made to fit it.

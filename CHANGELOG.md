@@ -7,8 +7,8 @@
 - NYMA turns the idea into an endless piece: FIT (corrected onto the drone's scale, register, timing, ending),
   VARIATION (each pass different), CHANCE (silences); refitted when the drone changes.
 - An AUTO PAD that follows the melody: 4 gliding voices on the chord it suggests (PAD, CHANCE, SWELL, TONE).
-- A TAPE on the melody, clearly audible: WEAR, WOW (up to about +-45 cents), FLUTTER, AGE (and saturation, hiss,
-  dropouts).
+- A TAPE on the melody, clearly audible: WOW (an irregular 2.5 - 4 Hz waver over a slow drift), FLUTTER, AGE (a
+  cassette's tone and hiss), WEAR (saturation, dropouts, failures, the tape starting and stopping).
 - MIX: DRONE, TAPE, PAD, NOISE.
 - Each mood its kit: 3 instruments (of 10) and 3 pads (of 8), balanced against its drone.
 - SWELL is now DRONE SWELL (it shapes the drone's start with PLAY, not the pad).
