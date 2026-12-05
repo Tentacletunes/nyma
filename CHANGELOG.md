@@ -8,12 +8,15 @@
   VARIATION (each pass different), CHANCE (silences); refitted when the drone changes.
 - An AUTO PAD that follows the melody: 4 voices on the chord it suggests, moving to the nearest notes of each new
   chord (no gliding, steady, no tape) (PAD, CHANCE, SWELL, TONE).
-- A TAPE on the melody, clearly audible: WOW (an irregular 2.5 - 4 Hz waver over a slow drift), FLUTTER, AGE (a
-  cassette's tone and hiss), WEAR (saturation, dropouts, failures, the tape starting and stopping).
+- A TAPE on the melody, clearly audible: WOBBLE (an irregular 2.5 - 4 Hz waver over a slow drift, with flutter), AGE
+  (a cassette's tone and hiss), WEAR (saturation, dropouts, failures, the tape starting and stopping), FX (how much of
+  the melody goes into the effects; the rest plays dry after them).
+- MASTER TAPE (FX), optional: the whole mix onto a cassette at the end: REC LEVEL (saturation, level kept), WOBBLE,
+  AGE, WEAR. All 0 (the default): off.
 - MIX: DRONE, TAPE, PAD, NOISE.
 - Each mood its kit: 3 instruments (of 10) and 3 pads (of 8), balanced against its drone.
 - SWELL is now DRONE SWELL (it shapes the drone's start with PLAY, not the pad).
-- New ENV pages MIX, MELODY, AUTO PAD, TAPE; MIDI CCs 91–98, 32–38; the REC light breathes in play mode, lit with a tape in.
+- New ENV pages MIX, MELODY, AUTO PAD, TAPE, FX page MASTER TAPE; MIDI CCs 91–98, 32–38, 115–118; the REC light breathes in play mode, lit with a tape in.
 
 ## 1.1
 

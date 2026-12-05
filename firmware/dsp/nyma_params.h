@@ -33,8 +33,10 @@ enum {
     P_INSTR, P_FIT, P_VAR, P_MCHANCE,        /* MELODY (ENV): the tape's instrument (1 of the mood's 3), how much the
                                               * idea is corrected, how far each pass strays, how often it plays */
     P_PAD, P_PCHANCE, P_PSWELL, P_PTONE,     /* AUTO PAD (ENV): off / the mood's pad 1..3, how often, its swell, tone */
-    P_WEAR, P_WOW, P_FLUT, P_AGE,            /* TAPE (ENV): the melody's cassette */
+    P_WEAR, P_WOB, P_AGE, P_MFX,             /* TAPE (ENV): the melody's cassette (WEAR, WOBBLE, AGE) and FX: how much of
+                                              * the melody goes into the global effects (the rest plays dry, after them) */
     P_MDRONE, P_MTAPE, P_MPAD,               /* MIX (ENV): the drone, the tape, the pad (and NOISE's level) */
+    P_TREC, P_TWOB, P_TAGE, P_TWEAR,         /* MASTER TAPE (FX): everything onto a cassette at the end; all 0: off */
     P_COUNT
 };
 
@@ -178,12 +180,16 @@ static const ny_param_t NY_P[P_COUNT] = {
     [P_PSWELL] = {"AUTO PAD SWELL", "SWELL", 0, 100, 50, FMT_PCT, 0},
     [P_PTONE] = {"AUTO PAD TONE", "TONE", 0, 100, 50, FMT_PCT, 0},
     [P_WEAR] = {"TAPE WEAR", "WEAR", 0, 100, 35, FMT_PCT, 0},
-    [P_WOW] = {"WOW", "WOW", 0, 100, 25, FMT_PCT, 0},
-    [P_FLUT] = {"FLUTTER", "FLUTTER", 0, 100, 25, FMT_PCT, 0},
+    [P_WOB] = {"TAPE WOBBLE", "WOBBLE", 0, 100, 30, FMT_PCT, 0},
     [P_AGE] = {"TAPE AGE", "AGE", 0, 100, 30, FMT_PCT, 0},
+    [P_MFX] = {"TAPE FX", "FX", 0, 100, 40, FMT_PCT, 0},
     [P_MDRONE] = {"DRONE LEVEL", "DRONE", 0, 100, 100, FMT_PCT, 0},
     [P_MTAPE] = {"TAPE LEVEL", "TAPE", 0, 100, 70, FMT_PCT, 0},
     [P_MPAD] = {"AUTO PAD LEVEL", "PAD", 0, 100, 60, FMT_PCT, 0},
+    [P_TREC] = {"MASTER REC LEVEL", "REC", 0, 100, 0, FMT_PCT, 0},
+    [P_TWOB] = {"MASTER WOBBLE", "WOBBLE", 0, 100, 0, FMT_PCT, 0},
+    [P_TAGE] = {"MASTER AGE", "AGE", 0, 100, 0, FMT_PCT, 0},
+    [P_TWEAR] = {"MASTER WEAR", "WEAR", 0, 100, 0, FMT_PCT, 0},
 };
 
 /* CHORD: voices 2, 3, 4 over voice 1, in 1/64 semitone (64 = a semitone), from plain to weird to dissonant */

@@ -32,7 +32,8 @@ by itself. The sound is kept over a power-off. MIDI in and out over USB and the 
 **The tape** (new in 2.0): press **REC**, play a few notes, any notes, press **REC** again. NYMA keeps your idea like a
 cassette loop and turns it into an endless piece: it fits the notes to the drone, plays them on one of the mood's
 three instruments through a worn tape, a little different every time, with silences, and an auto pad that follows
-the melody. Drone + pad + melody + noise: a composition, from a few seconds of playing.
+the melody. Drone + pad + melody + noise: a composition, from a few seconds of playing. And if you like, a **MASTER
+TAPE** at the very end puts everything onto a cassette too (off until you turn it up).
 
 ## Controls
 
@@ -41,7 +42,7 @@ Five groups of pages, one button each. Every page has four values on **K1–K4**
 | Control | Does |
 |---|---|
 | **HOME** | LEVEL · TONE · PITCH · WAVE · SUB · DETUNE · CROSS FM · NOISE |
-| **FX** | REVERB · DELAY · DRIVE · FX CHAIN · GRAINS |
+| **FX** | REVERB · DELAY · DRIVE · FX CHAIN · GRAINS · MASTER TAPE |
 | **LFO** | LFO 1 · LFO 2 · LFO 3 |
 | **ENV** | DRONE SWELL · MIX · MELODY · AUTO PAD · TAPE |
 | **EDIT** | SETUP · AUTO |
@@ -77,12 +78,13 @@ scenes, the last sound; press SAVE again to erase, any other button keeps everyt
 | DRIVE | type (soft, hard, fold, fuzz, crush, decimate) | drive | tone | mix |
 | FX CHAIN | order (any of 6) | mix of the 1st | 2nd | 3rd effect |
 | GRAINS | level | fade in | fade out | keys: HOLD / LATCH |
+| MASTER TAPE | rec level | wobble | age | wear (all 0: off) |
 | LFO 1–3 | rate (0.02 – 20 Hz) | depth | wave | target |
 | DRONE SWELL | time | depth (the drone starts dark and opens over TIME) | drone fade in (PLAY) | drone fade out |
 | MIX | drone | tape (the melody) | auto pad | noise |
 | MELODY | instrument (the mood's 1 / 2 / 3) | fit | variation | chance |
 | AUTO PAD | off / the mood's pad 1 / 2 / 3 | chance | swell (how slowly it comes and goes) | tone |
-| TAPE | wear | wow | flutter | age |
+| TAPE | wear | wobble | age | FX (how much goes into the effects) |
 | SETUP | morph time | tuning (free, semitones, just) | MIDI clock sync | CC out |
 | AUTO | on / off | time a preset (1–15 min) | key effects | random chords |
 
@@ -119,11 +121,16 @@ What NYMA does with it:
 - When the drone changes (a preset, a chord, AUTO), the next pass fits the new harmony.
 - **AUTO PAD**: four voices on the chord the melody suggests (from the drone's scale); at a new chord each voice
   moves to the nearest note of it, with a soft dip (no gliding); steady, no tape on it; one chord a pass, two for long ones. CHANCE: how often it plays; SWELL: how slowly it comes and goes (0.4 – 14 s); TONE.
-- **TAPE**, on the melody only: WOW (an irregular waver of 2.5 – 4 Hz over a slow drift), FLUTTER (a fast shimmer),
-  AGE (a cassette's tone: a darker top, a warm bump low down, and its hiss); WEAR moves them all and adds saturation,
+- **TAPE**, the melody's own cassette, recorded on top of the drone: WOBBLE (an irregular waver of 2.5 – 4 Hz over a
+  slow drift, with a fast flutter), AGE (a cassette's tone: a darker top, a warm bump low down, and its hiss), FX (how
+  much of the melody goes into the reverb, delay and drive; the rest plays dry, after them, so the tape stays clear);
+  WEAR moves them all and adds saturation,
   dropouts, now and then a failure (the pitch sags and recovers) and the tape starting or stopping (the pitch rising
   up to speed at the start of a pass, or slowing to a halt at its end). A fresh NYMA starts at WEAR 35.
 - **MIX**: the drone's four voices, the tape, the auto pad, the noise.
+- **MASTER TAPE** (FX), an extra: everything (drone, grains, melody, pad, effects) onto one more cassette at the very
+  end. REC LEVEL: how hard it hits the tape (warm saturation, the level stays the same), WOBBLE, AGE, WEAR (dropouts
+  and failures). All four at 0 (the default): off, nothing changes.
 - Each mood has its own **kit**: three instruments (from e-piano, kalimba, glass, bell, marimba, flute, soft lead,
   music box, harp, choir) and three pads (warm, glass, air, strings, dark, choir, hollow, shimmer), made to fit it.
 - In play mode MIDI notes play the instrument too.
@@ -154,7 +161,8 @@ USB-MIDI and TRS MIDI IN (type A), any channel.
 | CC 48–51 | DRONE SWELL time, depth, fade in, fade out |
 | CC 14 · 80–83 · 9 | transpose · voice mutes 1–4 · grains level |
 | CC 91–94 · 95–98 | MELODY instrument, fit, variation, chance · AUTO PAD pad, chance, swell, tone |
-| CC 32–35 · 36–38 | TAPE wear, wow, flutter, age · MIX drone, tape, pad |
+| CC 32–35 · 36–38 | TAPE wear, wobble, age, FX · MIX drone, tape, pad |
+| CC 115–118 | MASTER TAPE rec level, wobble, age, wear |
 | CC 120, 123 | all off |
 
 With **CC OUT** on (SETUP), turning a knob sends the same CC over USB (channel 1): record automation in a DAW.

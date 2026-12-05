@@ -286,9 +286,22 @@ int main(int argc, char **argv)
     snprintf(p, sizeof p, "%s/26_limits.wav", dir); f = wav_open(p);
     ny_phr.n = 24;
     for (k = 0; k < 24; k++) { ny_phr.e[k].note = (uint8_t)(48 + (k * 7) % 40); ny_phr.e[k].vel = 127; ny_phr.e[k].t = (uint16_t)(k * 12); ny_phr.e[k].d = 30; }
-    set(P_WEAR, 100); set(P_WOW, 100); set(P_FLUT, 100); set(P_AGE, 100); set(P_MTAPE, 100); set(P_MPAD, 100);
+    set(P_WEAR, 100); set(P_WOB, 100); set(P_AGE, 100); set(P_MFX, 0); set(P_TREC, 100); set(P_TWOB, 100); set(P_TAGE, 100); set(P_TWEAR, 100); set(P_MTAPE, 100); set(P_MPAD, 100);
     set(P_MDRONE, 0); set(P_PSWELL, 0); set(P_VAR, 100); set(P_MCHANCE, 100); set(P_PCHANCE, 100); set(P_FIT, 0);
     run(f, 20.0); set(P_FIT, 100); set(P_MDRONE, 100); run(f, 20.0); wav_close(f); report("26 limits");
+
+    /* 28: the MASTER TAPE over a mood with its tape: off, on (moderate), off again, full */
+    {
+        static const uint8_t NT[6] = {64, 67, 71, 69, 72, 67};
+        dsp_init(); ny_preset_apply(8); ny.drone = 1; measure = 0; run(NULL, 1.0); measure = 1;
+        snprintf(p, sizeof p, "%s/28_master_tape.wav", dir); f = wav_open(p);
+        ny_phr.n = 6;
+        for (k = 0; k < 6; k++) { ny_phr.e[k].note = NT[k]; ny_phr.e[k].vel = 100; ny_phr.e[k].t = (uint16_t)(k * 55); ny_phr.e[k].d = 50; }
+        run(f, 8.0); report("28 master tape off");
+        set(P_TREC, 40); set(P_TWOB, 40); set(P_TAGE, 40); set(P_TWEAR, 30); run(f, 12.0); report("28 master tape on");
+        for (k = 0; k < 6; k++) { set(P_TREC, k & 1 ? 40 : 0); set(P_TWOB, k & 1 ? 40 : 0); set(P_TAGE, k & 1 ? 40 : 0); set(P_TWEAR, k & 1 ? 30 : 0); run(f, 0.3); }
+        set(P_TREC, 100); set(P_TWOB, 100); set(P_TAGE, 100); set(P_TWEAR, 100); run(f, 12.0); wav_close(f); report("28 master tape full");
+    }
 
     /* 7: fuzz: random parameters every 50 ms for 60 s, PLAY toggled now and then */
     start();

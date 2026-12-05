@@ -5,7 +5,8 @@
  *   VOICE 1..4: oscillator (WAVE, PITCH, CROSS FM) ─ 2-pole low-pass (TONE, a little resonance) ─ LEVEL ─ pan ┐
  *   NOISE: white / pink / brown / wind / crackle / digital ─ TONE ─ LEVEL x MOTION ─────────────────┼─ PLAY fade
  *   MIX DRONE on the voices; the TAPE (melody) and the PAD (nyma_phrase.c) join after PLAY's fade ┘
- *                                    ─ + GRAINS (the keys) ─ FX CHAIN (REVERB, DELAY, DRIVE in any order) ─ soft clip ─ MASTER
+ *                                    ─ + GRAINS (the keys) ─ FX CHAIN (REVERB, DELAY, DRIVE in any order) ─ + the melody's
+ *                                      dry part ─ MASTER TAPE ─ soft clip ─ MASTER
  * CROSS FM: each oscillator's phase is moved by the next one's output (1 by 2, 2 by 3, 3 by 4, 4 by 1), the raw
  * oscillator before its TONE and LEVEL (a silent voice can still be a modulator). 100 % = an index of 2 pi.
  * PLAY fades everything in (0.5 s) and out (1.5 s). The oscillators never restart: like an analog drone, their
@@ -508,6 +509,12 @@ static void dsp_render(int32_t *out, uint32_t n)        /* n == NY_BLOCK; out: L
 
     /* ---- the effects (after the fade: their tails ring on when PLAY stops), the soft clip, MASTER ---- */
     fx_chain(ny_sum_l, ny_sum_r, n);
+    if (ph_dry_on)                               /* the melody's dry part (TAPE FX), after the effects */
+        for (i = 0; i < n; i++) {
+            ny_sum_l[i] = ny_clamp(ny_sum_l[i] + ph_dry[i], -65535, 65535);
+            ny_sum_r[i] = ny_clamp(ny_sum_r[i] + ph_dry[i], -65535, 65535);
+        }
+    master_tape_run(ny_sum_l, ny_sum_r, n);      /* MASTER TAPE (off: nothing) */
     for (i = 0; i < n; i++) {
         int32_t L = (ny_softclip(ny_sum_l[i]) * master) >> 15, R = (ny_softclip(ny_sum_r[i]) * master) >> 15;
         out[2u * i] = L;

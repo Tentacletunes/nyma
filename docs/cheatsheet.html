@@ -48,7 +48,7 @@ footer{color:var(--dim);font-size:12px;display:flex;justify-content:space-betwee
 <section><h2>Buttons and knobs</h2><table>
 <tr><td class="k">PLAY</td><td>the drone on / off (fades; breathes while stopped)</td></tr>
 <tr><td class="k">HOME</td><td>voice pages</td></tr>
-<tr><td class="k">FX</td><td>effect pages</td></tr>
+<tr><td class="k">FX</td><td>effect pages · MASTER TAPE</td></tr>
 <tr><td class="k">LFO</td><td>LFO 1 · 2 · 3</td></tr>
 <tr><td class="k">ENV</td><td>DRONE SWELL · MIX · MELODY · AUTO PAD · TAPE</td></tr>
 <tr><td class="k">EDIT</td><td>SETUP · AUTO</td></tr>
@@ -84,12 +84,13 @@ footer{color:var(--dim);font-size:12px;display:flex;justify-content:space-betwee
 <tr><td class="n">DRIVE</td><td>type</td><td>drive</td><td>tone</td><td>mix</td></tr>
 <tr><td class="n">FX CHAIN</td><td>order</td><td>1st mix</td><td>2nd mix</td><td>3rd mix</td></tr>
 <tr><td class="n">GRAINS</td><td>level</td><td>fade in</td><td>fade out</td><td>HOLD / LATCH</td></tr>
+<tr><td class="n">MASTER TAPE</td><td>rec level</td><td>wobble</td><td>age</td><td>wear (0: off)</td></tr>
 <tr><td class="n">LFO 1–3</td><td>rate</td><td>depth</td><td>wave</td><td>target</td></tr>
 <tr><td class="n">DRONE SWELL</td><td>time</td><td>depth</td><td>fade in</td><td>fade out</td></tr>
 <tr><td class="n">MIX</td><td>drone</td><td>tape</td><td>auto pad</td><td>noise</td></tr>
 <tr><td class="n">MELODY</td><td>instrument</td><td>fit</td><td>variation</td><td>chance</td></tr>
 <tr><td class="n">AUTO PAD</td><td>off / 1–3</td><td>chance</td><td>swell</td><td>tone</td></tr>
-<tr><td class="n">TAPE</td><td>wear</td><td>wow</td><td>flutter</td><td>age</td></tr>
+<tr><td class="n">TAPE</td><td>wear</td><td>wobble</td><td>age</td><td>FX send</td></tr>
 <tr><td class="n">SETUP</td><td>morph time</td><td>tuning</td><td>clock sync</td><td>CC out</td></tr>
 <tr><td class="n">AUTO</td><td>on / off</td><td>time (min)</td><td>key FX</td><td>chords</td></tr>
 </table></div>
@@ -102,7 +103,7 @@ harmonic, phrygian, whole tone, augmented, diminished, tritone, beating, microto
 now and then a key layer (KEY FX); random chords if CHORDS is on. It starts the drone, pauses while PLAY is off and stays on over a power-off.
 The <b>loop sign</b> in the middle of the screen shows it is on.</div></section>
 <section><div class="box"><b>THE TAPE</b>: REC, play a few notes (any), REC. NYMA fits your idea to the drone and plays it on, endlessly:
-FIT corrects it, VARIATION makes each pass different, CHANCE leaves silences; an auto pad follows the melody; the tape wears it. Each mood: 3 instruments, 3 pads.</div></section>
+FIT corrects it, VARIATION makes each pass different, CHANCE leaves silences; an auto pad follows the melody; the tape wears it. Each mood: 3 instruments, 3 pads. Optional: MASTER TAPE puts everything on a cassette.</div></section>
 </div>
 <div>
 <section><h2>Presets</h2><ol class="list">
@@ -125,6 +126,7 @@ FIT corrects it, VARIATION makes each pass different, CHANCE leaves silences; an
 <tr><td class="k">48–51</td><td>swell time, depth, fade in, out</td></tr>
 <tr><td class="k">14 · 80–83 · 9</td><td>transpose · mutes · grains level</td></tr>
 <tr><td class="k">91–98 · 32–38</td><td>melody, auto pad · tape, mix</td></tr>
+<tr><td class="k">115–118</td><td>master tape</td></tr>
 <tr><td class="k">120, 123</td><td>all off</td></tr>
 </table><p class="note"><b>CC OUT</b> (SETUP) sends the same CCs when you turn a knob. <b>Clock sync</b>: LFO rates and delay time as note divisions.</p></section>
 </div>

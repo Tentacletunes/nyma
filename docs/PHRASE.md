@@ -34,11 +34,17 @@ One slot. Recording again replaces it. Kept in flash ('NP' records in the sound 
 
 - Instruments: 2-operator FM (ratio, index from strike to hold, ADSR, breath, vibrato, octave), 3 voices.
 - Pads: 2 oscillators a voice (waves, detune, octave), 2-pole low-pass, chorus wobble; 4 voices panned.
-- Tape (melody only): through a 1024-sample delay WOW (a 2.5 - 4 Hz random waver, smoothed twice, over a ~3 s drift),
-  FLUTTER (6.7 Hz) and failures (a ~50 cent sag, WEAR > 30); saturation; AGE (a 2-pole low-pass from ~16 kHz to ~900 Hz,
+- Tape (the melody's): through a 1024-sample delay WOBBLE (a 2.5 - 4 Hz random waver, smoothed twice, over a ~3 s
+  drift, and flutter at 6.7 Hz) and failures (a ~50 cent sag, WEAR > 30); saturation; AGE (a 2-pole low-pass from ~16 kHz to ~900 Hz,
   a ~120 Hz head bump, a 40 Hz high-pass, hiss through the tone); dropouts; the tape starting (from 1/4 speed, ~0.35 s)
-  or stopping (~1.3 s) at a pass, each with chance WEAR / 3 %; WEAR adds to WOW, FLUTTER and AGE and drives saturation and dropouts. Wow up to about +-45 cents,
-  flutter about +-13 cents (at 100); defaults WEAR 35, WOW 25, FLUTTER 25, AGE 30.
+  or stopping (~1.3 s) at a pass, each with chance WEAR / 3 %; WEAR adds to WOBBLE and AGE and drives saturation and dropouts. The waver up to about +-45 cents,
+  flutter about +-13 cents (at 100); the saturation keeps the level (driven, brought back as much). FX: that share of
+  the melody joins the mix before the effects, the rest is added after them (dry). Defaults WEAR 35, WOBBLE 30, AGE 30,
+  FX 40.
+- MASTER TAPE (optional, after the effects, before the final soft clip): the same tape in stereo on the whole mix,
+  at half level on the tape; REC LEVEL x2 + WEAR drive the saturation; a gentler head bump; crossfaded in and out
+  (~45 ms); all four at 0: bypassed.
 - Levels: every instrument and pad normalised (gain fields), then each mood's melody ~2 dB and pad ~6 dB under its
   drone through its effects (NY_KITG). MIX scales DRONE (the four voices), TAPE, PAD, NOISE.
-- Cost on the AC79: ~39 % CPU with drone, melody and pad (from ~30 %), no late audio.
+- Cost on the AC79 (emulator): ~40 % CPU with drone, melody and pad (from ~30 %); ~51 % with the master tape on and
+  grains held as well; no late audio.

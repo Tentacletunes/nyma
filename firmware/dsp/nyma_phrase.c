@@ -87,27 +87,27 @@ static const uint8_t NY_KIT[21][2][3] = {
 };
 /* each mood's melody and pad gains, Q8: the melody about 2 dB under its drone, the pad about 6 dB (through its effects) */
 static const uint16_t NY_KITG[21][2] = {
-    {311, 341},   /* ARCTIC SPRING */
-    {366, 319},   /* DEEP OCEAN */
-    {116, 208},   /* DESERT HEAT */
-    {345, 345},   /* NORTHERN LIGHTS */
-    {73, 116},   /* IRON FOUNDRY */
-    {262, 341},   /* MONASTERY */
-    {215, 326},   /* RAIN FOREST */
-    {392, 435},   /* FOG HARBOR */
-    {366, 396},   /* COSMIC DUST */
-    {166, 194},   /* BROKEN RADIO */
-    {401, 430},   /* GLACIER */
-    {223, 334},   /* SUNRISE */
-    {374, 247},   /* HAUNTED HOUSE */
-    {161, 165},   /* VOLCANO */
-    {239, 218},   /* MOONLIGHT */
-    {129, 218},   /* STORM */
-    {397, 392},   /* TEMPLE BELLS */
-    {387, 311},   /* SUBMARINE */
-    {566, 353},   /* DREAM MACHINE */
-    {411, 281},   /* VOID */
-    {196, 218},   /* BLANK */
+    {642, 341},   /* ARCTIC SPRING */
+    {511, 319},   /* DEEP OCEAN */
+    {342, 208},   /* DESERT HEAT */
+    {657, 345},   /* NORTHERN LIGHTS */
+    {185, 116},   /* IRON FOUNDRY */
+    {523, 341},   /* MONASTERY */
+    {454, 326},   /* RAIN FOREST */
+    {573, 435},   /* FOG HARBOR */
+    {765, 396},   /* COSMIC DUST */
+    {385, 194},   /* BROKEN RADIO */
+    {566, 430},   /* GLACIER */
+    {535, 334},   /* SUNRISE */
+    {704, 247},   /* HAUNTED HOUSE */
+    {230, 165},   /* VOLCANO */
+    {435, 218},   /* MOONLIGHT */
+    {343, 218},   /* STORM */
+    {820, 392},   /* TEMPLE BELLS */
+    {599, 311},   /* SUBMARINE */
+    {738, 353},   /* DREAM MACHINE */
+    {567, 281},   /* VOID */
+    {361, 218},   /* BLANK */
 };
 static uint32_t ph_mood(void) { return (uint32_t)ny_clamp(ny.p[P_MOOD], 0, 20); }
 static const ny_instr_t *ph_instr(int32_t k) { return &NY_INSTR[NY_KIT[ph_mood()][0][ny_clamp(k, 0, 2)]]; }
@@ -147,6 +147,12 @@ typedef struct {
     const ny_instr_t *ins;
 } ph_mv_t;
 typedef struct { uint8_t note, vel; uint32_t t, d; } ph_ev_t;   /* blocks */
+/* a tape's movement (the melody's, the master's): its delay through the line, its dropouts, its hiss */
+typedef struct {
+    uint32_t wow_ph, flut_ph, wv_next, drop_until, fail_until;
+    int32_t wow_d, wow_t, wv_t, wv_a, wv_b, fail_d, fail_t, drop_g, drop_t, dly, hiss_g;
+} tape_mod_t;
+typedef struct { int32_t lp, lp2, hp, bump; } tape_tone_t;   /* a tape's tone (one a channel) */
 static int16_t ny_tbuf[TB_N] NY_POOL;
 static struct {
     uint32_t now, rng;
@@ -171,16 +177,15 @@ static struct {
     uint32_t vph;                                /* the vibrato / chorus phase */
     /* the tape */
     uint32_t tw, tail;
-    int32_t wow_d, wow_t, flut_d, lp, hp, drop_g, drop_t, sat_comp;
-    uint32_t wow_ph, flut_ph, drop_until;
-    int32_t wv_t, wv_a, wv_b, fail_d, fail_t, lp2, bump;   /* the waver, a failure's sag, the cassette tone */
-    uint32_t wv_next, fail_until;
+    tape_mod_t tm;                               /* its movement */
+    tape_tone_t tt;                              /* its tone */
     int32_t speed, speed_t;                      /* the tape's speed, Q16 (start and stop: the pitch with it) */
     uint32_t stop_at;                            /* a stop at the end of this pass (0: none) */
-    int32_t hiss_g;
 } ph;
 
 static int32_t ph_mel[NY_BLOCK], ph_pad_l[NY_BLOCK], ph_pad_r[NY_BLOCK];
+static int32_t ph_dry[NY_BLOCK];                 /* the melody's dry part (FX below 100 %): after the effects */
+static uint8_t ph_dry_on;
 
 static uint32_t ph_rand(void)
 {
@@ -202,7 +207,7 @@ static void phrase_init(void)
     for (i = 0; i < TB_N; i++)
         ny_tbuf[i] = 0;
     ph.rng = 0x9E3779B9u;
-    ph.drop_g = ph.drop_t = 32767;
+    ph.tm.drop_g = ph.tm.drop_t = 32767;
     ph.speed = ph.speed_t = 65536;
     ph.pad_vg[0] = ph.pad_vg[1] = ph.pad_vg[2] = ph.pad_vg[3] = 32767;
 }
@@ -378,79 +383,140 @@ static void ph_melody_run(uint32_t n)
 }
 
 /* ---------------------------------------------------------------- the tape effect --- */
-/* Through a short delay line: WOW, an irregular waver (2.5 .. 4 Hz) over a slow drift; FLUTTER, a fast shimmer (6.7
- * Hz); now and then a failure (WEAR): the pitch sags and comes back. Then saturation (WEAR), AGE: a cassette's tone
- * (two poles down from ~16 kHz to ~1.2 kHz, a warm bump low down, the lowest lows gone) and its hiss; dropouts (WEAR).
- * WEAR adds to WOW, FLUTTER and AGE. (The start and stop of the tape: ph_melody_run, its speed.) In ph_mel. */
+/* A tape (the melody's, mono; the MASTER TAPE, stereo): through a short delay line WOBBLE: an irregular waver (2.5 ..
+ * 4 Hz) over a slow drift, and a fast flutter (6.7 Hz); WEAR: now and then a failure (the pitch sags and comes back)
+ * and a dropout, and saturation; AGE: a cassette's tone (two poles down from ~16 kHz to ~900 Hz, a warm bump low down,
+ * the lowest lows gone) and its hiss. WEAR adds to WOBBLE and AGE. (The melody's tape also starts and stops: its
+ * speed, ph_melody_run.) */
+#define TB_BASE (480 << 8)                       /* the line's middle, samples x 256 */
+
+/* once a block: the delay this block ends on (m->dly), the dropout's level target */
+static void tape_mod_block(tape_mod_t *m, int32_t wob, int32_t wear)
+{
+    int32_t wow = ny_clamp(wob + wear * 6 / 10, 0, 100), flut = ny_clamp(wob * 8 / 10 + wear / 2, 0, 100);
+    m->wow_ph += 1000000u;                       /* the slow drift: a new target every ~3 s, smoothed */
+    if (m->wow_ph < 1000000u)
+        m->wow_t = (int32_t)(ph_rand() >> 17) - 16384;
+    m->wow_d += (m->wow_t - m->wow_d) >> 10;
+    if ((int32_t)(ph.now - m->wv_next) >= 0) {  /* the waver: a new target every 0.15 .. 0.4 s, smoothed twice */
+        m->wv_next = ph.now + MS2B(150u + ph_rnd(250u));
+        m->wv_t = (int32_t)(ph_rand() >> 17) - 16384;
+    }
+    m->wv_a += (m->wv_t - m->wv_a) >> 6;
+    m->wv_b += (m->wv_a - m->wv_b) >> 6;
+    if (m->fail_until && (int32_t)(ph.now - m->fail_until) >= 0) {   /* a failure: the pitch sags (~50 cents), back */
+        m->fail_until = 0;
+        m->fail_t = 0;
+    } else if (!m->fail_until && wear > 30 && ph_rnd(300000u) < (uint32_t)(wear - 30) * 3u) {
+        m->fail_until = ph.now + MS2B(120u + ph_rnd(180u));
+        m->fail_t = (int32_t)(120u + ph_rnd(130u)) << 8;
+    }
+    m->fail_d += (m->fail_t - m->fail_d) >> (m->fail_t ? 5 : 7);
+    m->flut_ph += 21000000u;
+    m->dly = TB_BASE + ((m->wow_d * wow) >> 5) + ((m->wv_b * wow * 3) >> 8) + m->fail_d +
+             ((NY_SINE[m->flut_ph >> 22] * flut) >> 11);   /* 480 +- 200 +- 75 + 250 +- 6 samples */
+    if (m->drop_until && (int32_t)(ph.now - m->drop_until) >= 0) {   /* dropouts: rare short dips, more with WEAR */
+        m->drop_until = 0;
+        m->drop_t = 32767;
+    } else if (!m->drop_until && wear > 15 && ph_rnd(60000u) < (uint32_t)(wear - 15)) {
+        m->drop_until = ph.now + MS2B(40u + ph_rnd(90u));
+        m->drop_t = 6000 + (int32_t)ph_rnd(14000u);
+    }
+}
+/* one sample out of a channel's line (written first), through the saturation and the tone; x: what goes in */
+static inline int32_t tape_sample(int16_t *buf, uint32_t tw, int32_t d, int32_t x, tape_tone_t *t, int32_t sat,
+                                  int32_t sinv, int32_t alp, int32_t ahp, int32_t abump, int32_t hiss)
+{
+    uint32_t p;
+    int32_t y, a, b;
+    buf[tw & (TB_N - 1u)] = (int16_t)ny_clamp(x, -32767, 32767);
+    p = (tw << 8) - (uint32_t)d;
+    a = buf[(p >> 8) & (TB_N - 1u)];
+    b = buf[((p >> 8) + 1u) & (TB_N - 1u)];
+    y = a + (((b - a) * (int32_t)(p & 255u)) >> 8);
+    if (sat)                                     /* saturation: driven into the soft clip (x sat / 32), brought back as
+                                                  * much: the quiet parts as loud as before, the peaks rounded */
+        y = (ny_softclip((y * sat) >> 5) * sinv) >> 15;
+    t->bump += ((y - t->bump) * 560) >> 15;      /* the head bump (~120 Hz) */
+    y = ny_clamp(y + ((t->bump * (abump >> 1)) >> 14), -65535, 65535);
+    if (hiss)                                    /* the hiss, on the tape: it goes through its tone */
+        y += (((int32_t)(ph_rand() >> 16) - 32768) * hiss) >> 14;
+    y = ny_clamp(y, -65535, 65535);              /* (the differences >> 1 times alp >> 1 stay below 2^31) */
+    t->lp += (((y - t->lp) >> 1) * (alp >> 1)) >> 13;
+    t->lp2 += (((t->lp - t->lp2) >> 1) * (alp >> 1)) >> 13;
+    t->hp += ((t->lp2 - t->hp) * ahp) >> 15;
+    return t->lp2 - t->hp;
+}
+static int32_t tape_alp(int32_t age) { return 3600 + (100 - age) * (100 - age) * 29167 / 10000; }   /* ~16k .. ~900 Hz */
+
+/* the melody's tape (mono), in ph_mel */
 static void ph_tape_run(uint32_t n)
 {
-    int32_t wear = ny.p[P_WEAR], wow = ny_clamp(ny.p[P_WOW] + wear * 6 / 10, 0, 100);
-    int32_t flut = ny_clamp(ny.p[P_FLUT] + wear / 2, 0, 100), age = ny_clamp(ny.p[P_AGE] + wear * 6 / 10, 0, 100);
-    int32_t dly0, dly1, alp, ahp, abump, sat = wear, i, hiss;
-    uint32_t p;
-    /* the slow drift: a new target every ~3 s, smoothed (about +-15 cents at 100) */
-    ph.wow_ph += 1000000u;
-    if (ph.wow_ph < 1000000u)
-        ph.wow_t = (int32_t)(ph_rand() >> 17) - 16384;
-    ph.wow_d += (ph.wow_t - ph.wow_d) >> 10;
-    /* the waver: a new target every 0.15 .. 0.4 s, smoothed twice (about +-50 cents at 100, irregular) */
-    if ((int32_t)(ph.now - ph.wv_next) >= 0) {
-        ph.wv_next = ph.now + MS2B(150u + ph_rnd(250u));
-        ph.wv_t = (int32_t)(ph_rand() >> 17) - 16384;
-    }
-    ph.wv_a += (ph.wv_t - ph.wv_a) >> 6;
-    ph.wv_b += (ph.wv_a - ph.wv_b) >> 6;
-    /* a failure (WEAR above 30): the tape catches, the pitch sags (~50 cents), then recovers */
-    if (ph.fail_until && (int32_t)(ph.now - ph.fail_until) >= 0) {
-        ph.fail_until = 0;
-        ph.fail_t = 0;
-    } else if (!ph.fail_until && wear > 30 && ph_rnd(300000u) < (uint32_t)(wear - 30) * 3u) {
-        ph.fail_until = ph.now + MS2B(120u + ph_rnd(180u));
-        ph.fail_t = (int32_t)(120u + ph_rnd(130u)) << 8;
-    }
-    ph.fail_d += (ph.fail_t - ph.fail_d) >> (ph.fail_t ? 5 : 7);
-    ph.flut_ph += 21000000u;                     /* flutter ~6.7 Hz */
-    dly0 = ph.flut_d;
-    ph.flut_d = (int32_t)(480 << 8) + ((ph.wow_d * wow) >> 5) + ((ph.wv_b * wow * 3) >> 8) + ph.fail_d +
-                ((NY_SINE[ph.flut_ph >> 22] * flut) >> 11);   /* the delay, samples x 256: 480 +- 200 +- 75 + 250 +- 6 */
-    dly1 = ph.flut_d;
-    if (!dly0)
-        dly0 = dly1;
-    /* dropouts: rare short dips, more with WEAR */
-    if (ph.drop_until && (int32_t)(ph.now - ph.drop_until) >= 0) {
-        ph.drop_until = 0;
-        ph.drop_t = 32767;
-    } else if (!ph.drop_until && wear > 15 && ph_rnd(60000u) < (uint32_t)(wear - 15)) {   /* (WEAR 50: every ~1.2 s) */
-        ph.drop_until = ph.now + MS2B(40u + ph_rnd(90u));
-        ph.drop_t = 6000 + (int32_t)ph_rnd(14000u);
-    }
-    alp = 3600 + (100 - age) * (100 - age) * 29167 / 10000;   /* AGE: two poles, ~16 kHz (0), ~2.8 kHz (50), ~900 Hz (100) */
-    ahp = 30 + age * 3;                          /* the lowest lows go (below ~40 Hz) */
-    abump = age * 450;                           /* the head bump: ~120 Hz, ~+3 dB at 50 */
+    int32_t wear = ny.p[P_WEAR], age = ny_clamp(ny.p[P_AGE] + wear * 6 / 10, 0, 100), d0 = ph.tm.dly, d1, i;
+    int32_t alp = tape_alp(age), ahp = 30 + age * 3, abump = age * 450, hiss, sg = wear ? 32 + wear * 3 / 2 : 0;
+    int32_t sinv = sg ? 32 * 32768 / sg : 0;     /* (WEAR's saturation: a drive of 1 .. 5.7) */
+    tape_mod_block(&ph.tm, ny.p[P_WOB], wear);
+    d1 = ph.tm.dly;
+    if (!d0)
+        d0 = d1;
     hiss = ny.p[P_AGE] + wear > 10 ? (age * age) / 12 : 0;   /* (-50 dB at 35, -32 dB at 100) */
-    ph.hiss_g += ((ph.playing ? hiss : 0) - ph.hiss_g) >> 6;
+    ph.tm.hiss_g += ((ph.playing ? hiss : 0) - ph.tm.hiss_g) >> 6;
     for (i = 0; i < (int32_t)n; i++) {
-        int32_t x = ny_clamp(ph_mel[i], -32767, 32767), d = dly0 + (((dly1 - dly0) * i) >> 5), y, a, b;
-        ny_tbuf[ph.tw & (TB_N - 1u)] = (int16_t)x;
-        p = (ph.tw << 8) - (uint32_t)d;
-        a = ny_tbuf[(p >> 8) & (TB_N - 1u)];
-        b = ny_tbuf[((p >> 8) + 1u) & (TB_N - 1u)];
-        y = a + (((b - a) * (int32_t)(p & 255u)) >> 8);
+        int32_t y = tape_sample(ny_tbuf, ph.tw, d0 + (((d1 - d0) * i) >> 5), ph_mel[i], &ph.tt, sg, sinv, alp, ahp,
+                                abump, ph.tm.hiss_g);
         ph.tw++;
-        if (sat)                                 /* saturation: driven into the soft clip, brought back */
-            y = (ny_softclip(y + ((y * sat) >> 5)) * (64 * 32 - sat * 11)) >> 11;
-        ph.bump += ((y - ph.bump) * 560) >> 15;  /* (~120 Hz) */
-        y += (ph.bump * (abump >> 1)) >> 14;
-        y = ny_clamp(y, -65535, 65535);
-        if (ph.hiss_g)                           /* the hiss, on the tape: it goes through its tone */
-            y += (((int32_t)(ph_rand() >> 16) - 32768) * ph.hiss_g) >> 14;
-        y = ny_clamp(y, -65535, 65535);          /* (the differences >> 1 times alp >> 1 stay below 2^31) */
-        ph.lp += (((y - ph.lp) >> 1) * (alp >> 1)) >> 13;
-        ph.lp2 += (((ph.lp - ph.lp2) >> 1) * (alp >> 1)) >> 13;
-        ph.hp += ((ph.lp2 - ph.hp) * ahp) >> 15;
-        y = ph.lp2 - ph.hp;
-        ph.drop_g += (ph.drop_t - ph.drop_g) >> 7;
-        ph_mel[i] = (y * ph.drop_g) >> 15;
+        ph.tm.drop_g += (ph.tm.drop_t - ph.tm.drop_g) >> 7;
+        ph_mel[i] = (y * ph.tm.drop_g) >> 15;
+    }
+}
+
+/* ---------------------------------------------------------------- the MASTER TAPE --- */
+/* everything (after the effects) onto a cassette, stereo: REC LEVEL (how hot it goes on: saturation), WOBBLE, AGE,
+ * WEAR (failures, dropouts; no stops). All four at 0: off (it fades out, ~50 ms, then nothing runs). */
+static int16_t ny_mtbuf[2][TB_N] NY_POOL;
+static struct {
+    tape_mod_t m;
+    tape_tone_t t[2];
+    uint32_t tw;
+    int32_t mix;                                 /* 0 off .. 32767 on (a crossfade with the dry) */
+} mt;
+static void master_tape_run(int32_t *l, int32_t *r, uint32_t n)
+{
+    int32_t rec = ny.p[P_TREC], wear = ny.p[P_TWEAR], age = ny_clamp(ny.p[P_TAGE] + wear * 6 / 10, 0, 100);
+    int32_t on = rec || ny.p[P_TWOB] || ny.p[P_TAGE] || wear, m0 = mt.mix, m1, d0, d1, i, alp, ahp, abump, hiss, sg, sinv;
+    if (!on && !mt.mix)
+        return;
+    if (!mt.m.drop_g)
+        mt.m.drop_g = mt.m.drop_t = 32767;
+    mt.mix = ny_clamp(mt.mix + (on ? 512 : -512), 0, 32767);
+    m1 = mt.mix;
+    d0 = mt.m.dly;
+    tape_mod_block(&mt.m, ny.p[P_TWOB], wear);
+    d1 = mt.m.dly;
+    if (!d0)
+        d0 = d1;
+    alp = tape_alp(age);
+    ahp = 30 + age * 3;
+    abump = age * 200;                           /* (a gentler bump: the whole mix, its bass too) */
+    hiss = ny.p[P_TAGE] + wear > 10 ? (age * age) / 12 : 0;
+    mt.m.hiss_g += (hiss - mt.m.hiss_g) >> 6;
+    {                                            /* REC LEVEL (and WEAR): how hard it hits the tape, a drive of 1 .. 7 */
+        int32_t s2 = ny_clamp(rec * 2 + wear, 0, 200);
+        sg = s2 ? 32 + s2 : 0;
+        sinv = sg ? 32 * 32768 / sg : 0;
+    }
+    for (i = 0; i < (int32_t)n; i++) {
+        int32_t d = d0 + (((d1 - d0) * i) >> 5), mx = m0 + (((m1 - m0) * i) >> 5), xl, xr, yl, yr;
+        xl = ny_clamp(l[i], -65535, 65535) >> 1;  /* (at half level on the tape: the mix may run above full scale) */
+        xr = ny_clamp(r[i], -65535, 65535) >> 1;
+        yl = tape_sample(ny_mtbuf[0], mt.tw, d, xl, &mt.t[0], sg, sinv, alp, ahp, abump, mt.m.hiss_g) * 2;
+        yr = tape_sample(ny_mtbuf[1], mt.tw, d, xr, &mt.t[1], sg, sinv, alp, ahp, abump, mt.m.hiss_g) * 2;
+        mt.tw++;
+        mt.m.drop_g += (mt.m.drop_t - mt.m.drop_g) >> 7;
+        yl = (yl * mt.m.drop_g) >> 15;
+        yr = (yr * mt.m.drop_g) >> 15;
+        l[i] = l[i] + ((((ny_clamp(yl, -65535, 65535) - l[i]) >> 1) * (mx >> 1)) >> 13);   /* (the crossfade) */
+        r[i] = r[i] + ((((ny_clamp(yr, -65535, 65535) - r[i]) >> 1) * (mx >> 1)) >> 13);
     }
 }
 
@@ -916,7 +982,9 @@ static void phrase_run(int32_t *l, int32_t *r, uint32_t n)
         any |= ph.mv[k].stage;
     if (any)
         ph.tail = TB_N / NY_BLOCK + 40u;
-    if (ph.tail || ph.hiss_g) {
+    ph_dry_on = 0;
+    if (ph.tail || ph.tm.hiss_g) {
+        int32_t fx = ny_clamp(ny.p[P_MFX], 0, 100) * 327;   /* FX: into the effects; the rest dry, after them */
         if (ph.tail)
             ph.tail--;
         ph_melody_run(n);
@@ -924,9 +992,11 @@ static void phrase_run(int32_t *l, int32_t *r, uint32_t n)
         gt = ny_clamp(ny_level_q15(ny.p[P_MTAPE]) * NY_KITG[ph_mood()][0] >> 8, 0, 65534);
         for (i = 0; i < n; i++) {
             int32_t y = ((ny_clamp(ph_mel[i], -65535, 65535) >> 1) * (gt >> 1)) >> 14;
-            l[i] += y;
-            r[i] += y;
+            l[i] += (y * (fx >> 1)) >> 14;
+            r[i] += (y * (fx >> 1)) >> 14;
+            ph_dry[i] = (y * ((32767 - fx) >> 1)) >> 14;
         }
+        ph_dry_on = 1;
     }
     ph_pad_run(n);
     if (ph.pad_env) {

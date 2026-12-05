@@ -1,11 +1,12 @@
 /* NYMA user interface. Five groups of pages of four values on K1..K4, one button each; one value large, four small.
  *
  *   HOME        LEVEL, TONE, PITCH, WAVE, SUB, DETUNE, CROSS FM, NOISE (voice pages: ALGORITHM moves all four)
- *   FX          REVERB (ALGORITHM: SHIMMER), DELAY, DRIVE, FX CHAIN (K1 the order; K2..K4 the mixes in it), GRAINS
+ *   FX          REVERB (ALGORITHM: SHIMMER), DELAY, DRIVE, FX CHAIN (K1 the order; K2..K4 the mixes in it), GRAINS,
+ *               MASTER TAPE (REC LEVEL, WOBBLE, AGE, WEAR: everything onto a cassette at the end; all 0: off)
  *   LFO         LFO 1, 2, 3: RATE, DEPTH, WAVE, TARGET
  *   ENV         DRONE SWELL: the drone's tone opening with PLAY, its FADE IN / OUT; the composition (nyma_phrase.c): MIX (DRONE,
  *               TAPE, PAD, NOISE), MELODY (INSTRUMENT, FIT, VARIATION, CHANCE), AUTO PAD (PAD, CHANCE, SWELL, TONE),
- *               TAPE (WEAR, WOW, FLUTTER, AGE)
+ *               TAPE (the melody's: WEAR, WOBBLE, AGE; FX: how much of it goes into the effects)
  *   EDIT        SETUP: MORPH TIME, TUNING (FREE / SEMITONES / JUST), MIDI CLOCK SYNC, CC OUT (settings);
  *               AUTO: the endless player (on / off, time a preset, key effects now and then, random chords)
  *   PITCH       ALGORITHM: CHORD (PRESET, then plain to weird to dissonant); voice 1 the root
@@ -35,7 +36,7 @@
 
 /* ------------------------------------------------------------- pages --- */
 enum { PG_LEVEL, PG_TONE, PG_PITCH, PG_WAVE, PG_SUB, PG_DET, PG_FM, PG_NOISE,   /* the voice pages (HOME) */
-       PG_REVERB, PG_DELAY, PG_DRIVE, PG_CHAIN, PG_GRAINS,                     /* the effects (FX) */
+       PG_REVERB, PG_DELAY, PG_DRIVE, PG_CHAIN, PG_GRAINS, PG_MTAPE,           /* the effects (FX) */
        PG_LFO1, PG_LFO2, PG_LFO3,                                              /* the LFOs (LFO) */
        PG_SWELL, PG_MIX, PG_MELODY, PG_PAD, PG_TAPE,                           /* ENV */
        PG_SETUP, PG_AUTO,                                                      /* EDIT */
@@ -72,6 +73,7 @@ static const page_t PAGES[PG_COUNT] = {
     [PG_DRIVE] = {"DRIVE", {P_XTYPE, P_XDRV, P_XTONE, P_XMIX}, 0, -1},
     [PG_CHAIN] = {"FX CHAIN", {P_ORDER, P_XMIX, P_DMIX, P_RMIX}, 0, -1},   /* (K2..K4 follow the order: slot_of) */
     [PG_GRAINS] = {"GRAINS", {P_GLVL, P_GIN, P_GOUT, P_GLATCH}, 0, -1},
+    [PG_MTAPE] = {"MASTER TAPE", {P_TREC, P_TWOB, P_TAGE, P_TWEAR}, 0, -1},
     [PG_LFO1] = {"LFO 1", {P_L1RATE, P_L1DEPTH, P_L1WAVE, P_L1DEST}, 0, -1},
     [PG_LFO2] = {"LFO 2", {P_L2RATE, P_L2DEPTH, P_L2WAVE, P_L2DEST}, 0, -1},
     [PG_LFO3] = {"LFO 3", {P_L3RATE, P_L3DEPTH, P_L3WAVE, P_L3DEST}, 0, -1},
@@ -79,7 +81,7 @@ static const page_t PAGES[PG_COUNT] = {
     [PG_MIX] = {"MIX", {P_MDRONE, P_MTAPE, P_MPAD, P_NLVL}, 0, -1},
     [PG_MELODY] = {"MELODY", {P_INSTR, P_FIT, P_VAR, P_MCHANCE}, 0, -1},
     [PG_PAD] = {"AUTO PAD", {P_PAD, P_PCHANCE, P_PSWELL, P_PTONE}, 0, -1},
-    [PG_TAPE] = {"TAPE", {P_WEAR, P_WOW, P_FLUT, P_AGE}, 0, -1},
+    [PG_TAPE] = {"TAPE", {P_WEAR, P_WOB, P_AGE, P_MFX}, 0, -1},
     [PG_SETUP] = {"SETUP", {P_MORPH, P_SNAP, P_SYNC, P_CCOUT}, 0, -1},
     [PG_AUTO] = {"AUTO", {P_AUTO, P_ATIME, P_AKEYS, P_ACHORD}, 0, -1},
     [PG_REC] = {"CASSETTE", {P_INSTR, P_WEAR, P_MTAPE, P_MDRONE}, 0, -1},
@@ -91,7 +93,8 @@ static int32_t slot_of(uint32_t pg, uint32_t i)
         return NY_FX_MIX[NY_ORDER_FX[ny.p[P_ORDER]][i - 1u]];
     return PAGES[pg].slot[i];
 }
-#define FOCUS_ALL 100                     /* the large value: ALGORITHM was turned (all four voices) */
+#define FOCUS_ALL 255                     /* the large value: ALGORITHM was turned (all four voices) */
+_Static_assert(P_COUNT < FOCUS_ALL, "FOCUS_ALL must not be a parameter");
 
 /* store.c */
 #define NY_USER 10u                       /* user presets: slots 0..9 */
@@ -160,7 +163,7 @@ static const uint8_t CCMAP[][3] = {      /* first CC, first parameter, how many 
     {20, P_LVL1, 12}, {102, P_WAV1, 4}, {106, P_NTYPE, 4}, {110, P_FM1, 4}, {70, P_XTYPE, 4}, {75, P_DTIME, 4},
     {85, P_RSIZE, 4}, {89, P_ORDER, 1}, {90, P_RSHIM, 1}, {40, P_SUB1, 4}, {44, P_DET1, 4}, {48, P_SWTIME, 4},
     {52, P_L1RATE, 12}, {14, P_TRANS, 1}, {80, P_MUTE1, 4}, {9, P_GLVL, 1},
-    {91, P_INSTR, 4}, {95, P_PAD, 4}, {32, P_WEAR, 4}, {36, P_MDRONE, 3}};
+    {91, P_INSTR, 4}, {95, P_PAD, 4}, {32, P_WEAR, 4}, {36, P_MDRONE, 3}, {115, P_TREC, 4}};
 static int32_t cc_param(uint32_t cc)
 {
     uint32_t i;
@@ -1020,7 +1023,7 @@ static const char *tiny_label(uint32_t pg, uint32_t i)
         [PG_SWELL] = {"TIME", "DEPTH", "FADE IN", "OUT"}, [PG_SETUP] = {"MORPH", "TUNING", "SYNC", "CC OUT"},
         [PG_AUTO] = {"AUTO", "TIME", "KEY FX", "CHORDS"}, [PG_MIX] = {"DRONE", "TAPE", "PAD", "NOISE"},
         [PG_MELODY] = {"INSTR", "FIT", "VARY", "CHANCE"}, [PG_PAD] = {"PAD", "CHANCE", "SWELL", "TONE"},
-        [PG_TAPE] = {"WEAR", "WOW", "FLUTTR", "AGE"}, [PG_REC] = {"INSTR", "WEAR", "TAPE", "DRONE"}};
+        [PG_TAPE] = {"WEAR", "WOBBLE", "AGE", "FX"}, [PG_MTAPE] = {"REC", "WOBBLE", "AGE", "WEAR"}, [PG_REC] = {"INSTR", "WEAR", "TAPE", "DRONE"}};
     if (PAGES[pg].voices)
         return V[i];
     if (pg == PG_CHAIN)
@@ -1109,6 +1112,23 @@ static void draw_top(void)
     gfx_fill(12, Y_TOP - 2, 216, 1, C_RULE);
 }
 
+
+/* a tiny label in a bottom column: letters closer together when it is wider than w (WOBBLE) */
+static void label_fit(int32_t x, int32_t y, const char *s, int32_t w, uint16_t c)
+{
+    int32_t n = gfx_strlen(s), over = gfx_text_w(&F_LABEL, s) - w, k, tight;
+    char ch[2] = {0, 0};
+    if (over <= 0 || n < 2) {
+        gfx_text(x, y, &F_LABEL, s, c);
+        return;
+    }
+    tight = (over + n - 2) / (n - 1);   /* pixels taken from each gap */
+    for (k = 0; k < n; k++) {
+        ch[0] = s[k];
+        x = gfx_text(x, y, &F_LABEL, ch, c) - tight;
+    }
+}
+
 static void draw_bottom(void)
 {
     uint32_t i, pg = vpage();
@@ -1138,7 +1158,7 @@ static void draw_bottom(void)
         char num[16], unit[8];
         int32_t pi = slot_of(pg, i), x = 12 + (int32_t)i * 56;
         value_text(pi, num, unit, 1);
-        gfx_text(x, Y_BOT + 15, &F_LABEL, tiny_label(pg, i), C_DIM);
+        label_fit(x, Y_BOT + 15, tiny_label(pg, i), 52, C_DIM);
         x = gfx_text(x, Y_BOT + 28, &F_LABEL, num, C_INK);
         gfx_text(x + 1, Y_BOT + 28, &F_LABEL, unit[0] == ' ' ? unit + 1 : unit, C_DIM);
     }
@@ -1396,7 +1416,7 @@ static void band_sig(uint32_t b, char *s)
         *p++ = (char)('0' + pr_used(ui.save_slot));
     } else {                                       /* the edit view */
         int32_t pi = ui.edit_pi == FOCUS_ALL ? slot_of(ui.page, 0) : ui.edit_pi;
-        *p++ = (char)('a' + (ui.edit_pi == FOCUS_ALL ? 50 : pi));
+        *p++ = ui.edit_pi == FOCUS_ALL ? '!' : (char)('A' + pi);   /* (one character: the value shown, 0..P_COUNT) */
         value_text(pi, num, unit, 0);
         p = put_s(p, num);
         if (NY_P[pi].fmt == FMT_PITCH)
