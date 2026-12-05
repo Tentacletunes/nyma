@@ -26,7 +26,8 @@ One slot. Recording again replaces it. Kept in flash ('NP' records in the sound 
   timing · softer notes · passing notes in leaps · an echo of the last two notes.
 - CHANCE: after a pass a breath (1.2 s + up to half a pass), then 15 – 100 % the next pass, else a silence.
 - The auto pad: at each pass the triad on the scale degree that holds most of the pass's notes (the root preferred),
-  root / fifth / third + octave / octave + fifth around C3 – B3, gliding; a second chord at the middle of passes
+  root / fifth / third + octave / octave + fifth around C3 – B3 at first, then each voice to the nearest tone of the
+  next chord (a 40 ms dip, a 0.25 s return: no glide); steady pitch, no tape; a second chord at the middle of passes
   longer than 5 s; on with PAD CHANCE (stays on more easily than it comes); swell 0.4 – 14 s.
 
 ## Sound

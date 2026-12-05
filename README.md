@@ -117,8 +117,8 @@ What NYMA does with it:
   a little faster or slower, loose timing.
 - **CHANCE**: after each pass a breath, then the next pass, or a silence for a while.
 - When the drone changes (a preset, a chord, AUTO), the next pass fits the new harmony.
-- **AUTO PAD**: four voices on the chord the melody suggests (from the drone's scale), gliding to the next; one chord a
-  pass, two for long ones. CHANCE: how often it plays; SWELL: how slowly it comes and goes (0.4 – 14 s); TONE.
+- **AUTO PAD**: four voices on the chord the melody suggests (from the drone's scale); at a new chord each voice
+  moves to the nearest note of it, with a soft dip (no gliding); steady, no tape on it; one chord a pass, two for long ones. CHANCE: how often it plays; SWELL: how slowly it comes and goes (0.4 – 14 s); TONE.
 - **TAPE**, on the melody only: WOW (an irregular waver of 2.5 – 4 Hz over a slow drift), FLUTTER (a fast shimmer),
   AGE (a cassette's tone: a darker top, a warm bump low down, and its hiss); WEAR moves them all and adds saturation,
   dropouts, now and then a failure (the pitch sags and recovers) and the tape starting or stopping (the pitch rising

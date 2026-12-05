@@ -47,7 +47,7 @@ typedef struct {
     uint8_t det;                 /* the second one detuned (cents) */
     uint8_t oct2;                /* ... and an octave up (1) */
     uint8_t tone;                /* its low-pass, 0..127 (TONE moves it) */
-    uint8_t vib;                 /* a slow chorus wobble (cents) */
+    uint8_t vib;                 /* (unused: the pads stay steady) */
     uint16_t gain;               /* Q8: all the pads about as loud */
 } ny_pad_t;
 enum { D_WARM, D_GLASS, D_AIR, D_STRINGS, D_DARK, D_CHOIR, D_HOLLOW, D_SHIMMER, D_COUNT };
@@ -163,6 +163,7 @@ static struct {
     /* the pad */
     uint8_t pad_on;
     int32_t pad_env, pad_p[4], pad_t[4];         /* level Q15; pitch, target in 1/64 semitone x 256 */
+    int32_t pad_vg[4];                           /* each voice's own level, Q15: it dips to change its note */
     uint32_t pad_ph[4][2];
     int32_t pad_l1[4], pad_l2[4];
     int32_t chord2[4];
@@ -203,6 +204,7 @@ static void phrase_init(void)
     ph.rng = 0x9E3779B9u;
     ph.drop_g = ph.drop_t = 32767;
     ph.speed = ph.speed_t = 65536;
+    ph.pad_vg[0] = ph.pad_vg[1] = ph.pad_vg[2] = ph.pad_vg[3] = 32767;
 }
 
 /* ---------------------------------------------------------------- the drone's harmony --- */
@@ -460,7 +462,6 @@ static void ph_pad_run(uint32_t n)
     int32_t e0 = ph.pad_env, e1, tgt = ph.pad_on && ny.p[P_PAD] ? 32767 : 0, k, i;
     uint32_t sw = MS2B(400u + (uint32_t)ny.p[P_PSWELL] * (uint32_t)ny.p[P_PSWELL] * 14u / 10u);   /* 0.4 .. 14 s */
     int32_t cut = ny_clamp(pd->tone + (ny.p[P_PTONE] - 50) * 6 / 5, 0, 127), c = ny_clamp(NY_CUT_F[cut] * 4, 200, 32000);
-    int32_t vib = NY_SINE[(ph.vph * 3u) >> 22];
     for (i = 0; i < (int32_t)n; i++)
         ph_pad_l[i] = ph_pad_r[i] = 0;
     if (ph.pad_env < tgt)
@@ -472,16 +473,27 @@ static void ph_pad_run(uint32_t n)
         return;
     for (k = 0; k < 4; k++) {
         uint32_t inc1, inc2, div1, div2;
-        int32_t p;
-        ph.pad_p[k] += (ph.pad_t[k] - ph.pad_p[k]) / 600;   /* the chord glides (~0.4 s) */
+        int32_t p, v0 = ph.pad_vg[k], v1;
+        /* a new note: no glide (it sounded like a tape stopping): the voice dips (~40 ms), takes its note, swells back
+         * (~0.25 s) */
+        if (ph.pad_t[k] != ph.pad_p[k]) {
+            if (!e0 || !v0)
+                ph.pad_p[k] = ph.pad_t[k];
+            else
+                ph.pad_vg[k] = ny_clamp(v0 - 32767 / (int32_t)MS2B(40u), 0, 32767);
+        } else if (v0 < 32767) {
+            ph.pad_vg[k] = ny_clamp(v0 + 32767 / (int32_t)MS2B(250u), 0, 32767);
+        }
+        v1 = ph.pad_vg[k];
         p = ph.pad_p[k] >> 8;
-        inc1 = ny_pitch_inc(p + ((vib * pd->vib * (k & 1 ? -1 : 1)) >> 15) * 64 / 100);
+        inc1 = ny_pitch_inc(p);                  /* (steady: no wobble, nothing tape-like on the pad) */
         inc2 = ny_pitch_inc(p + pd->det * 64 / 100 + (pd->oct2 ? 768 : 0));
         div1 = (inc1 >> 15) | 1u;
         div2 = (inc2 >> 15) | 1u;
         for (i = 0; i < (int32_t)n; i++) {
             int32_t x = (ny_osc(pd->w1, ph.pad_ph[k][0], inc1, div1) + ny_osc(pd->w2, ph.pad_ph[k][1], inc2, div2)) >> 1;
-            int32_t g = e0 + (((e1 - e0) * i) >> 5), y;
+            int32_t g = e0 + (((e1 - e0) * i) >> 5), y, gv = v0 + (((v1 - v0) * i) >> 5);
+            g = (g * (gv >> 1)) >> 14;
             ph.pad_ph[k][0] += inc1;
             ph.pad_ph[k][1] += inc2;
             ph.pad_l1[k] += ((x - ph.pad_l1[k]) * c) >> 15;
@@ -526,6 +538,63 @@ static void ph_pad_chord(uint32_t n0, uint32_t n1, int32_t *out)
         out[2] = (r + 12 + th) * 64 * 256;
         out[3] = (r + 19) * 64 * 256;
     }
+}
+
+/* the pad onto the chord c (root, fifth, third, octave): voiced as given when it is silent, else each voice to the
+ * nearest note of the new chord (the root, the third and the fifth each taken by the voice nearest it): small steps */
+static void ph_pad_target(const int32_t *c)
+{
+    int32_t pc[3], k, j, taken[4] = {0, 0, 0, 0}, cur[4], tgt[4];
+    if (!ph.pad_env) {
+        for (k = 0; k < 4; k++)
+            ph.pad_t[k] = ph.pad_p[k] = c[k];
+        return;
+    }
+    pc[0] = (c[0] / (64 * 256)) % 12;            /* root, fifth, third */
+    pc[1] = (c[1] / (64 * 256)) % 12;
+    pc[2] = (c[2] / (64 * 256)) % 12;
+    for (k = 0; k < 4; k++) {
+        cur[k] = (ph.pad_t[k] / 256 + 32) / 64;  /* (the note it is on, or going to) */
+        tgt[k] = cur[k];
+    }
+    for (j = 0; j < 3; j++) {                    /* each chord tone: the free voice nearest it */
+        int32_t bk = -1, bn = 0, bd = 99;
+        for (k = 0; k < 4; k++) {
+            int32_t n, d;
+            if (taken[k])
+                continue;
+            for (n = 46; n <= 79; n++)
+                if (((n % 12) == pc[j]) && (d = n > cur[k] ? n - cur[k] : cur[k] - n) < bd) {
+                    bd = d;
+                    bk = k;
+                    bn = n;
+                }
+        }
+        if (bk >= 0) {
+            taken[bk] = 1;
+            tgt[bk] = bn;
+        }
+    }
+    for (k = 0; k < 4; k++) {                    /* the fourth: the nearest chord tone not already sounding there */
+        int32_t n, bn = cur[k], bd = 99;
+        if (taken[k])
+            continue;
+        for (n = 46; n <= 79; n++) {
+            int32_t d = n > cur[k] ? n - cur[k] : cur[k] - n, m;
+            if ((n % 12) != pc[0] && (n % 12) != pc[1] && (n % 12) != pc[2])
+                continue;
+            for (m = 0; m < 4; m++)
+                if (taken[m] && tgt[m] == n)
+                    break;
+            if (m == 4 && d < bd) {
+                bd = d;
+                bn = n;
+            }
+        }
+        tgt[k] = bn;
+    }
+    for (k = 0; k < 4; k++)
+        ph.pad_t[k] = tgt[k] * 64 * 256;
 }
 
 /* ---------------------------------------------------------------- the composer --- */
@@ -687,11 +756,8 @@ static void ph_start_pass(void)
         int32_t c[4], k;
         uint32_t half = ph.pass_n / 2u;
         ph_pad_chord(0, len > MS2B(5000u) && half ? half : ph.pass_n, c);
-        for (k = 0; k < 4; k++) {
-            ph.pad_t[k] = c[k];
-            if (!ph.pad_env)
-                ph.pad_p[k] = c[k];
-        }
+        (void)k;
+        ph_pad_target(c);
         ph.chord2_at = 0;
         if (len > MS2B(5000u) && half) {         /* a long pass: a second chord for its second half */
             ph_pad_chord(half, ph.pass_n, ph.chord2);
@@ -817,9 +883,7 @@ static void ph_tick(void)
             ph.speed_t = 0;
         }
         if (ph.chord2_at && (int32_t)(ph.now - ph.chord2_at) >= 0) {
-            uint32_t k;
-            for (k = 0; k < 4u; k++)
-                ph.pad_t[k] = ph.chord2[k];
+            ph_pad_target(ph.chord2);
             ph.chord2_at = 0;
         }
         if (ph.pass_i >= ph.pass_n && (int32_t)(ph.now - ph.pass_end) >= 0) {   /* the pass is over: a breath */
