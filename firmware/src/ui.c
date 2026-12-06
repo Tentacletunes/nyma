@@ -1225,6 +1225,68 @@ static void draw_bottom(void)
     }
 }
 
+/* MIX: a mixer. Four channel strips over their knobs' columns, each with its icon (the drone a wave, the music box,
+ * the pad a chord, the noise a scribble) and a fader: the line filled up to its level, the cap on it. */
+static void draw_mixer(int32_t y0, int32_t y1)
+{
+    static const int8_t PIDX[4] = {P_MDRONE, P_MBOX, P_MPAD, P_NLVL};
+    uint32_t t = fm1_ms, i;
+    int32_t ft = y0 + 58, fb = y1 - 14, k;
+    for (i = 0; i < 4u; i++) {
+        const ny_param_t *pp = &NY_P[PIDX[i]];
+        int32_t cx = 30 + (int32_t)i * 56, v = ny.p[PIDX[i]], span = pp->max - pp->min;
+        int32_t lv = span ? (v - pp->min) * (fb - ft) / span : 0, yc = fb - lv, iy = y0 + 32;
+        int32_t live = v > pp->min && (i == 0u ? ny.drone : i == 1u ? ph.playing : i == 2u ? ph.pad_env > 0 : ny.drone);
+        uint16_t c = live ? C_INK : C_DIM;
+        uint32_t a = live ? 15u : 9u;
+        switch (i) {
+        case 0: {                                /* the drone: a slow wave, moving while it plays */
+            int32_t px = 0, py = 0;
+            for (k = 0; k <= 26; k++) {
+                uint32_t an = (uint32_t)k * 79u + (live ? t / 6u : 0u);
+                int32_t x = cx - 13 + k, y = iy - ((NY_SINE[an & 1023u] * 6) >> 15);
+                if (k)
+                    gfx_aline(px, py, x, y, c, a);
+                px = x;
+                py = y;
+            }
+            break;
+        }
+        case 1:                                  /* the music box, its crank turning as it plays */
+            draw_musicbox(cx, iy, 28, 14, ph.rev >> 22, 0, c, a);
+            break;
+        case 2:                                  /* the pad: a chord, three notes on one stem */
+            for (k = 0; k < 3; k++) {
+                gfx_ellipse(cx - 2, iy + 7 - k * 6, 4, 3, 0, 32, c, a);
+                gfx_fill(cx - 5, iy + 6 - k * 6, 6, 3, c);
+            }
+            gfx_aline(cx + 2, iy + 7, cx + 2, iy - 14, c, a);
+            gfx_aline(cx + 3, iy + 7, cx + 3, iy - 14, c, a);
+            break;
+        default: {                               /* the noise: a scribble, restless while it sounds */
+            uint32_t r = 0x2545F491u + (live ? t / 90u : 0u) * 2654435761u;
+            int32_t px = cx - 13, py = iy;
+            for (k = 1; k <= 13; k++) {
+                int32_t x = cx - 13 + k * 2, y;
+                r ^= r << 13; r ^= r >> 17; r ^= r << 5;
+                y = iy + (int32_t)(r % 15u) - 7;
+                gfx_aline(px, py, x, y, c, a);
+                px = x;
+                py = y;
+            }
+            break;
+        }
+        }
+        for (k = 0; k <= 4; k++)                 /* the scale: a tick every quarter */
+            gfx_fill(cx - 11, fb - k * (fb - ft) / 4, k == 0 || k == 4 ? 5 : 3, 1, C_RULE);
+        gfx_fill(cx - 1, ft, 2, fb - ft + 1, C_RULE);   /* the fader's line */
+        if (lv > 0)
+            gfx_fill(cx - 1, yc, 3, lv + 1, live ? C_ACC : C_DIM);   /* filled up to the level */
+        gfx_fill(cx - 8, yc - 2, 17, 5, C_INK);  /* the cap */
+        gfx_fill(cx - 6, yc, 13, 1, C_BG);
+    }
+}
+
 /* the mood, and what goes over it: the preset's name (PRESETS turned), the key pressed */
 static void draw_mood(int32_t y0, int32_t y1)
 {
@@ -1245,6 +1307,9 @@ static void draw_mood(int32_t y0, int32_t y1)
             gfx_fill(28, y0 + 10, 7, 7, C_ACC);
         gfx_text(40, y0 + 7, &F_LABEL, "REC", C_ACC);
         text_mid(y1 - 26, &F_LABEL, "PLAY YOUR IDEA    REC: DONE", C_DIM);
+    } else if (ui.page == PG_MIX) {                /* MIX: a mixer */
+        gfx_fill(0, y0, 240, y1 - y0, C_BG);
+        draw_mixer(y0, y1);
     } else if (ui.page == PG_MTAPE) {              /* MASTER TAPE: the cassette everything goes onto; it turns when on */
         static uint32_t rot;
         int32_t on = mtape_on();

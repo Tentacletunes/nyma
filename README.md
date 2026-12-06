@@ -125,7 +125,8 @@ What NYMA does with it:
 - **AUTO PAD**: four voices on the chord the melody suggests (from the drone's scale); at a new chord each voice
   moves to the nearest note of it, with a soft dip (no gliding), steady; one chord a pass, two for long ones. CHANCE: how often it plays; SWELL: how slowly it comes and goes (0.4 – 14 s); TONE.
 - The melody and the pad play through the global effects (reverb, delay, drive), like the drone.
-- **MIX**: the drone's four voices, the music box, the auto pad, the noise.
+- **MIX**: the drone's four voices, the music box, the auto pad, the noise; its page is a mixer, a fader for each
+  with its icon (lit while that part sounds).
 - **MASTER TAPE** (FX), an extra: everything (drone, grains, melody, pad, effects) onto a cassette at the very end;
   its page shows the cassette, turning when it is on, and a little one sits in the top bar. REC LEVEL: how hard it hits the tape (warm saturation, the level stays the same), WOBBLE, AGE, WEAR (dropouts
   and failures). All four at 0 (the default): off, nothing changes.
