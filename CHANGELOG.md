@@ -15,6 +15,9 @@
 - The pages in five sections, one button each: DRONE (HOME: the voice pages, DRONE SWELL, the LFOs), MUSIC BOX
   (LFO: MUSIC BOX, AUTO PAD), FX (FX), MIXER (ENV: MIX, MASTER TAPE), SETUP (EDIT); the screen names the section.
 - MIX: DRONE, MUSIC BOX, PAD, NOISE, shown as a mixer: four faders with icons.
+- The MUSIC BOX section has its own pages (the mood animation is the drone's): MUSIC BOX shows the box, its crank
+  turning as it plays, and the pass playing now as notes with where the crank is; AUTO PAD its four voices as lines
+  at their notes, swelling. With nothing recorded both say so, and how: REC, a few notes, REC.
 - The FX pages show what each effect does in place of the mood: the reverb's tail (shimmer sparks, FREEZE), the
   echoes (a light running along them at the delay time), the wave through the drive (the real curve), the chain in its
   order with each mix, the grains' shape.

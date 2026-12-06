@@ -46,7 +46,7 @@ of VARIATION, how often CHANCE plays, the reverb's tail, the echoes ...).
 | Button | Section | Pages |
 |---|---|---|
 | **HOME** | **DRONE** | LEVEL · TONE · PITCH · WAVE · SUB · DETUNE · CROSS FM · NOISE · DRONE SWELL · LFO 1 · LFO 2 · LFO 3 |
-| **LFO** | **MUSIC BOX** | MUSIC BOX · AUTO PAD |
+| **LFO** | **MUSIC BOX** | MUSIC BOX · AUTO PAD (their own pages: the box and the notes it is playing, the pad's voices; with nothing recorded they say how: REC, a few notes, REC) |
 | **FX** | **FX** | REVERB · DELAY · DRIVE · FX CHAIN · GRAINS (each drawn as what it does: the reverb's tail, the echoes, the wave through the drive, the chain, the grains' shape) |
 | **ENV** | **MIXER** | MIX (faders) · MASTER TAPE (the cassette) |
 | **EDIT** | **SETUP** | SETUP · AUTO |

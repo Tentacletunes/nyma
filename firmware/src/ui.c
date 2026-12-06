@@ -1510,6 +1510,106 @@ static void mix_icon(uint32_t i, int32_t cx, int32_t iy, uint16_t c, uint32_t a,
     }
 }
 
+/* ---- the MUSIC BOX section's pages: what the music box and the pad are doing (the mood is the drone's) ---- */
+/* nothing recorded yet: say so, and how (the music box and the pad only play once there is an idea in the box) */
+static void draw_empty_help(int32_t y, const char *what)
+{
+    static const char *const HOW = "REC   A FEW NOTES   REC";
+    int32_t w = gfx_text_w(&F_LABEL, HOW);
+    text_mid(y, &F_WIDE, "NOTHING RECORDED", C_INK);
+    if ((fm1_ms / 500u) & 1u)                    /* (the REC light's blink) */
+        gfx_fill((240 - w) / 2 - 12, y + 30, 7, 7, C_ACC);
+    text_mid(y + 27, &F_LABEL, HOW, C_ACC);
+    text_mid(y + 44, &F_LABEL, what, C_DIM);
+}
+
+/* MUSIC BOX: the box (its crank turns as it plays, the instrument on its front), the pass playing now as notes (this
+ * pass's own version: VARIATION shows), the ones played lit, a line where the crank is; what it is doing */
+static void draw_box_page(int32_t y0, int32_t y1)
+{
+    int32_t has = ny_phr.n > 0, k, rx0 = 18, rx1 = 222, ry0 = y0 + 104, ry1 = y0 + 142;
+    const char *st;
+    gfx_fill(0, y0, 240, y1 - y0, C_BG);
+    draw_musicbox(120, y0 + 50, 176, 84, ph.rev >> 22, ph_instr(ny.p[P_INSTR])->name, ph.playing ? C_INK : C_DIM,
+                  ph.playing ? 15u : 9u);
+    if (!has) {
+        draw_empty_help(y0 + 102, "IT PLAYS YOUR IDEA ON AND ON");
+        return;
+    }
+    if (has && ph.pass_n) {                      /* the pass: notes on a little roll */
+        int32_t lo = 127, hi = 0, len = (int32_t)ph.pass_len + 1, at = (int32_t)(ph.cpos >> 8) - (int32_t)MS2B(80u);
+        for (k = 0; k < (int32_t)ph.pass_n; k++) {
+            lo = ph.pass[k].note < lo ? ph.pass[k].note : lo;
+            hi = ph.pass[k].note > hi ? ph.pass[k].note : hi;
+        }
+        if (hi - lo < 12) {
+            lo -= (12 - (hi - lo)) / 2;
+            hi = lo + 12;
+        }
+        gfx_fill(rx0, ry1 + 3, rx1 - rx0, 1, C_RULE);
+        for (k = 0; k < (int32_t)ph.pass_n; k++) {
+            const ph_ev_t *e = &ph.pass[k];
+            int32_t x = rx0 + (int32_t)(e->t / 4u) * (rx1 - rx0) / (len / 4 + 1);
+            int32_t w = (int32_t)(e->d / 4u) * (rx1 - rx0) / (len / 4 + 1), y = ry1 - (e->note - lo) * (ry1 - ry0) / (hi - lo);
+            w = w < 4 ? 4 : w > 30 ? 30 : w;
+            if (x + w > rx1)
+                w = rx1 - x;
+            if (w > 0)
+                gfx_fill(x, y - 1, w, 3, ph.playing && k < (int32_t)ph.pass_i ? C_ACC : C_DIM);
+        }
+        if (ph.playing && at >= 0 && at <= len) {   /* where the crank has got to */
+            int32_t x = rx0 + (at / 4) * (rx1 - rx0) / (len / 4 + 1);
+            gfx_fill(x, ry0 - 4, 1, ry1 - ry0 + 8, C_INK);
+        }
+    }
+    st = !ny.drone ? "WAITING FOR PLAY" : ph.playing ? "PLAYING" : "A PAUSE";
+    text_mid(y1 - 24, &F_LABEL, st, ph.playing ? C_ACC : C_DIM);
+}
+
+/* AUTO PAD: its four voices as lines at their notes (brighter as the pad swells, each dipping as it changes note),
+ * their names; the pad's sound; what it is doing */
+static void draw_pad_page(int32_t y0, int32_t y1)
+{
+    int32_t on = ny.p[P_PAD] > 0, k, lo = 36, hi = 84, ya = y0 + 40, yb = y0 + 134;
+    const char *st;
+    gfx_fill(0, y0, 240, y1 - y0, C_BG);
+    text_mid(y0 + 8, &F_WIDE, on ? ph_pad(ph.pad_sel > 0 ? ph.pad_sel - 1 : 0)->name : "OFF", on ? C_INK : C_DIM);
+    if (!ny_phr.n) {                             /* it follows the music box: nothing to follow yet */
+        draw_empty_help(y0 + 60, "THE PAD PLAYS ALONG WITH IT");
+        return;
+    }
+    for (k = 0; k <= 4; k++)                     /* C2 C3 C4 C5 (and C6): faint lines */
+        if (lo + k * 12 <= hi)
+            gfx_fill(56, yb - (k * 12) * (yb - ya) / (hi - lo), 168, 1, RGB(0x18, 0x18, 0x1C));
+    if (on) {
+        int32_t lab[4], nl = 0, j, near;
+        for (k = 0; k < 4; k++) {
+            int32_t p = ph.pad_p[k] >> 9, m = p / NY_PIT_UNIT, y, lvl;
+            uint32_t a;
+            char nt[12];
+            if (!p)
+                continue;
+            y = yb - ny_clamp(m - lo, 0, hi - lo) * (yb - ya) / (hi - lo);
+            lvl = (ph.pad_env >> 8) * (ph.pad_vg[k] >> 8) >> 7;   /* 0..127 */
+            a = (uint32_t)(2 + lvl * 13 / 127);
+            gfx_aline(60, y, 220, y, C_ACC, a);
+            gfx_aline(60, y + 1, 220, y + 1, C_ACC, a);
+            gfx_aline(60, y - 1, 220, y - 1, C_ACC, a / 3u);
+            gfx_aline(60, y + 2, 220, y + 2, C_ACC, a / 3u);
+            for (j = 0, near = 0; j < nl; j++)   /* (a name only where it has room) */
+                near |= lab[j] - y < 13 && y - lab[j] < 13;
+            if (!near) {
+                note_text(nt, p, 0);
+                gfx_text(14, y - 6, &F_LABEL, nt, lvl > 8 ? C_INK : C_DIM);
+                lab[nl++] = y;
+            }
+        }
+    }
+    st = !on ? "TURN K1 TO CHOOSE A PAD" :
+         ph.pad_env && ph.pad_on ? "PLAYING THE MUSIC BOX'S CHORDS" : ph.pad_env ? "FADING" : "RESTING";
+    text_mid(y1 - 24, &F_LABEL, st, ph.pad_env ? C_ACC : C_DIM);
+}
+
 /* MIX: a mixer. Four channel strips over their knobs' columns, each with its icon (the drone a wave, the music box,
  * the pad a chord, the noise a scribble) and a fader: the line filled up to its level, the cap on it. */
 static void draw_mixer(int32_t y0, int32_t y1)
@@ -1555,6 +1655,10 @@ static void draw_mood(int32_t y0, int32_t y1)
             gfx_fill(28, y0 + 10, 7, 7, C_ACC);
         gfx_text(40, y0 + 7, &F_LABEL, "REC", C_ACC);
         text_mid(y1 - 26, &F_LABEL, "PLAY YOUR IDEA    REC: DONE", C_DIM);
+    } else if (ui.page == PG_MELODY) {             /* MUSIC BOX: the box and what it plays (the mood is the drone's) */
+        draw_box_page(y0, y1);
+    } else if (ui.page == PG_PAD) {                /* AUTO PAD: its voices */
+        draw_pad_page(y0, y1);
     } else if (pg_group(ui.page) == GP_FX) {       /* FX: what each effect does */
         fx_draw(ui.page, y0, y1);
     } else if (ui.page == PG_MIX) {                /* MIX: a mixer */
