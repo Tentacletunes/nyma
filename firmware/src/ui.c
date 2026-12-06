@@ -158,6 +158,8 @@ static struct {
     uint8_t touched;                      /* a button or knob used since the start (the first-run hint goes) */
     uint32_t home_down;                   /* HOME: when pressed (held 0.6 s: the MUSIC BOX page) */
     int32_t mix_pi;                       /* MIX: the fader just moved (lit until mix_ms) */
+    uint32_t glatch;                      /* HOLD: the keys latched by a double tap (bit k) */
+    uint32_t key_t[32];                   /* each key's last press (a double tap: two within 0.35 s) */
     uint32_t mix_ms;
 } ui;
 static uint32_t vpage(void) { return ui.rehearse ? PG_REC : ui.page; }   /* the page the knobs and the bottom bar are on */
@@ -651,10 +653,27 @@ static void key_down(uint32_t k)
         phrase_send(PE_ON, 53u + k, 100u);
         return;
     }
-    if (ny.p[P_GLATCH])
+    if (ny.p[P_GLATCH]) {                          /* LATCH: a tap on, a tap off */
         ny.gkeys ^= 1u << k;
-    else
+    } else if ((ui.glatch >> k) & 1u) {            /* HOLD, a latched key: a tap lets it go */
+        ui.glatch &= ~(1u << k);
+        ny.gkeys &= ~(1u << k);
+        ui.key_t[k] = 0;                           /* (so this tap doesn't start a double tap) */
+        put_s(put_u(put_s(t, "KEY "), k + 1u), "  -  ");
+        say(t, NY_CLOUD[k].name, 0);
+        return;
+    } else {                                       /* HOLD: while held; a double tap latches it */
+        uint32_t now = fm1_ms;
         ny.gkeys |= 1u << k;
+        if (ui.key_t[k] && now - ui.key_t[k] < 350u) {
+            ui.glatch |= 1u << k;
+            ui.key_t[k] = 0;
+            put_s(put_u(put_s(t, "KEY "), k + 1u), "  LATCHED  ");
+            say(t, NY_CLOUD[k].name, 1);
+            return;
+        }
+        ui.key_t[k] = stamp(now);
+    }
     put_s(put_u(put_s(t, "KEY "), k + 1u), (ny.gkeys >> k) & 1u ? "  +  " : "  -  ");
     say(t, NY_CLOUD[k].name, (ny.gkeys >> k) & 1u);
 }
@@ -664,7 +683,7 @@ static void key_up(uint32_t k)
         phrase_send(PE_OFF, 53u + k, 0);
         return;
     }
-    if (k < GR_KEYS && !ny.p[P_GLATCH])
+    if (k < GR_KEYS && !ny.p[P_GLATCH] && !((ui.glatch >> k) & 1u))   /* (a latched one stays) */
         ny.gkeys &= ~(1u << k);
 }
 
@@ -754,6 +773,7 @@ static void midi_poll(void)
         else if (d1 == 120u || d1 == 123u) {
             ny.drone = 0;
             ny.gkeys = 0;
+            ui.glatch = 0;
         } else
             cc_set(cc_param(d1), d2);
     }
@@ -1502,7 +1522,17 @@ static void fx_draw_grains(int32_t y0, int32_t y1)
     }
     text_left(xa, y0 + 8, "FADE IN", C_DIM);
     text_right(xd, y0 + 8, "FADE OUT", C_DIM);
-    text_at((xb + xc) / 2, base - h - 16 < y0 + 24 ? y0 + 24 : base - h - 16, ny.p[P_GLATCH] ? "LATCH" : "HOLD", C_INK);
+    {
+        char lt[24];
+        uint32_t nl = 0, b;
+        for (b = 0; b < GR_KEYS; b++)
+            nl += (ui.glatch >> b) & 1u;
+        if (ny.p[P_GLATCH] || !nl)
+            put_s(lt, ny.p[P_GLATCH] ? "LATCH" : "HOLD");
+        else                                     /* (HOLD with keys latched by a double tap) */
+            put_s(put_u(put_s(lt, "HOLD  +"), nl), " LATCHED");
+        text_at((xb + xc) / 2, base - h - 16 < y0 + 24 ? y0 + 24 : base - h - 16, lt, C_INK);
+    }
 }
 
 static void fx_draw(uint32_t pg, int32_t y0, int32_t y1)
@@ -1987,7 +2017,7 @@ static const char *const HELP[P_COUNT] = {
     [P_XTYPE] = "HOW THE WAVE IS BENT", [P_XDRV] = "HOW HARD IT IS DRIVEN", [P_XTONE] = "DARK  <  THE DRIVE  >  BRIGHT",
     [P_XMIX] = "HOW MUCH DRIVE", [P_ORDER] = "THE ORDER THE EFFECTS COME IN",
     [P_GLVL] = "HOW LOUD THE KEYS' LAYERS ARE", [P_GIN] = "HOW SLOWLY A LAYER FADES IN",
-    [P_GOUT] = "HOW SLOWLY IT FADES OUT WHEN LET GO", [P_GLATCH] = "HOLD: WHILE HELD   LATCH: TAP ON, TAP OFF",
+    [P_GOUT] = "HOW SLOWLY IT FADES OUT WHEN LET GO", [P_GLATCH] = "HOLD: WHILE HELD, DOUBLE TAP: STAYS ON   LATCH: TAP ON, TAP OFF",
     [P_L1RATE] = "HOW FAST IT MOVES", [P_L2RATE] = "HOW FAST IT MOVES", [P_L3RATE] = "HOW FAST IT MOVES",
     [P_L1DEPTH] = "HOW FAR IT MOVES ITS TARGET", [P_L2DEPTH] = "HOW FAR IT MOVES ITS TARGET",
     [P_L3DEPTH] = "HOW FAR IT MOVES ITS TARGET",

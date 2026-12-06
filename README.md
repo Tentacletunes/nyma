@@ -18,7 +18,7 @@
 
 ## About
 
-**Version 2.0: an ambient machine.** Press **REC**, play a few notes, any notes, press **REC** again. NYMA keeps your
+**Version 2.0.1: an ambient machine.** Press **REC**, play a few notes, any notes, press **REC** again. NYMA keeps your
 idea in a hand-cranked **music box** and turns it into an endless piece: it fits the notes to the drone, plays them
 on one of the mood's three instruments, a little different every time (the hand on the crank a little uneven too),
 with silences, and an **auto pad** plays the melody's chords, coming and going on its own. A touch of **MASTER TAPE**
@@ -65,7 +65,7 @@ of VARIATION, how often CHANCE plays, the reverb's tail, the echoes ...).
 | **REC** | tap: play mode, the keys play the mood's instrument (a music box on the screen) · tap again: the last phrase goes into the music box · hold 2 s: erase it |
 | **REC** + K1–K4 | mute (turn left) / unmute (right) a voice |
 | **GLO** | tap: CLEAN (the mood animation alone, full screen, on any page) · hold 1 s: AUTO on / off |
-| Keys | 27 granular layers (HOLD or LATCH on the GRAINS page) |
+| Keys | 27 granular layers (HOLD or LATCH on the GRAINS page; in HOLD a double tap keeps a layer on, a tap lets it go) |
 
 Buttons with a job glow; the one that is on is lit. Held while switching on: **OCT− + OCT+** update mode (see Install) · **SAVE** erase the memory (user presets,
 scenes, the last sound; press SAVE again to erase, any other button keeps everything) · **REC** the boot log.

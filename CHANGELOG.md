@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.1
+
+- Keys in HOLD: a double tap latches a layer (it stays on after you let go), a tap lets it go; the GRAINS page
+  shows how many are latched. LATCH mode as before.
+
 ## 2.0
 
 - THE MUSIC BOX. REC: the keys play the mood's instrument (a music box on the screen; K1 instrument, K2 fit, K3 the
