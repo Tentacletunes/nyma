@@ -22,7 +22,7 @@
 - A touch of MASTER TAPE on almost every mood (each to its character, barely audible: the level within 0.5 dB, the
   peaks a little rounder); more on BROKEN RADIO and DREAM MACHINE; BLANK clean.
 - CHANCE in plain numbers: about CHANCE passes in 100 (music box: 0 plays once after PLAY / REC, then rests; pad: 0
-  never). The pad rests (fades) when the music box does.
+  never). The pad plays on its own: PAD CHANCE 100 is always there, through the box's rests too.
 - HOME held: straight to the MUSIC BOX page. MIDI CC 114: REC (play mode / done), CC 119: erase.
 - BLANK: the auto pad can be any of all 8 pads too. The instrument MUSIC BOX is now TINES (a steel comb).
 - MIX: DRONE, MUSIC BOX, PAD, NOISE, shown as a mixer: four faders with icons.

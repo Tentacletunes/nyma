@@ -33,7 +33,8 @@ One slot. Recording again replaces it. Kept in flash ('NP' records in the sound 
 - The auto pad: at each pass the triad on the scale degree that holds most of the pass's notes (the root preferred),
   root / fifth / third + octave / octave + fifth around C3 – B3 at first, then each voice to the nearest tone of the
   next chord (a 40 ms dip, a 0.25 s return: no glide); steady pitch; a second chord at the middle of passes
-  longer than 5 s; on in PAD CHANCE % of the passes, off when the box rests; swell 0.4 – 14 s.
+  longer than 5 s; on in PAD CHANCE % of the passes and of the box's rests (it plays on its own: through a rest on the
+  last chord); swell 0.4 – 14 s.
 
 ## Sound
 

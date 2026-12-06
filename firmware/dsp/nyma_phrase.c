@@ -1005,9 +1005,10 @@ static void ph_tick(void)
         if (ph_chance((uint32_t)ny.p[P_MCHANCE])) {   /* (CHANCE: about that many passes of 100; 0: it played once after
                                                        * PLAY or REC and rests) */
             ph_start_pass();
-        } else {                                 /* silence for a pass's length; the pad rests with it (it fades) */
+        } else {                                 /* silence for a pass's length; the pad goes its own way: PAD CHANCE says
+                                                  * whether it plays on (on the last chord) while the box rests */
             ph.next_at = ph.now + len / 2u + ph_rnd(len + 1u);
-            ph.pad_on = 0;
+            ph.pad_on = ny.p[P_PAD] && ph_chance((uint32_t)ny.p[P_PCHANCE]);
         }
     }
 }

@@ -140,8 +140,8 @@ What NYMA does with it:
   without. Turn it to 0 for the clean sound.
 - When the drone changes (a preset, a chord, AUTO), the next pass fits the new harmony.
 - **AUTO PAD**: four voices on the chord the melody suggests (from the drone's scale); at a new chord each voice
-  moves to the nearest note of it, with a soft dip (no gliding), steady; one chord a pass, two for long ones. CHANCE: in how many passes it plays (0: never, 100: every one; it rests
-  when the music box does); SWELL: how slowly it comes and goes (0.4 – 14 s); TONE.
+  moves to the nearest note of it, with a soft dip (no gliding), steady; one chord a pass, two for long ones. CHANCE: how often it plays, on its own (0: never, 100: always, under the
+  melody and through its rests too); SWELL: how slowly it comes and goes (0.4 – 14 s); TONE.
 - The melody and the pad play through the global effects (reverb, delay, drive), like the drone.
 - **MIX**: the drone's four voices, the music box, the auto pad, the noise; its page is a mixer, a fader for each
   with its icon (lit while that part sounds).
