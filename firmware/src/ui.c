@@ -157,6 +157,8 @@ static struct {
     uint32_t rec_down;                    /* REC: when pressed (0: not held) */
     uint8_t touched;                      /* a button or knob used since the start (the first-run hint goes) */
     uint32_t home_down;                   /* HOME: when pressed (held 0.6 s: the MUSIC BOX page) */
+    int32_t mix_pi;                       /* MIX: the fader just moved (lit until mix_ms) */
+    uint32_t mix_ms;
 } ui;
 static uint32_t vpage(void) { return ui.rehearse ? PG_REC : ui.page; }   /* the page the knobs and the bottom bar are on */
 
@@ -347,6 +349,13 @@ static void param_set(int32_t pi, int32_t v)
 }
 static void show(int32_t pi)                   /* the value full screen for 1.6 s */
 {
+    if (ui.page == PG_MIX && !ui.rehearse && !ui.perf &&
+        (pi == P_MDRONE || pi == P_MBOX || pi == P_MPAD || pi == P_NLVL)) {   /* MIX: the mixer stays, its fader moves */
+        ui.mix_pi = pi;                            /* (and that channel is lit, its name and value below) */
+        ui.mix_ms = fm1_ms + 1600u;
+        ui.edit_ms = 0;
+        return;
+    }
     ui.edit_pi = pi;
     ui.edit_ms = fm1_ms + 1600u;
     ui.kick = 160;
@@ -1284,8 +1293,11 @@ static void draw_bottom(void)
         char num[16], unit[8];
         int32_t pi = slot_of(pg, i), x = 12 + (int32_t)i * 56;
         value_text(pi, num, unit, 1);
-        label_fit(x, Y_BOT + 15, tiny_label(pg, i), 52, C_DIM);
-        x = gfx_text(x, Y_BOT + 28, &F_LABEL, num, C_INK);
+        {
+            int32_t hot = pg == PG_MIX && pi == ui.mix_pi && fm1_ms < ui.mix_ms;   /* (MIX: the fader being moved) */
+            label_fit(x, Y_BOT + 15, tiny_label(pg, i), 52, hot ? C_ACC : C_DIM);
+            x = gfx_text(x, Y_BOT + 28, &F_LABEL, num, hot ? C_ACC : C_INK);
+        }
         gfx_text(x + 1, Y_BOT + 28, &F_LABEL, unit[0] == ' ' ? unit + 1 : unit, C_DIM);
     }
 }
@@ -1698,8 +1710,15 @@ static void draw_mixer(int32_t y0, int32_t y1)
         gfx_fill(cx - 1, ft, 2, fb - ft + 1, C_RULE);   /* the fader's line */
         if (lv > 0)
             gfx_fill(cx - 1, yc, 3, lv + 1, live ? C_ACC : C_DIM);   /* filled up to the level */
-        gfx_fill(cx - 8, yc - 2, 17, 5, C_INK);  /* the cap */
-        gfx_fill(cx - 6, yc, 13, 1, C_BG);
+        {
+            int32_t hot = PIDX[i] == ui.mix_pi && fm1_ms < ui.mix_ms;   /* (the fader being moved: lit) */
+            gfx_fill(cx - 8, yc - 2, 17, 5, hot ? C_ACC : C_INK);   /* the cap */
+            gfx_fill(cx - 6, yc, 13, 1, C_BG);
+            if (hot) {
+                gfx_fill(cx - 10, yc - 4, 21, 1, C_ACC);
+                gfx_fill(cx - 10, yc + 4, 21, 1, C_ACC);
+            }
+        }
     }
 }
 
@@ -2495,6 +2514,7 @@ static void band_sig(uint32_t b, char *s)
         *p++ = (char)('0' + ((ph.rev >> 22) / 64u));   /* (the little music box's crank) */
         *p++ = (char)('0' + (mtape_on() ? 1u + (fm1_ms / 120u) % 6u : 0u));   /* (the little cassette's reels turning) */
     } else if (b == 1) {                           /* the bottom */
+        *p++ = (char)('0' + (vpage() == PG_MIX && fm1_ms < ui.mix_ms ? 1 + ui.mix_pi % 64 : 0));   /* (MIX: the fader lit) */
         for (i = 0; i < 4; i++) {
             value_text(slot_of(vpage(), (uint32_t)i), num, unit, 1);
             p = put_s(p, num);

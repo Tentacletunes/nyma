@@ -27,7 +27,8 @@
 - AUTO PAD's CHANCE on K4, as on the MUSIC BOX page (PAD, SWELL, TONE, CHANCE).
 - HOME held: straight to the MUSIC BOX page. MIDI CC 114: REC (play mode / done), CC 119: erase.
 - BLANK: the auto pad can be any of all 8 pads too. The instrument MUSIC BOX is now TINES (a steel comb).
-- MIX: DRONE, MUSIC BOX, PAD, NOISE, shown as a mixer: four faders with icons.
+- MIX: DRONE, MUSIC BOX, PAD, NOISE, shown as a mixer: four faders with icons; turning one moves its fader on the mixer
+  itself (lit, its name and value lit below), no full-screen value.
 - The MUSIC BOX section has its own pages (the mood animation is the drone's): MUSIC BOX shows the box, its crank
   turning as it plays, and the pass playing now as notes with where the crank is; AUTO PAD its four voices as lines
   at their notes, swelling. With nothing recorded both say so, and how: REC, a few notes, REC.
