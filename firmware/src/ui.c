@@ -1509,7 +1509,7 @@ static void fx_draw(uint32_t pg, int32_t y0, int32_t y1)
 {
     gfx_fill(0, y0, 240, y1 - y0, C_BG);
     switch (pg) {
-    case PG_REVERB: fx_draw_reverb(y0, y1); break;
+    case PG_REVERB: fx_draw_reverb(y0, y1 - 26); break;   /* (room for the ALGORITHM box: SHIMMER) */
     case PG_DELAY: fx_draw_delay(y0, y1); break;
     case PG_DRIVE: fx_draw_drive(y0, y1); break;
     case PG_CHAIN: fx_draw_chain(y0, y1); break;
@@ -1785,7 +1785,7 @@ static void draw_algo_box(int32_t y1)
 {
     const page_t *pg = &PAGES[ui.page];
     char v[24], u[8], t[40];
-    int32_t w, x0 = 4, yb = y1 - 18;
+    int32_t w, x0 = 4, yb = y1 - 38;              /* (30 px high, 8 px over the bottom bar) */
     if (pg->alg >= 0) {
         value_text(pg->alg, v, u, 1);
         put_s(put_s(put_s(put_s(t, NY_P[pg->alg].brief), "  "), v), u[0] == ' ' ? u + 1 : u);
@@ -1795,10 +1795,13 @@ static void draw_algo_box(int32_t y1)
         return;
     }
     w = gfx_text_w(&F_LABEL, "<  ") + gfx_text_w(&F_LABEL, t) + 10;
-    gfx_fill(x0, yb, w, 16, C_BG);
-    gfx_fill(x0, yb, w, 1, C_RULE); gfx_fill(x0, yb + 15, w, 1, C_RULE);
-    gfx_fill(x0, yb, 1, 16, C_RULE); gfx_fill(x0 + w - 1, yb, 1, 16, C_RULE);
-    gfx_text(gfx_text(x0 + 5, yb + 2, &F_LABEL, "<  ", C_ACC), yb + 2, &F_LABEL, t, C_INK);
+    if (w < gfx_text_w(&F_LABEL, "ALGORITHM") + 10)
+        w = gfx_text_w(&F_LABEL, "ALGORITHM") + 10;
+    gfx_fill(x0, yb, w, 30, C_BG);
+    gfx_fill(x0, yb, w, 1, C_RULE); gfx_fill(x0, yb + 29, w, 1, C_RULE);
+    gfx_fill(x0, yb, 1, 30, C_RULE); gfx_fill(x0 + w - 1, yb, 1, 30, C_RULE);
+    gfx_text(x0 + 5, yb + 2, &F_LABEL, "ALGORITHM", C_DIM);      /* (its name, as on the panel) */
+    gfx_text(gfx_text(x0 + 5, yb + 15, &F_LABEL, "<  ", C_ACC), yb + 15, &F_LABEL, t, C_INK);
 }
 
 /* the mood, and what goes over it: the preset's name (PRESETS turned), the key pressed */
