@@ -5,7 +5,7 @@
  *               MASTER TAPE (REC LEVEL, WOBBLE, AGE, WEAR: everything onto a cassette at the end; all 0: off)
  *   LFO         LFO 1, 2, 3: RATE, DEPTH, WAVE, TARGET
  *   ENV         DRONE SWELL: the drone's tone opening with PLAY, its FADE IN / OUT; the composition (nyma_phrase.c): MIX (DRONE,
- *               MUSIC BOX, PAD, NOISE), MELODY (INSTRUMENT, FIT, VARIATION (also the crank's hand), CHANCE),
+ *               MUSIC BOX, PAD, NOISE), MUSIC BOX (INSTRUMENT, FIT, VARIATION (also the crank's hand), CHANCE),
  *               AUTO PAD (PAD, CHANCE, SWELL, TONE)
  *   EDIT        SETUP: MORPH TIME, TUNING (FREE / SEMITONES / JUST), MIDI CLOCK SYNC, CC OUT (settings);
  *               AUTO: the endless player (on / off, time a preset, key effects now and then, random chords)
@@ -80,7 +80,7 @@ static const page_t PAGES[PG_COUNT] = {
     [PG_LFO3] = {"LFO 3", {P_L3RATE, P_L3DEPTH, P_L3WAVE, P_L3DEST}, 0, -1},
     [PG_SWELL] = {"DRONE SWELL", {P_SWTIME, P_SWDEPTH, P_FADEIN, P_FADEOUT}, 0, -1},
     [PG_MIX] = {"MIX", {P_MDRONE, P_MBOX, P_MPAD, P_NLVL}, 0, -1},
-    [PG_MELODY] = {"MELODY", {P_INSTR, P_FIT, P_VAR, P_MCHANCE}, 0, -1},
+    [PG_MELODY] = {"MUSIC BOX", {P_INSTR, P_FIT, P_VAR, P_MCHANCE}, 0, -1},
     [PG_PAD] = {"AUTO PAD", {P_PAD, P_PCHANCE, P_PSWELL, P_PTONE}, 0, -1},
     [PG_SETUP] = {"SETUP", {P_MORPH, P_SNAP, P_SYNC, P_CCOUT}, 0, -1},
     [PG_AUTO] = {"AUTO", {P_AUTO, P_ATIME, P_AKEYS, P_ACHORD}, 0, -1},
@@ -438,11 +438,11 @@ static void rec_poll(uint32_t rel)
         ui.rehearse = 0;
         ui.full = 1;
         phrase_send(PE_ERASE, 0, 0);
-        say("MELODY ERASED", "", 1);
+        say("MUSIC BOX EMPTY", "", 1);
     } else {
         static const char *const BAR[5] = {"  .    ", "  ..   ", "  ...  ", "  .... ", "  ....."};
         uint32_t k = (t - 400u) * 5u / 1600u;
-        say("ERASE MELODY", BAR[k > 4u ? 4u : k], 0);
+        say("EMPTY THE BOX", BAR[k > 4u ? 4u : k], 0);
     }
 }
 
@@ -1327,6 +1327,14 @@ static void edit_titles(int32_t pi, int32_t all, char *who, char *what)
         for (i = 0; i < 7; i++) who[i] = l[i];
         who[7] = 0;
         put_s(what, l + 8);
+        return;
+    }
+    if ((l[0] == 'M' && l[1] == 'U' && l[2] == 'S' && l[5] == ' ' && l[9] == ' ') ||   /* "MUSIC BOX FIT", "AUTO PAD TONE": */
+        (l[0] == 'A' && l[1] == 'U' && l[2] == 'T' && l[4] == ' ' && l[5] == 'P' && l[8] == ' ')) {   /* two words, one */
+        i = l[0] == 'M' ? 9 : 8;
+        for (int32_t j = 0; j < i; j++) who[j] = l[j];
+        who[i] = 0;
+        put_s(what, l + i + 1);
         return;
     }
     while (l[i] && l[i] != ' ' && i < 15) { who[i] = l[i]; i++; }    /* "REVERB SIZE": REVERB, SIZE */

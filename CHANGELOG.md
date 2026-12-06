@@ -15,7 +15,7 @@
 - MIX: DRONE, MUSIC BOX, PAD, NOISE.
 - Each mood its kit: 3 instruments (of 10) and 3 pads (of 8), balanced against its drone.
 - SWELL is now DRONE SWELL (it shapes the drone's start with PLAY, not the pad).
-- New ENV pages MIX, MELODY, AUTO PAD, FX page MASTER TAPE; MIDI CCs 91–98, 36–38, 115–118; the REC light breathes in
+- New ENV pages MIX, MUSIC BOX, AUTO PAD, FX page MASTER TAPE; MIDI CCs 91–98, 36–38, 115–118; the REC light breathes in
   play mode, lit with a melody in.
 
 ## 1.1

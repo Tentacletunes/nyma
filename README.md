@@ -45,7 +45,7 @@ Five groups of pages, one button each. Every page has four values on **K1–K4**
 | **HOME** | LEVEL · TONE · PITCH · WAVE · SUB · DETUNE · CROSS FM · NOISE |
 | **FX** | REVERB · DELAY · DRIVE · FX CHAIN · GRAINS · MASTER TAPE |
 | **LFO** | LFO 1 · LFO 2 · LFO 3 |
-| **ENV** | DRONE SWELL · MIX · MELODY · AUTO PAD |
+| **ENV** | DRONE SWELL · MIX · MUSIC BOX · AUTO PAD |
 | **EDIT** | SETUP · AUTO |
 | K1–K4 | the page's four values |
 | ALGORITHM | voice pages: all four voices at once (WAVE: all to one wave) · PITCH: **CHORD** · REVERB: **SHIMMER** |
@@ -83,7 +83,7 @@ scenes, the last sound; press SAVE again to erase, any other button keeps everyt
 | LFO 1–3 | rate (0.02 – 20 Hz) | depth | wave | target |
 | DRONE SWELL | time | depth (the drone starts dark and opens over TIME) | drone fade in (PLAY) | drone fade out |
 | MIX | drone | music box (the melody) | auto pad | noise |
-| MELODY | instrument (the mood's 1 / 2 / 3) | fit | variation | chance |
+| MUSIC BOX | instrument (the mood's 1 / 2 / 3) | fit | variation (also the crank) | chance |
 | AUTO PAD | off / the mood's pad 1 / 2 / 3 | chance | swell (how slowly it comes and goes) | tone |
 | SETUP | morph time | tuning (free, semitones, just) | MIDI clock sync | CC out |
 | AUTO | on / off | time a preset (1–15 min) | key effects | random chords |
@@ -158,7 +158,7 @@ USB-MIDI and TRS MIDI IN (type A), any channel.
 | CC 52–63 | LFO 1, 2, 3: rate, depth, wave, target |
 | CC 48–51 | DRONE SWELL time, depth, fade in, fade out |
 | CC 14 · 80–83 · 9 | transpose · voice mutes 1–4 · grains level |
-| CC 91–94 · 95–98 | MELODY instrument, fit, variation, chance · AUTO PAD pad, chance, swell, tone |
+| CC 91–94 · 95–98 | MUSIC BOX instrument, fit, variation, chance · AUTO PAD pad, chance, swell, tone |
 | CC 36–38 | MIX drone, music box, pad |
 | CC 115–118 | MASTER TAPE rec level, wobble, age, wear |
 | CC 120, 123 | all off |
