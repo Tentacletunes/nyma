@@ -1860,11 +1860,16 @@ static void draw_mood(int32_t y0, int32_t y1)
         gfx_amul = 256;
 
         if (!ny_phr.n && !ui.touched && !ny.p[P_AUTO] && !ui.perf && now > 6000u) {   /* the first run (nothing recorded, nothing touched yet): */
-            int32_t ym = (y0 + y1) / 2 - 23;             /* how to start the music box, in the middle of the drone */
-            gfx_fill(0, ym, 240, 46, C_BG);
-            text_mid(ym + 4, &F_LABEL, "NEW: THE MUSIC BOX", C_INK);
-            text_mid(ym + 20, &F_LABEL, "REC   A FEW NOTES   REC", C_ACC);
-            text_mid(ym + 36, &F_LABEL, "IT PLAYS YOUR IDEA", C_DIM);
+            static const char *const STEP[3] = {"PRESS REC", "PLAY A FEW NOTES", "PRESS REC AGAIN"};
+            int32_t ym = y0 + 10, k, w = gfx_text_w(&F_LABEL, "2  PLAY A FEW NOTES");   /* how to start the music box, */
+            gfx_fill(0, ym, 240, 92, C_BG);                                               /* over the drone's top */
+            text_mid(ym + 4, &F_LABEL, "TRY THE MUSIC BOX", C_INK);
+            for (k = 0; k < 3; k++) {                    /* three steps, numbered, left-aligned in the middle */
+                char n[4] = {(char)('1' + k), 0, 0, 0};
+                gfx_text(120 - w / 2, ym + 24 + k * 16, &F_LABEL, n, C_ACC);
+                gfx_text(120 - w / 2 + gfx_text_w(&F_LABEL, "2  "), ym + 24 + k * 16, &F_LABEL, STEP[k], C_INK);
+            }
+            text_mid(ym + 76, &F_LABEL, "THEN IT PLAYS YOUR MELODY", C_DIM);
         }
     }
     if (now < ui.pr_ms) {

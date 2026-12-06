@@ -18,7 +18,8 @@
   when FIT makes the keys snap to the scale.
 - User presets keep the music box's idea with the sound.
 - VARIATION goes to RANDOM: from 70 % the box plays more and more notes of its own (your rhythm kept).
-- A first-start hint over the drone (nothing recorded yet): REC, a few notes, REC.
+- A first-start hint over the drone (nothing recorded yet): TRY THE MUSIC BOX, 1 PRESS REC, 2 PLAY A FEW NOTES,
+  3 PRESS REC AGAIN.
 - A touch of MASTER TAPE on almost every mood (each to its character, barely audible: the level within 0.5 dB, the
   peaks a little rounder); more on BROKEN RADIO and DREAM MACHINE; BLANK clean.
 - CHANCE in plain numbers: about CHANCE passes in 100 (music box: 0 plays once after PLAY / REC, then rests; pad: 0
