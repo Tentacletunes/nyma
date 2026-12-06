@@ -25,6 +25,8 @@ static struct {
     uint16_t off[8], size[8], wp[8];                 /* each line: where in ny_rv_mem, its size, its write point */
     uint16_t apoff[RV_AP_N], apw[RV_AP_N];
     int32_t lp[8];                                   /* the damping filters */
+    ny_sm_t sdry, swet, sg[8], sapg, skd;            /* (smoothed: SIZE, TONE, MIX turned without a click) */
+    int32_t dep;                                     /* MOD's depth, gliding (the lines' read points must not jump) */
     uint32_t lfo[4];
     int32_t m[4];                                    /* the wobble this block, Q8 samples */
     int32_t prev_l, prev_r;                          /* the last half-rate output (for the upsampling) */
@@ -131,29 +133,36 @@ static __attribute__((noinline)) void fx_reverb(int32_t *bl, int32_t *br, uint32
     int32_t size = ny_clamp(ny.p[P_RSIZE], 0, 100), mix = ny_modv(ny.p[P_RMIX], T_RMIX, 50, 0, 100), freeze = size == 100;
     int32_t g[8], kd, apg, ing, dry, wet, depth, mk, shim = ny_clamp(ny.p[P_RSHIM], 0, 100) * 98;   /* 100 %: 0.3 into each line */
     uint32_t i, j;
+    int32_t dry0, wet0, dry1, wet1, tmp;
     for (j = 0; j < 8u; j++)
-        g[j] = NY_RV_G[size * 8 + (int32_t)j];
-    kd = freeze ? 32767 : NY_RV_DAMP[ny_clamp(ny.p[P_RTONE], 0, 100)];
-    apg = 16384 + size * 72;                         /* diffusion 0.5 .. 0.72: bigger blooms more */
+        g[j] = ny_sm(&rv.sg[j], NY_RV_G[size * 8 + (int32_t)j], &tmp);
+    kd = ny_sm(&rv.skd, freeze ? 32767 : NY_RV_DAMP[ny_clamp(ny.p[P_RTONE], 0, 100)], &tmp);
+    apg = ny_sm(&rv.sapg, 16384 + size * 72, &tmp);  /* diffusion 0.5 .. 0.72: bigger blooms more */
     ing = freeze ? 0 : 9000;
     depth = ny_clamp(ny.p[P_RMOD], 0, 100) * 22 * 256 / 100;   /* up to +-22 samples (1 ms) */
+    rv.dep += (depth - rv.dep) / 64;              /* (~45 ms) */
+    if (rv.dep - depth < 64 && depth - rv.dep < 64)
+        rv.dep = depth;
     for (j = 0; j < 4u; j++) {
         rv.lfo[j] += LFO_INC[j];
-        rv.m[j] = (NY_SINE[rv.lfo[j] >> 22] * depth) >> 15;
+        rv.m[j] = (NY_SINE[rv.lfo[j] >> 22] * rv.dep) >> 15;
     }
     mk = 445 + (95 - (size < 95 ? size : 95)) * 8;   /* the wet's makeup, Q8: ~+5 dB (big) .. ~+10 dB (size 50) */
     dry = mix <= 50 ? 32767 : (100 - mix) * 32767 / 50;
     wet = mix >= 50 ? 32767 : mix * 32767 / 50;
+    dry1 = ny_sm(&rv.sdry, dry, &dry0);
+    wet1 = ny_sm(&rv.swet, (wet >> 4) * mk >> 4, &wet0);   /* (the wet with its makeup: Q15 x Q8 -> up to ~2.5) */
     for (i = 0; i < n; i += 2u) {
         int32_t yl, yr, x = (bl[i] + br[i] + bl[i + 1u] + br[i + 1u]) >> 2;
         int32_t sh = shim ? (rv_shimmer((rv.prev_l + rv.prev_r) >> 1) * shim) >> 15 : 0;   /* SHIMMER: the tail an octave up */
         rv_tick(x, apg, ing, kd, g, freeze ? 0 : sh, &yl, &yr);
         for (j = 0; j < 2u; j++) {                   /* back to full rate: halfway, then the new sample */
             int32_t wl = j ? yl : (rv.prev_l + yl) >> 1, wr = j ? yr : (rv.prev_r + yr) >> 1;
-            wl = ny_clamp((wl * mk) >> 8, -65535, 65535);   /* (the wet as loud as the dry) */
-            wr = ny_clamp((wr * mk) >> 8, -65535, 65535);
-            bl[i + j] = ny_clamp(((bl[i + j] * dry) >> 15) + ((wl * wet) >> 15), -65535, 65535);
-            br[i + j] = ny_clamp(((br[i + j] * dry) >> 15) + ((wr * wet) >> 15), -65535, 65535);
+            int32_t dg = NY_SM_AT(dry0, dry1, i + j, n), wg = NY_SM_AT(wet0, wet1, i + j, n);   /* (wg up to ~82000) */
+            wl = ny_clamp(((wl >> 1) * (wg >> 2)) >> 12, -65535, 65535);   /* (the wet as loud as the dry) */
+            wr = ny_clamp(((wr >> 1) * (wg >> 2)) >> 12, -65535, 65535);
+            bl[i + j] = ny_clamp(((bl[i + j] * dg) >> 15) + wl, -65535, 65535);
+            br[i + j] = ny_clamp(((br[i + j] * dg) >> 15) + wr, -65535, 65535);
         }
         rv.prev_l = yl;
         rv.prev_r = yr;
@@ -168,6 +177,7 @@ static struct {
     uint32_t dcur;                                   /* the time now, half-rate samples Q16 (it glides) */
     uint32_t wph;
     int32_t wrnd, ftone, prev_l, prev_r;
+    ny_sm_t sdry, swet, sfb;                         /* (smoothed: MIX, FEEDBACK) */
 } dl;
 
 static inline int32_t dl_read(uint32_t dist)         /* dist: half-rate samples Q16 back from the last written */
@@ -197,6 +207,11 @@ static __attribute__((noinline)) void fx_delay(int32_t *bl, int32_t *br, uint32_
     }
     dry = mix <= 50 ? 32767 : (100 - mix) * 32767 / 50;
     wet = mix >= 50 ? 32767 : mix * 32767 / 50;
+    {
+        int32_t dry0, wet0, dry1, wet1, tmp;
+        dry1 = ny_sm(&dl.sdry, dry, &dry0);
+        wet1 = ny_sm(&dl.swet, wet, &wet0);
+        fb = ny_sm(&dl.sfb, fb, &tmp);
     for (i = 0; i < n; i += 2u) {
         int32_t x = (bl[i] + br[i] + bl[i + 1u] + br[i + 1u]) >> 3, yl, yr, v;   /* mono, halved */
         dl.dcur += (uint32_t)((int32_t)(tgt - dl.dcur) >> 11);   /* the time glides */
@@ -208,28 +223,47 @@ static __attribute__((noinline)) void fx_delay(int32_t *bl, int32_t *br, uint32_
         dl.wc++;
         for (j = 0; j < 2u; j++) {
             int32_t wl = j ? yl : (dl.prev_l + yl) >> 1, wr = j ? yr : (dl.prev_r + yr) >> 1;
-            bl[i + j] = ny_clamp(((bl[i + j] * dry) >> 15) + ((wl * wet) >> 14), -65535, 65535);
-            br[i + j] = ny_clamp(((br[i + j] * dry) >> 15) + ((wr * wet) >> 14), -65535, 65535);
+            int32_t dg = NY_SM_AT(dry0, dry1, i + j, n), wg = NY_SM_AT(wet0, wet1, i + j, n);
+            bl[i + j] = ny_clamp(((bl[i + j] * dg) >> 15) + ((wl * wg) >> 14), -65535, 65535);
+            br[i + j] = ny_clamp(((br[i + j] * dg) >> 15) + ((wr * wg) >> 14), -65535, 65535);
         }
         dl.prev_l = yl;
         dl.prev_r = yr;
     }
+    }
 }
 
 /* ---------------------------------------------------------------- drive --- */
-static struct { int32_t tone[2], hold[2]; uint32_t hold_n; } xd;
+static struct { int32_t tone[2], hold[2]; uint32_t hold_n, tcur; int32_t tx; ny_sm_t sdry, swet; } xd = {.tx = 32767};
 
 static __attribute__((noinline)) void fx_drive(int32_t *bl, int32_t *br, uint32_t n)
 {
     int32_t mix = ny_clamp(ny.p[P_XMIX], 0, 100), d = ny_modv(ny.p[P_XDRV], T_XDRV, 50, 0, 100), dg = NY_DRIVE_G[d];
     int32_t tk = NY_XTONE_K[ny_clamp(ny.p[P_XTONE], 0, 100)] >> 1, dry, wet, sh = d * 14 / 100;
-    uint32_t type = (uint32_t)ny.p[P_XTYPE], hold = 1u + (uint32_t)(d * d / 200), i, c;
-    if (!mix)
-        return;
+    uint32_t type, hold = 1u + (uint32_t)(d * d / 200), i, c;
+    int32_t dry0, wet0, dry1, wet1;
+    if ((uint32_t)ny.p[P_XTYPE] != xd.tcur) {         /* another TYPE: the drive's part dips (~10 ms), then it changes */
+        xd.tx = xd.tx > 4096 ? xd.tx - 4096 : 0;
+        if (!xd.tx && xd.swet.v < 200)             /* (switched once the drive's part is really out) */
+            xd.tcur = (uint32_t)ny.p[P_XTYPE];
+    } else if (xd.tx < 32767) {
+        xd.tx = xd.tx + 4096 > 32767 ? 32767 : xd.tx + 4096;
+    }
+    type = xd.tcur;
     dry = (100 - mix) * 32767 / 100;
     wet = mix * 32767 / 100;
     if (type <= X_FUZZ)                              /* the clippers sit near full scale: back towards the level */
         wet = wet * 40 / (40 + d);                  /* (1 / (1 + d / 40): about the dry level) */
+    dry += ((32767 - dry) >> 1) * (32767 - xd.tx) >> 14;   /* (dipping: the dry stands in for the drive) */
+    dry = dry > 32767 ? 32767 : dry;
+    wet = (wet >> 1) * (xd.tx >> 1) >> 13;
+    if (!mix && !xd.swet.v) {                        /* off (and faded out): nothing to do */
+        xd.sdry.v = 32767;
+        xd.sdry.set = xd.swet.set = 1;
+        return;
+    }
+    dry1 = ny_sm(&xd.sdry, dry, &dry0);
+    wet1 = ny_sm(&xd.swet, wet, &wet0);
     for (i = 0; i < n; i++) {
         int32_t *b[2] = {&bl[i], &br[i]};
         uint32_t take = 0;
@@ -256,18 +290,39 @@ static __attribute__((noinline)) void fx_drive(int32_t *bl, int32_t *br, uint32_
                 break;
             }
             xd.tone[c] += ((ny_clamp(y, -65535, 65535) - xd.tone[c]) * tk) >> 14;
-            *b[c] = ny_clamp(((x * dry) >> 15) + ((xd.tone[c] * wet) >> 15), -65535, 65535);
+            *b[c] = ny_clamp(((x * NY_SM_AT(dry0, dry1, i, n)) >> 15) + ((xd.tone[c] * NY_SM_AT(wet0, wet1, i, n)) >> 15),
+                             -65535, 65535);
         }
     }
 }
 
+/* FX CHAIN: a new order can't just jump in (a click): the effects' part dips out (~12 ms), the order changes, back in */
+static struct { uint32_t o; int32_t g; } xc = {0, 32767};
 static void fx_chain(int32_t *bl, int32_t *br, uint32_t n)
 {
-    uint32_t o = (uint32_t)ny_clamp(ny.p[P_ORDER], 0, O_COUNT - 1), s;
+    uint32_t want = (uint32_t)ny_clamp(ny.p[P_ORDER], 0, O_COUNT - 1), o, s, i;
+    int32_t g0 = xc.g, g1;
+    static int32_t dl0[NY_BLOCK], dr0[NY_BLOCK];
+    if (want != xc.o && xc.g <= 0)
+        xc.o = want;
+    g1 = ny_clamp(xc.g + (want != xc.o ? -2048 : 2048), 0, 32767);
+    xc.g = g1;
+    o = xc.o;
+    if (g0 < 32767 || g1 < 32767)                    /* dipping: keep the dry to cross back to */
+        for (i = 0; i < n; i++) {
+            dl0[i] = bl[i];
+            dr0[i] = br[i];
+        }
     for (s = 0; s < 3u; s++)
         switch (NY_ORDER_FX[o][s]) {
         case FX_REV: fx_reverb(bl, br, n); break;
         case FX_DLY: fx_delay(bl, br, n); break;
         default: fx_drive(bl, br, n); break;
+        }
+    if (g0 < 32767 || g1 < 32767)                    /* (towards the dry and back) */
+        for (i = 0; i < n; i++) {
+            int32_t g = NY_SM_AT(g0, g1, i, n);
+            bl[i] = dl0[i] + ((((bl[i] - dl0[i]) >> 1) * g) >> 14);
+            br[i] = dr0[i] + ((((br[i] - dr0[i]) >> 1) * g) >> 14);
         }
 }

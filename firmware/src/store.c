@@ -60,6 +60,25 @@ static void st_load_tape(const uint8_t *r)
         ny_phr.e[i].d = (uint16_t)(q[4] | q[5] << 8);
     }
 }
+/* A record written while the sound plays. Programming the flash stops everything (interrupts off, no code from flash)
+ * for as long as it takes: a whole 256-byte page can outlast the audio's half buffer (2.9 ms, half of it rendering)
+ * and the output hiccups: a pop. So: 32 bytes at a time (well under a millisecond each), each started just after the
+ * audio interrupt has refilled its half, when it has the most time to spare. */
+static int st_fl_write(uint32_t off, const uint8_t *p, uint32_t n)
+{
+    while (n) {
+        uint32_t c = n > 32u ? 32u : n, h = audio_halves, t0 = fm1_ms;
+        while (audio_halves == h && fm1_ms - t0 < 8u)
+            ;                                  /* (the audio's next half just done; no audio: on after 8 ms) */
+        if (fl_write(off, p, c))
+            return -1;
+        off += c;
+        p += c;
+        n -= c;
+    }
+    return 0;
+}
+
 static int st_write_tape(void)
 {
     static uint8_t r[ST_REC];
@@ -82,7 +101,7 @@ static int st_write_tape(void)
     s = st_sum(r, ST_REC);
     r[ST_REC - 2u] = (uint8_t)s;
     r[ST_REC - 1u] = (uint8_t)(s >> 8);
-    if (fl_write(ST_SECT + st_at, r, ST_REC))
+    if (st_fl_write(ST_SECT + st_at, r, ST_REC))
         return -1;
     st_at += ST_REC;
     return 0;
@@ -117,7 +136,7 @@ static int st_write(void)
     s = st_sum(r, ST_REC);
     r[ST_REC - 2u] = (uint8_t)s;
     r[ST_REC - 1u] = (uint8_t)(s >> 8);
-    if (fl_write(ST_SECT + st_at, r, ST_REC))
+    if (st_fl_write(ST_SECT + st_at, r, ST_REC))
         return -1;
     st_at += ST_REC;
     return 0;
@@ -184,7 +203,17 @@ static void store_mark(void)
     st_due = fm1_ms + 3000u;
 }
 
-static uint32_t st_quiet(void) { return !ny.drone && !st.amp && !ph.tail && !ph.pad_env; }   /* nothing sounds */
+static uint32_t st_quiet(void)                 /* nothing sounds: the drone, the music box, the pad, and the effects' tails */
+{
+    uint32_t i, m = 0;
+    if (ny.drone || st.amp || ph.tail || ph.pad_env)
+        return 0;
+    for (i = 0; i < NY_SCOPE_N; i++) {         /* (the output's last ~23 ms: a reverb's tail rings on long after) */
+        int32_t v = ny_scope[i] < 0 ? -ny_scope[i] : ny_scope[i];
+        m = (uint32_t)v > m ? (uint32_t)v : m;
+    }
+    return m < 24u;
+}
 static void store_service(void)                /* main loop */
 {
     uint32_t tape = ny_phr_changed, snd = st_dirty && (int32_t)(fm1_ms - st_due) >= 0;

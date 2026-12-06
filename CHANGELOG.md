@@ -21,6 +21,11 @@
 - Turning a knob explains it: a line saying what it does, and for the music box, the auto pad, the mix and the
   effects a picture (FIT tidying the notes, three passes of VARIATION, CHANCE's passes and silences, the instrument's
   shape, the pad's swell and tone, the reverb's tail, the echoes, the drive's wave, the grains).
+- No more pops: REVERB (size, tone, mod, mix), DELAY (mix, feedback), DRIVE (mix; a new type crossfades), the MIX
+  faders, the music box and pad levels and the pad's tone glide instead of jumping; a new FX CHAIN order and a new pad
+  sound dip out and back in; the MASTER TAPE fills before it fades in. The sound is saved (3 s after a change) in small
+  pieces between the audio's buffers, so the save no longer hiccups the output; the memory is only tidied (erased)
+  when even the reverb's tail is silent.
 - Each mood its kit: 3 instruments (of 10) and 3 pads (of 8), balanced against its drone.
 - SWELL is now DRONE SWELL (it shapes the drone's start with PLAY, not the pad).
 - New pages MIX, MUSIC BOX, AUTO PAD, MASTER TAPE; MIDI CCs 91–98, 36–38, 115–118; the REC light breathes in

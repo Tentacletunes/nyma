@@ -170,6 +170,8 @@ static struct {
     uint8_t pad_on;
     int32_t pad_env, pad_p[4], pad_t[4];         /* level Q15; pitch, target in 1/64 semitone x 256 */
     int32_t pad_vg[4];                           /* each voice's own level, Q15: it dips to change its note */
+    int32_t pad_sel, pad_xg;                     /* the pad sound playing (1..3); its level, Q15: it dips (~60 ms) to
+                                                  * change to another sound, never a jump */
     uint32_t pad_ph[4][2];
     int32_t pad_l1[4], pad_l2[4];
     int32_t chord2[4];
@@ -204,6 +206,7 @@ static void phrase_init(void)
         z[i] = 0;
     ph.rng = 0x9E3779B9u;
     ph.crank = ph.crank_base = 65536;
+    ph.pad_xg = 32767;
     ph.pad_vg[0] = ph.pad_vg[1] = ph.pad_vg[2] = ph.pad_vg[3] = 32767;
 }
 
@@ -442,16 +445,25 @@ static struct {
     tape_tone_t t[2];
     uint32_t tw;
     int32_t mix;                                 /* 0 off .. 32767 on (a crossfade with the dry) */
+    uint32_t warm;                               /* blocks run since it came on (the line filling) */
 } mt;
 static void master_tape_run(int32_t *l, int32_t *r, uint32_t n)
 {
     int32_t rec = ny.p[P_TREC], wear = ny.p[P_TWEAR], age = ny_clamp(ny.p[P_TAGE] + wear * 6 / 10, 0, 100);
     int32_t on = rec || ny.p[P_TWOB] || ny.p[P_TAGE] || wear, m0 = mt.mix, m1, d0, d1, i, alp, ahp, abump, hiss, sg, sinv;
-    if (!on && !mt.mix)
+    if (!on && !mt.mix) {
+        mt.warm = 0;
         return;
+    }
     if (!mt.m.drop_g)
         mt.m.drop_g = mt.m.drop_t = 32767;
-    mt.mix = ny_clamp(mt.mix + (on ? 512 : -512), 0, 32767);
+    if (on && mt.warm < TB_N / NY_BLOCK + 2u) {  /* just on: the tape fills first (it held old sound), then it fades in */
+        mt.warm++;
+        if (mt.mix)
+            mt.warm = TB_N / NY_BLOCK + 2u;
+    } else {
+        mt.mix = ny_clamp(mt.mix + (on ? 96 : -96), 0, 32767);   /* (~0.25 s) */
+    }
     m1 = mt.mix;
     d0 = mt.m.dly;
     tape_mod_block(&mt.m, ny.p[P_TWOB], wear);
@@ -487,10 +499,23 @@ static void master_tape_run(int32_t *l, int32_t *r, uint32_t n)
 static void ph_pad_run(uint32_t n)
 {
     static const int16_t PL[4] = {26000, 14000, 22000, 18000}, PR[4] = {14000, 26000, 18000, 22000};
-    const ny_pad_t *pd = ph_pad(ny.p[P_PAD] - 1);
-    int32_t e0 = ph.pad_env, e1, tgt = ph.pad_on && ny.p[P_PAD] ? 32767 : 0, k, i;
+    const ny_pad_t *pd;
+    int32_t e0 = ph.pad_env, e1, tgt = ph.pad_on && ny.p[P_PAD] ? 32767 : 0, k, i, want = ny.p[P_PAD];
+    if (!ph.pad_sel)
+        ph.pad_sel = want ? want : 1;
+    if (want && want != ph.pad_sel) {            /* another sound: down first, then it, then back up */
+        if (!ph.pad_env || ph.pad_xg <= -8192)   /* (switched a little after it is out: the level glides behind) */
+            ph.pad_sel = want;
+        else
+            ph.pad_xg = ny_clamp(ph.pad_xg - 32767 / (int32_t)MS2B(60u), -8192, 32767);
+    } else if (ph.pad_xg < 32767) {
+        ph.pad_xg = ny_clamp(ph.pad_xg + 32767 / (int32_t)MS2B(60u), 0, 32767);
+    }
+    pd = ph_pad(ph.pad_sel - 1);
     uint32_t sw = MS2B(400u + (uint32_t)ny.p[P_PSWELL] * (uint32_t)ny.p[P_PSWELL] * 14u / 10u);   /* 0.4 .. 14 s */
     int32_t cut = ny_clamp(pd->tone + (ny.p[P_PTONE] - 50) * 6 / 5, 0, 127), c = ny_clamp(NY_CUT_F[cut] * 4, 200, 32000);
+    static ny_sm_t sc;
+    c = ny_sm(&sc, c, &k);                       /* (TONE glides: no jump in the filters) */
     for (i = 0; i < (int32_t)n; i++)
         ph_pad_l[i] = ph_pad_r[i] = 0;
     if (ph.pad_env < tgt)
@@ -961,8 +986,9 @@ static void ph_tick(void)
 /* the melody and the pad of a block, added onto the mix (after PLAY's fade: they have their own) */
 static void phrase_run(int32_t *l, int32_t *r, uint32_t n)
 {
+    static ny_sm_t sgt, sgp;
     uint32_t i, k, any = 0;
-    int32_t gt, gp;
+    int32_t gt, gp, g0;
     ph_tick();
     for (k = 0; k < PH_MV; k++)
         any |= ph.mv[k].stage;
@@ -971,9 +997,9 @@ static void phrase_run(int32_t *l, int32_t *r, uint32_t n)
     if (ph.tail) {                               /* the music box: into the mix, through the global effects */
         ph.tail--;
         ph_melody_run(n);
-        gt = ny_clamp(ny_level_q15(ny.p[P_MBOX]) * NY_KITG[ph_mood()][0] >> 8, 0, 65534);
+        gt = ny_sm(&sgt, ny_clamp(ny_level_q15(ny.p[P_MBOX]) * NY_KITG[ph_mood()][0] >> 8, 0, 65534), &g0);
         for (i = 0; i < n; i++) {
-            int32_t y = ((ny_clamp(ph_mel[i], -65535, 65535) >> 1) * (gt >> 1)) >> 14;
+            int32_t y = ((ny_clamp(ph_mel[i], -65535, 65535) >> 1) * (NY_SM_AT(g0, gt, i, n) >> 1)) >> 14;
             l[i] += y;
             r[i] += y;
         }
@@ -981,9 +1007,11 @@ static void phrase_run(int32_t *l, int32_t *r, uint32_t n)
     ph_pad_run(n);
     if (ph.pad_env) {
         gp = ny_clamp(ny_level_q15(ny.p[P_MPAD]) * NY_KITG[ph_mood()][1] >> 8, 0, 65534);
+        gp = ny_sm(&sgp, (gp >> 1) * ((ph.pad_xg > 0 ? ph.pad_xg : 0) >> 1) >> 13, &g0);   /* (and the dip to another sound) */
         for (i = 0; i < n; i++) {
-            l[i] += ((ny_clamp(ph_pad_l[i], -262143, 262143) >> 3) * (gp >> 1)) >> 11;
-            r[i] += ((ny_clamp(ph_pad_r[i], -262143, 262143) >> 3) * (gp >> 1)) >> 11;
+            int32_t g = NY_SM_AT(g0, gp, i, n);
+            l[i] += ((ny_clamp(ph_pad_l[i], -262143, 262143) >> 3) * (g >> 1)) >> 11;
+            r[i] += ((ny_clamp(ph_pad_r[i], -262143, 262143) >> 3) * (g >> 1)) >> 11;
         }
     }
 }

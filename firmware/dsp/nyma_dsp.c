@@ -158,6 +158,23 @@ static int32_t ny_cut_f(int32_t cut)             /* TONE in 1/256 knob steps -> 
 }
 
 static int32_t ny_level_q15(int32_t pct) { return pct * pct * 32767 / 10000; }   /* 0..100 % -> an audio taper */
+/* a gain that must not jump (a click): it moves an eighth of the way to its target each block (~6 ms) and the block
+ * goes from where it was to there in a straight line: g(i) = from + (to - from) * i / NY_BLOCK. The first call takes
+ * the target at once. */
+typedef struct { int32_t v; uint8_t set; } ny_sm_t;
+static inline int32_t ny_sm(ny_sm_t *s, int32_t tgt, int32_t *from)
+{
+    if (!s->set) {
+        s->v = tgt;
+        s->set = 1;
+    }
+    *from = s->v;
+    s->v += (tgt - s->v) / 8;
+    if (s->v - tgt < 8 && tgt - s->v < 8)
+        s->v = tgt;
+    return s->v;
+}
+#define NY_SM_AT(from, to, i, n) ((from) + (((to) - (from)) * (int32_t)(i)) / (int32_t)(n))
 
 /* MIDI CLOCK SYNC on, and a clock coming in */
 static uint32_t ny_synced(void) { return ny.p[P_SYNC] && ny.spq; }
@@ -426,12 +443,15 @@ static void dsp_render(int32_t *out, uint32_t n)        /* n == NY_BLOCK; out: L
     }
 
     /* ---- MIX: DRONE, the four voices' fader ---- */
-    if (ny.p[P_MDRONE] < 100) {
-        int32_t gd = ny_level_q15(ny.p[P_MDRONE]);
-        for (i = 0; i < n; i++) {
-            ny_sum_l[i] = ((ny_sum_l[i] >> 2) * gd) >> 13;
-            ny_sum_r[i] = ((ny_sum_r[i] >> 2) * gd) >> 13;
-        }
+    {
+        static ny_sm_t sdr;
+        int32_t gd0, gd1 = ny_sm(&sdr, ny_level_q15(ny.p[P_MDRONE]), &gd0);
+        if (gd0 < 32767 || gd1 < 32767)
+            for (i = 0; i < n; i++) {
+                int32_t gd = NY_SM_AT(gd0, gd1, i, n);
+                ny_sum_l[i] = ((ny_sum_l[i] >> 2) * gd) >> 13;
+                ny_sum_r[i] = ((ny_sum_r[i] >> 2) * gd) >> 13;
+            }
     }
 
     /* ---- the noise, the mix, PLAY, the soft clip, MASTER ---- */
