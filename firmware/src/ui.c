@@ -55,7 +55,7 @@ static const uint8_t GP_FIRST[GP_N + 1] = {0, PG_REVERB, PG_LFO1, PG_SWELL, PG_S
 static const char *pg_section(uint32_t p)
 {
     return p < PG_MELODY ? "DRONE" : p < PG_MIX ? "MUSIC BOX" : p < PG_REVERB ? "MIXER" : p < PG_LFO1 ? "FX" :
-           p < PG_SWELL ? "LFO" : p < PG_SETUP ? "ENV" : "SETUP";
+           p < PG_SETUP ? "DRONE" : "SETUP";        /* (the LFOs and the swell move the drone) */
 }
 static uint32_t pg_group(uint32_t p)
 {
