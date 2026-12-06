@@ -45,7 +45,7 @@ of VARIATION, how often CHANCE plays, the reverb's tail, the echoes ...).
 
 | Button | Pages |
 |---|---|
-| **HOME** | the drone: LEVEL · TONE · PITCH · WAVE · SUB · DETUNE · CROSS FM · NOISE · the music box: MUSIC BOX · AUTO PAD (their own pages: the box and the notes it is playing, the pad's voices; with nothing recorded they say how) · the mixer: MIX (faders) · MASTER TAPE (the cassette) |
+| **HOME** (held: straight to MUSIC BOX) | the drone: LEVEL · TONE · PITCH · WAVE · SUB · DETUNE · CROSS FM · NOISE · the music box: MUSIC BOX · AUTO PAD (their own pages: the box and the notes it is playing, the pad's voices; with nothing recorded they say how) · the mixer: MIX (faders) · MASTER TAPE (the cassette) |
 | **FX** | REVERB · DELAY · DRIVE · FX CHAIN · GRAINS (each drawn as what it does: the reverb's tail, the echoes, the wave through the drive, the chain, the grains' shape) |
 | **LFO** | LFO 1 · LFO 2 · LFO 3 |
 | **ENV** | DRONE SWELL (the drone's swell, fade in, fade out) |
@@ -83,7 +83,7 @@ scenes, the last sound; press SAVE again to erase, any other button keeps everyt
 | DRONE SWELL | time | depth (the drone starts dark and opens over TIME) | drone fade in (PLAY) | drone fade out |
 | LFO 1–3 | rate (0.02 – 20 Hz) | depth | wave | target |
 | MUSIC BOX | instrument (the mood's 1 / 2 / 3; BLANK: any of all 10) | fit | variation (also the crank) | chance |
-| AUTO PAD | off / the mood's pad 1 / 2 / 3 | chance | swell (how slowly it comes and goes) | tone |
+| AUTO PAD | off / the mood's pad 1 / 2 / 3 (BLANK: any of all 8) | chance | swell (how slowly it comes and goes) | tone |
 | REVERB | size (0.8 s … 60 s, FREEZE) | tone | mod | mix |
 | DELAY | time (20 ms … 1.4 s) | feedback | mod (wow, flutter) | mix |
 | DRIVE | type (soft, hard, fold, fuzz, crush, decimate) | drive | tone | mix |
@@ -132,7 +132,9 @@ What NYMA does with it:
 - While you play (REC), the notes run under the music box and the ones REC will keep are lit: the notes since your
   last pause of 1.5 s. SNAP ON in the corner: FIT is 67 % or more and the keys can't play a wrong note.
 - A **user preset** keeps the music box's idea with its sound: choosing it brings both back (one saved without an idea
-  leaves the one playing). The 20 moods and BLANK, and the scenes, share the idea that is playing.
+  leaves the one playing). The 20 moods and BLANK, and the scenes, share the idea that is playing: going from a user
+  preset back to a mood keeps that preset's idea playing.
+- In BLANK the instrument and the auto pad can be any of all of them (10 instruments, 8 pads).
 - BROKEN RADIO and DREAM MACHINE come with a little MASTER TAPE on.
 - When the drone changes (a preset, a chord, AUTO), the next pass fits the new harmony.
 - **AUTO PAD**: four voices on the chord the melody suggests (from the drone's scale); at a new chord each voice
@@ -144,7 +146,7 @@ What NYMA does with it:
   its page shows the cassette, turning when it is on, and a little one sits in the top bar. REC LEVEL: how hard it hits the tape (warm saturation, the level stays the same), WOBBLE, AGE, WEAR (dropouts
   and failures). All four at 0 (the default): off, nothing changes.
 - Each mood has its own **kit**: three instruments (from e-piano, kalimba, glass, bell, marimba, flute, soft lead,
-  music box, harp, choir) and three pads (warm, glass, air, strings, dark, choir, hollow, shimmer), made to fit it.
+  tines, harp, choir) and three pads (warm, glass, air, strings, dark, choir, hollow, shimmer), made to fit it.
 - In play mode MIDI notes play the instrument too.
 
 **AUTO** plays on by itself: every few minutes (AUTO TIME ±20 %) another preset at random gliding in, now and then
@@ -175,6 +177,7 @@ USB-MIDI and TRS MIDI IN (type A), any channel.
 | CC 91–94 · 95–98 | MUSIC BOX instrument, fit, variation, chance · AUTO PAD pad, chance, swell, tone |
 | CC 36–38 | MIX drone, music box, pad |
 | CC 115–118 | MASTER TAPE rec level, wobble, age, wear |
+| CC 114 · 119 | REC: a tap (play mode / done) · erase the music box (on a rise through 64: a button or a pedal) |
 | CC 120, 123 | all off |
 
 With **CC OUT** on (SETUP), turning a knob sends the same CC over USB (channel 1): record automation in a DAW.

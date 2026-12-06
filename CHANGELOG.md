@@ -20,6 +20,8 @@
 - VARIATION goes to RANDOM: from 70 % the box plays more and more notes of its own (your rhythm kept).
 - A first-start hint over the drone (nothing recorded yet): REC, a few notes, REC.
 - BROKEN RADIO and DREAM MACHINE with a little MASTER TAPE on.
+- HOME held: straight to the MUSIC BOX page. MIDI CC 114: REC (play mode / done), CC 119: erase.
+- BLANK: the auto pad can be any of all 8 pads too. The instrument MUSIC BOX is now TINES (a steel comb).
 - MIX: DRONE, MUSIC BOX, PAD, NOISE, shown as a mixer: four faders with icons.
 - The MUSIC BOX section has its own pages (the mood animation is the drone's): MUSIC BOX shows the box, its crank
   turning as it plays, and the pass playing now as notes with where the crank is; AUTO PAD its four voices as lines
@@ -29,7 +31,7 @@
   order with each mix, the grains' shape.
 - In BLANK (and user presets made from it) INSTRUMENT picks from all 10 instruments, not a mood's 3.
 - The music box's INSTRUMENT screen: its name and a picture of it (e-piano, kalimba, glass, bell, marimba, flute,
-  soft lead, music box, harp, choir), three dots for which of the mood's three.
+  soft lead, tines, harp, choir), three dots for which of the mood's three.
 - Turning a knob explains it: a line saying what it does, and for the music box, the auto pad, the mix and the
   effects a picture (FIT tidying the notes, three passes of VARIATION, CHANCE's passes and silences, the pad's swell and tone, the reverb's tail, the echoes, the drive's wave, the grains).
 - No more pops: REVERB (size, tone, mod, mix), DELAY (mix, feedback), DRIVE (mix; a new type crossfades), the MIX

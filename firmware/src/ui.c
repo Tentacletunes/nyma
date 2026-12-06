@@ -113,6 +113,7 @@ static void store_mark(void);
 static uint32_t pr_used(uint32_t k);
 static const int16_t *pr_slot(uint32_t k);
 static void pr_melody_recall(uint32_t k);
+static int32_t param_max(int32_t pi);
 static int pr_save(uint32_t k);
 
 /* matrix button ids (Felucca panel.c PANEL_DEFAULT, measured on hardware) */
@@ -155,6 +156,7 @@ static struct {
     uint8_t rec_used;                     /* REC held: a knob turned (a mute, not a tap or an erase) */
     uint32_t rec_down;                    /* REC: when pressed (0: not held) */
     uint8_t touched;                      /* a button or knob used since the start (the first-run hint goes) */
+    uint32_t home_down;                   /* HOME: when pressed (held 0.6 s: the MUSIC BOX page) */
 } ui;
 static uint32_t vpage(void) { return ui.rehearse ? PG_REC : ui.page; }   /* the page the knobs and the bottom bar are on */
 
@@ -198,8 +200,7 @@ static void cc_out(int32_t pi)                 /* CC OUT: a knob turned sends it
     int32_t cc = param_cc(pi), v;
     if (!ny.p[P_CCOUT] || cc < 0)
         return;
-    v = (ny_clamp(ny.p[pi], p->min, pi == P_INSTR ? ph_instr_max() : p->max) - p->min) * 127 /
-        ((pi == P_INSTR ? ph_instr_max() : p->max) - p->min);
+    v = (ny_clamp(ny.p[pi], p->min, param_max(pi)) - p->min) * 127 / (param_max(pi) - p->min);
     midi_out_event(0x0Bu | 0xB0u << 8 | (uint32_t)cc << 16 | (uint32_t)v << 24);
 }
 
@@ -325,10 +326,15 @@ static void preset_step(int32_t d)             /* PRESETS: the next in the list 
 }
 
 /* ------------------------------------------------------------- input --- */
+/* a parameter's top: INSTRUMENT and AUTO PAD offer the mood's 3 (BLANK: all of them) */
+static int32_t param_max(int32_t pi)
+{
+    return pi == P_INSTR ? ph_instr_max() : pi == P_PAD ? ph_pad_max() : NY_P[pi].max;
+}
 static void param_set(int32_t pi, int32_t v)
 {
     const ny_param_t *p = &NY_P[pi];
-    int32_t mx = pi == P_INSTR ? ph_instr_max() : p->max;   /* (INSTRUMENT: the mood's 3, BLANK all of them) */
+    int32_t mx = param_max(pi);
     v = v < p->min ? p->min : v > mx ? mx : v;
     mo.done[pi >> 5] |= 1u << (pi & 31);           /* (out of a running MORPH) */
     if (v != ny.p[pi]) {
@@ -389,6 +395,8 @@ static void button(uint32_t b)
         }
     switch (b) {
     case BT_HOME: case BT_FX: case BT_LFO: case BT_ENV: case BT_EDIT: {   /* a group: its next page, round; */
+        if (b == BT_HOME)
+            ui.home_down = stamp(fm1_ms);
         uint32_t g = b == BT_HOME ? GP_VOICE : b == BT_FX ? GP_FX : b == BT_LFO ? GP_LFO : b == BT_ENV ? GP_ENV : GP_SETUP;
         if (pg_group(ui.page) != g)                /* from another group: back to its page shown last */
             page_go(ui.last[g]);
@@ -421,6 +429,27 @@ static void button(uint32_t b)
 
 /* REC: a tap, the keys play the instrument (or, again, the last phrase becomes the tape); held 2 s, the tape erased
  * (a bar fills from 0.4 s; let go before: nothing); a knob turned while held is a voice mute, nothing else */
+/* REC's two actions (the button, MIDI CC 114 / 119): a tap: play mode, or done (the last phrase into the box); erase */
+static void rec_tap(void)
+{
+    ui.full = 1;
+    if (!ui.rehearse) {
+        ui.rehearse = 1;
+        phrase_send(PE_REHEARSE, 0, 0);
+        ui.msg_ms = 0;
+    } else {
+        ui.rehearse = 0;
+        phrase_send(PE_COMMIT, 0, 0);
+        say("IN THE MUSIC BOX", "", 1);
+    }
+}
+static void rec_erase(void)
+{
+    ui.rehearse = 0;
+    ui.full = 1;
+    phrase_send(PE_ERASE, 0, 0);
+    say("MUSIC BOX EMPTY", "", 1);
+}
 static void rec_poll(uint32_t rel)
 {
     uint32_t t;
@@ -432,16 +461,7 @@ static void rec_poll(uint32_t rel)
         if (ui.rec_used)
             return;
         if (t < 400u) {
-            ui.full = 1;
-            if (!ui.rehearse) {
-                ui.rehearse = 1;
-                phrase_send(PE_REHEARSE, 0, 0);
-                ui.msg_ms = 0;
-            } else {
-                ui.rehearse = 0;
-                phrase_send(PE_COMMIT, 0, 0);
-                say("IN THE MUSIC BOX", "", 1);
-            }
+            rec_tap();
         } else {
             say("MUSIC BOX", "  -", 0);
         }
@@ -451,10 +471,7 @@ static void rec_poll(uint32_t rel)
         return;
     if (t >= 2000u) {
         ui.rec_down = 0;
-        ui.rehearse = 0;
-        ui.full = 1;
-        phrase_send(PE_ERASE, 0, 0);
-        say("MUSIC BOX EMPTY", "", 1);
+        rec_erase();
     } else {
         static const char *const BAR[5] = {"  .    ", "  ..   ", "  ...  ", "  .... ", "  ....."};
         uint32_t k = (t - 400u) * 5u / 1600u;
@@ -650,7 +667,7 @@ static void cc_set(int32_t pi, uint32_t v)
     if (pi < 0)
         return;
     p = &NY_P[pi];
-    mx = pi == P_INSTR ? ph_instr_max() : p->max;   /* (the whole CC range over what can be picked) */
+    mx = param_max(pi);                            /* (the whole CC range over what can be picked) */
     was = ny.p[P_CCOUT];                           /* (a CC in is not echoed out) */
     ny.p[P_CCOUT] = 0;
     param_set(pi, p->min + ((int32_t)v * (mx - p->min) + 63) / 127);
@@ -713,7 +730,17 @@ static void midi_poll(void)
         }
         if (st != 0xB0u)
             continue;
-        if (d1 >= 16u && d1 <= 19u)
+        if (d1 == 114u || d1 == 119u) {         /* REC by MIDI: 114 a tap (play mode / done), 119 erase; on a rise */
+            static uint8_t hi[2];               /* (through 64: a button's press, a pedal's down) */
+            uint32_t w = d1 == 119u, on = d2 >= 64u;
+            if (on && !hi[w]) {
+                if (w)
+                    rec_erase();
+                else
+                    rec_tap();
+            }
+            hi[w] = (uint8_t)on;
+        } else if (d1 >= 16u && d1 <= 19u)
             cc_set(slot_of(ui.page, d1 - 16u), d2);
         else if (d1 == 120u || d1 == 123u) {
             ny.drone = 0;
@@ -743,6 +770,15 @@ static void ui_poll(void)                      /* buttons, knobs, MIDI: often, a
     scenes_poll(rel);
     glo_poll(rel);
     rec_poll(rel);
+    if (ui.home_down) {                            /* HOME held: straight to the MUSIC BOX page (a tap: the next page) */
+        if (((rel >> BT_HOME) & 1u) || !((fm1_in.buttons >> BT_HOME) & 1u))
+            ui.home_down = 0;
+        else if (fm1_ms - ui.home_down >= 600u) {
+            ui.home_down = 0;
+            page_go(PG_MELODY);
+            ui.full = 1;
+        }
+    }
     auto_poll();
     if (ny.spq && fm1_ms - ui.ck_last > 600u) {    /* the clock stopped: free running again */
         ny.spq = 0;
@@ -2023,12 +2059,18 @@ static void ex_choice(int32_t y0, const char *const *nm, int32_t n, int32_t on)
 static void ex_pad(int32_t y0, int32_t y1)
 {
     const char *nm[4];
-    int32_t k;
+    int32_t k, n = ph_pad_max() + 1, v = ny_clamp(ny.p[P_PAD], 0, n - 1);
+    if (n > 4) {                                 /* BLANK: all of them: the dots (OFF first) */
+        for (k = 0; k < n; k++) {
+            int32_t on = k == v, x = 120 + k * 16 - (n - 1) * 8, s = on ? 6 : 4;
+            gfx_fill(x - s / 2, (y0 + y1) / 2 - s / 2, s, s, on ? C_ACC : k ? C_RULE : C_DIM);
+        }
+        return;
+    }
     nm[0] = "OFF";
     for (k = 0; k < 3; k++)
         nm[k + 1] = ph_pad(k)->brief;
-    ex_choice(y0 + 14, nm, 4, ny.p[P_PAD]);
-    (void)y1;
+    ex_choice(y0 + 14, nm, 4, v);
 }
 
 /* SWELL: the pad's coming and going over the time it takes (0.4 .. 14 s, on 30 s) */
@@ -2225,8 +2267,18 @@ static void instr_icon(uint32_t idx, int32_t cx, int32_t cy, uint16_t c, uint16_
         (void)px;
         break;
     }
-    case 7:                                      /* MUSIC BOX */
-        draw_musicbox(cx, cy, 150, 84, 160u, 0, c, 15u);
+    case 7:                                      /* TINES: a music box's steel comb over its pinned cylinder */
+        gfx_fill(cx - 54, cy - 36, 108, 9, c);
+        for (k = 0; k < 15; k++) {
+            int32_t x = cx - 52 + k * 7, len = 46 - k * 2;
+            gfx_fill(x, cy - 27, 4, len, k % 3 ? c : a2);
+        }
+        gfx_aline(cx - 54, cy + 26, cx + 54, cy + 26, c, 12u);
+        gfx_aline(cx - 54, cy + 40, cx + 54, cy + 40, c, 12u);
+        gfx_ellipse(cx - 54, cy + 33, 3, 7, 0, 32, c, 12u);
+        gfx_ellipse(cx + 54, cy + 33, 3, 7, 0, 32, c, 12u);
+        for (k = 0; k < 9; k++)
+            gfx_fill(cx - 46 + k * 12 + (k & 1) * 4, cy + 28 + (k % 3) * 4, 2, 2, a2);
         break;
     case 8:                                      /* HARP: its frame and strings */
         ln(cx - 38, cy + 36, cx - 38, cy - 36, c);   /* the pillar */

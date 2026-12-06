@@ -37,7 +37,7 @@ static const ny_instr_t NY_INSTR[I_COUNT] = {
     [I_MARIMBA] = {"MARIMBA", "MARIMBA", 1024, 16000, 0, 45, 2, 550, 0, 300, 0, 0, 0, 315},
     [I_FLUTE] = {"FLUTE", "FLUTE", 256, 2600, 1800, 400, 110, 400, 80, 600, 28, 9, 0, 220},
     [I_LEAD] = {"SOFT LEAD", "LEAD", 256, 9000, 7000, 600, 60, 900, 75, 700, 0, 6, 0, 228},
-    [I_MBOX] = {"MUSIC BOX", "M BOX", 512, 9000, 800, 350, 1, 1400, 0, 600, 0, 0, 1, 130},
+    [I_MBOX] = {"TINES", "TINES", 512, 9000, 800, 350, 1, 1400, 0, 600, 0, 0, 1, 130},
     [I_HARP] = {"HARP", "HARP", 256, 26000, 1500, 60, 2, 2200, 0, 900, 0, 0, 0, 220},
     [I_CHOIR] = {"CHOIR", "CHOIR", 256, 1800, 1500, 300, 350, 600, 95, 1300, 12, 7, 0, 201},
 };
@@ -119,7 +119,13 @@ static uint32_t ph_instr_lib(int32_t k)         /* INSTRUMENT -> the library: th
     return ph_mood() == PH_MOOD_BLANK ? (uint32_t)k : NY_KIT[ph_mood()][0][k];
 }
 static const ny_instr_t *ph_instr(int32_t k) { return &NY_INSTR[ph_instr_lib(k)]; }
-static const ny_pad_t *ph_pad(int32_t k) { return &NY_PADS[NY_KIT[ph_mood()][1][ny_clamp(k, 0, 2)]]; }
+#define PH_NPADS (int32_t)(sizeof NY_PADS / sizeof NY_PADS[0])
+static int32_t ph_pad_max(void) { return ph_mood() == PH_MOOD_BLANK ? PH_NPADS : 3; }   /* AUTO PAD: off + this many */
+static const ny_pad_t *ph_pad(int32_t k)        /* pad k (0..): the mood's kit, or (BLANK) the library itself */
+{
+    k = ny_clamp(k, 0, ph_pad_max() - 1);
+    return &NY_PADS[ph_mood() == PH_MOOD_BLANK ? (uint32_t)k : NY_KIT[ph_mood()][1][k]];
+}
 
 /* ---------------------------------------------------------------- the tape (the idea) --- */
 #define PH_MAXN 24u
