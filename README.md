@@ -112,7 +112,7 @@ the effects.
 1. Choose a mood (PRESETS) and shape the drone.
 2. Press **REC**: a music box fills the screen and the keys play the mood's instrument. K1 picks one of its three
    instruments (K2 FIT, K3 the music box's level, K4 the drone's). Play freely, as long as you like: nothing is fixed yet.
-3. Press **REC** again: NYMA takes the last phrase you played (the notes since your last pause of 3 s, up to 24)
+3. Press **REC** again: NYMA takes the last phrase you played (the notes since your last pause of 12 s, up to 24)
    and the keys are grains again. With PLAY on it starts at once; a little music box in the top bar shows a melody is
    in, its crank turning while it plays.
 4. Hold **REC** 2 s to erase the melody. Recording again replaces it. It is kept over a power-off.
@@ -130,7 +130,7 @@ What NYMA does with it:
   melody. The screen shows it from THE SAME to RANDOM.
 - **CHANCE**: after each pass a breath, then the next pass, or a silence for a while.
 - While you play (REC), the notes run under the music box and the ones REC will keep are lit: the notes since your
-  last pause of 3 s. SNAP ON in the corner: FIT is 67 % or more and the keys can't play a wrong note.
+  last pause of 12 s. SNAP ON in the corner: FIT is 67 % or more and the keys can't play a wrong note.
 - A **user preset** keeps the music box's idea with its sound: choosing it brings both back (one saved without an idea
   leaves the one playing). The 20 moods and BLANK, and the scenes, share the idea that is playing: going from a user
   preset back to a mood keeps that preset's idea playing.

@@ -9,7 +9,7 @@ UI only sends events and draws the music box.
 1. Choose a mood, shape the drone.
 2. REC (tap): play mode. A music box fills the screen (its crank turns while a note sounds); the keys and MIDI notes
    play the mood's instrument; K1 instrument, K2 FIT, K3 BOX level, K4 DRONE level. Everything played goes into a rolling memory (48 notes).
-3. REC (tap) again: the last phrase (the notes since the last pause of 3 s, at most 24) goes into the music box. The keys
+3. REC (tap) again: the last phrase (the notes since the last pause of 12 s, at most 24) goes into the music box. The keys
    are grains again. With PLAY on the composition starts at once.
 4. REC held 2 s (a bar from 0.4 s; let go early: nothing): the melody erased. REC + a knob stays a voice mute.
 

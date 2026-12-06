@@ -151,7 +151,7 @@ static void phrase_send(uint32_t type, uint32_t note, uint32_t vel)
 /* ---------------------------------------------------------------- the engine's state --- */
 #define PH_MV 3u                                 /* melody voices */
 #define PH_CAP 48u                               /* the rolling memory, notes */
-#define PH_PAUSE_MS 3000u                        /* a pause this long ends an idea (REC keeps the notes after it) */
+#define PH_PAUSE_MS 12000u                       /* a pause this long ends an idea (REC keeps the notes after it) */
 #define PH_PASS 40u
 #define TB_N 1024u                               /* the tape's delay line (wow, flutter) */
 typedef struct {
@@ -873,7 +873,7 @@ static void ph_start_pass(void)
     }
 }
 
-/* the rolling memory -> the tape: the notes since the last pause of 3 s (PH_PAUSE_MS; at most PH_MAXN), times in 10 ms */
+/* the rolling memory -> the tape: the notes since the last pause of 12 s (PH_PAUSE_MS; at most PH_MAXN), times in 10 ms */
 static void ph_commit(void)
 {
     uint32_t i, k, n = ph.cap_w < PH_CAP ? ph.cap_w : PH_CAP, first, cnt = 0;

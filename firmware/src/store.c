@@ -257,21 +257,24 @@ typedef struct {
     uint8_t mn[PR_USER];                       /* each user preset's music box idea: how many notes (0: none) */
     uint32_t mw[PR_USER][PH_MAXN];             /* ... packed (pr_pack) */
 } pr_rec_t;
-/* After the record's sum (where 1.x stops reading): 'N' 'M', for each user preset its count and its notes, 4 bytes a
- * note (note 7 bits, velocity 4, start 12 in 10 ms, length 9 in 40 ms), a sum. Scenes share the idea playing. */
+/* After the record's sum (where 1.x stops reading): 'N' '2', for each user preset its count and its notes, 4 bytes a
+ * note (note 7 bits, velocity 4, start 13 in 20 ms: 163 s, length 8 in 50 ms: 12.7 s), a sum. ('N' 'M': the first
+ * 2.0 builds' layout, start 12 in 10 ms, length 9 in 40 ms, read too.) Scenes share the idea playing. */
 #define PR_MEL_MAX (2u + PR_USER * (1u + PH_MAXN * 4u) + 4u)
 typedef char pr_fits[12u + PR_SLOTS * P_COUNT * 2u + 4u + PR_MEL_MAX <= 0xE00u ? 1 : -1];
+static uint8_t pr_mel_v1;                       /* (the ideas loaded are in the 'N' 'M' layout) */
 static uint32_t pr_pack(const ph_note_t *e)
 {
-    uint32_t t = e->t > 4095u ? 4095u : e->t, d = ((uint32_t)e->d + 2u) / 4u;
-    return (uint32_t)(e->note & 0x7Fu) | (uint32_t)(e->vel >> 3) << 7 | t << 11 | (d > 511u ? 511u : d) << 23;
+    uint32_t t = ((uint32_t)e->t + 1u) / 2u, d = ((uint32_t)e->d + 2u) / 5u;
+    return (uint32_t)(e->note & 0x7Fu) | (uint32_t)(e->vel >> 3) << 7 | (t > 8191u ? 8191u : t) << 11 |
+           (d > 255u ? 255u : d) << 24;
 }
 static void pr_unpack(uint32_t w, ph_note_t *e)
 {
-    uint32_t d = (w >> 23) * 4u;
+    uint32_t t = pr_mel_v1 ? (w >> 11) & 4095u : ((w >> 11) & 8191u) * 2u, d = pr_mel_v1 ? (w >> 23) * 4u : (w >> 24) * 5u;
     e->note = (uint8_t)(w & 0x7Fu);
     e->vel = (uint8_t)(((w >> 7) & 15u) * 8u + 7u);
-    e->t = (uint16_t)((w >> 11) & 4095u);
+    e->t = (uint16_t)(t > 60000u ? 60000u : t);
     e->d = (uint16_t)(d ? d : 1u);
 }
 
@@ -307,7 +310,9 @@ static int pr_load_from(uint32_t off, uint32_t *seq)   /* a record at off, of an
     *seq = (uint32_t)buf[4] | (uint32_t)buf[5] << 8 | (uint32_t)buf[6] << 16 | (uint32_t)buf[7] << 24;
     pr.used = (uint16_t)(buf[10] | buf[11] << 8);
     {                                          /* the ideas (none in an older record) */
-        uint32_t m = bytes + 4u, p = m + 2u, ok = m + 2u < sizeof buf && buf[m] == 'N' && buf[m + 1u] == 'M', j;
+        uint32_t m = bytes + 4u, p = m + 2u, j;
+        uint32_t ok = m + 2u < sizeof buf && buf[m] == 'N' && (buf[m + 1u] == '2' || buf[m + 1u] == 'M');
+        pr_mel_v1 = ok && buf[m + 1u] == 'M';
         for (k = 0; k < PR_USER; k++)
             pr.mn[k] = 0;
         for (k = 0; ok && k < PR_USER; k++) {
@@ -329,6 +334,17 @@ static int pr_load_from(uint32_t off, uint32_t *seq)   /* a record at off, of an
         if (!ok)
             for (k = 0; k < PR_USER; k++)
                 pr.mn[k] = 0;
+        if (ok && pr_mel_v1) {                 /* the first layout: into the current one (written so at the next save) */
+            for (k = 0; k < PR_USER; k++)
+                for (j = 0; j < pr.mn[k]; j++) {
+                    ph_note_t e;
+                    pr_unpack(pr.mw[k][j], &e);
+                    pr_mel_v1 = 0;
+                    pr.mw[k][j] = pr_pack(&e);
+                    pr_mel_v1 = 1;
+                }
+        }
+        pr_mel_v1 = 0;
     }
     for (k = 0; k < PR_SLOTS; k++) {
         const uint8_t *v = buf + 12u + k * np * 2u;
@@ -393,7 +409,7 @@ static int pr_save(uint32_t k)
         {                                      /* the ideas */
             uint32_t m = n, q;
             out[n++] = 'N';
-            out[n++] = 'M';
+            out[n++] = '2';
             for (j = 0; j < PR_USER; j++) {
                 out[n++] = pr.mn[j];
                 for (i = 0; i < pr.mn[j]; i++)
