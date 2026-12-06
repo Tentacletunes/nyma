@@ -250,8 +250,8 @@ int main(int argc, char **argv)
         snprintf(p, sizeof p, "%s/23_tape.wav", dir); f = wav_open(p);
         ny_phr.n = 8;
         for (k = 0; k < 8; k++) { ny_phr.e[k].note = NT[k]; ny_phr.e[k].vel = 100; ny_phr.e[k].t = TT[k]; ny_phr.e[k].d = DD[k]; }
-        run(f, 40.0); report("23 tape over ARCTIC");
-        ny_preset_apply(19); run(f, 40.0); wav_close(f); report("23 tape over VOID");
+        run(f, 40.0); report("23 music box over ARCTIC");
+        ny_preset_apply(19); run(f, 40.0); wav_close(f); report("23 music box over VOID");
     }
     /* 24: REC: rehearsal, a few notes played (one wrong, one slip), REC again: the idea, then 25 s of it */
     {
@@ -264,7 +264,7 @@ int main(int argc, char **argv)
         for (k = 0; k < 6; k++) { phrase_send(PE_ON, NT[5 - k], 90); run(f, 0.3); phrase_send(PE_OFF, NT[5 - k], 0); run(f, 0.1); }
         phrase_send(PE_COMMIT, 0, 0); run(f, 25.0); wav_close(f);
         printf("24 the idea: %u notes (6 expected) first %u last %u\n", ny_phr.n, ny_phr.n ? ny_phr.e[0].note : 0, ny_phr.n ? ny_phr.e[ny_phr.n - 1].note : 0);
-        report("24 rec, then the tape");
+        report("24 rec, then the music box");
         phrase_send(PE_ERASE, 0, 0); run(NULL, 3.0); printf("24 erased: %u notes\n", ny_phr.n);
     }
     /* 25: every mood's kit: its 3 instruments and 3 pads, 4 s each */
@@ -281,12 +281,12 @@ int main(int argc, char **argv)
             snprintf(nm, sizeof nm, "25 %2d kit", k + 1); report(nm);
         }
     }
-    /* 26: everything at its limit: a worn tape, all faders up, the drone down, a fast pad, max variation */
+    /* 26: everything at its limit: the master tape full, all faders up, the drone down, a fast pad, max variation */
     dsp_init(); ny_preset_apply(15); ny.drone = 1;
     snprintf(p, sizeof p, "%s/26_limits.wav", dir); f = wav_open(p);
     ny_phr.n = 24;
     for (k = 0; k < 24; k++) { ny_phr.e[k].note = (uint8_t)(48 + (k * 7) % 40); ny_phr.e[k].vel = 127; ny_phr.e[k].t = (uint16_t)(k * 12); ny_phr.e[k].d = 30; }
-    set(P_WEAR, 100); set(P_WOB, 100); set(P_AGE, 100); set(P_MFX, 0); set(P_TREC, 100); set(P_TWOB, 100); set(P_TAGE, 100); set(P_TWEAR, 100); set(P_MTAPE, 100); set(P_MPAD, 100);
+    set(P_TREC, 100); set(P_TWOB, 100); set(P_TAGE, 100); set(P_TWEAR, 100); set(P_MBOX, 100); set(P_MPAD, 100);
     set(P_MDRONE, 0); set(P_PSWELL, 0); set(P_VAR, 100); set(P_MCHANCE, 100); set(P_PCHANCE, 100); set(P_FIT, 0);
     run(f, 20.0); set(P_FIT, 100); set(P_MDRONE, 100); run(f, 20.0); wav_close(f); report("26 limits");
 
@@ -331,6 +331,6 @@ int main(int argc, char **argv)
         }
         run(NULL, 0.05);
     }
-    report("27 fuzz with the tape 60 s");
+    report("27 fuzz with a melody 60 s");
     return 0;
 }

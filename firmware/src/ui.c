@@ -5,8 +5,8 @@
  *               MASTER TAPE (REC LEVEL, WOBBLE, AGE, WEAR: everything onto a cassette at the end; all 0: off)
  *   LFO         LFO 1, 2, 3: RATE, DEPTH, WAVE, TARGET
  *   ENV         DRONE SWELL: the drone's tone opening with PLAY, its FADE IN / OUT; the composition (nyma_phrase.c): MIX (DRONE,
- *               TAPE, PAD, NOISE), MELODY (INSTRUMENT, FIT, VARIATION, CHANCE), AUTO PAD (PAD, CHANCE, SWELL, TONE),
- *               TAPE (the melody's: WEAR, WOBBLE, AGE; FX: how much of it goes into the effects)
+ *               MUSIC BOX, PAD, NOISE), MELODY (INSTRUMENT, FIT, VARIATION (also the crank's hand), CHANCE),
+ *               AUTO PAD (PAD, CHANCE, SWELL, TONE)
  *   EDIT        SETUP: MORPH TIME, TUNING (FREE / SEMITONES / JUST), MIDI CLOCK SYNC, CC OUT (settings);
  *               AUTO: the endless player (on / off, time a preset, key effects now and then, random chords)
  *   PITCH       ALGORITHM: CHORD (PRESET, then plain to weird to dissonant); voice 1 the root
@@ -15,8 +15,9 @@
  *   SAVE        a user preset: K1 (or PRESETS) the slot, SAVE again stores, any other button cancels
  *   SEL ARP SEQ scenes A B C: a tap recalls (MORPH), held 1 s stores the sound
  *   OCT- OCT+   TRANSPOSE a semitone; both: 0
- *   REC         tap: the keys play the mood's instrument (a cassette on the screen; K1..K4 INSTRUMENT, WEAR, TAPE,
- *               DRONE); tap again: the last phrase played is the tape, the keys are grains again; held 2 s: the tape erased
+ *   REC         tap: the keys play the mood's instrument (a music box on the screen; K1..K4 INSTRUMENT, FIT, BOX,
+ *               DRONE); tap again: the last phrase played goes into the music box, the keys are grains again; held 2 s:
+ *               the melody erased
  *   REC + K1..K4  mute (left) / unmute (right) a voice
  *   PLAY        the drone on / off          GLO   tap: CLEAN (the mood alone); held 1 s: AUTO on / off
  *   KEYS        granular layers (HOLD or LATCH, GRAINS page); MIDI notes F3..G5 too
@@ -38,7 +39,7 @@
 enum { PG_LEVEL, PG_TONE, PG_PITCH, PG_WAVE, PG_SUB, PG_DET, PG_FM, PG_NOISE,   /* the voice pages (HOME) */
        PG_REVERB, PG_DELAY, PG_DRIVE, PG_CHAIN, PG_GRAINS, PG_MTAPE,           /* the effects (FX) */
        PG_LFO1, PG_LFO2, PG_LFO3,                                              /* the LFOs (LFO) */
-       PG_SWELL, PG_MIX, PG_MELODY, PG_PAD, PG_TAPE,                           /* ENV */
+       PG_SWELL, PG_MIX, PG_MELODY, PG_PAD,                                    /* ENV */
        PG_SETUP, PG_AUTO,                                                      /* EDIT */
        PG_REC,                                                                 /* (REC's play mode: on no button) */
        PG_COUNT };
@@ -78,13 +79,12 @@ static const page_t PAGES[PG_COUNT] = {
     [PG_LFO2] = {"LFO 2", {P_L2RATE, P_L2DEPTH, P_L2WAVE, P_L2DEST}, 0, -1},
     [PG_LFO3] = {"LFO 3", {P_L3RATE, P_L3DEPTH, P_L3WAVE, P_L3DEST}, 0, -1},
     [PG_SWELL] = {"DRONE SWELL", {P_SWTIME, P_SWDEPTH, P_FADEIN, P_FADEOUT}, 0, -1},
-    [PG_MIX] = {"MIX", {P_MDRONE, P_MTAPE, P_MPAD, P_NLVL}, 0, -1},
+    [PG_MIX] = {"MIX", {P_MDRONE, P_MBOX, P_MPAD, P_NLVL}, 0, -1},
     [PG_MELODY] = {"MELODY", {P_INSTR, P_FIT, P_VAR, P_MCHANCE}, 0, -1},
     [PG_PAD] = {"AUTO PAD", {P_PAD, P_PCHANCE, P_PSWELL, P_PTONE}, 0, -1},
-    [PG_TAPE] = {"TAPE", {P_WEAR, P_WOB, P_AGE, P_MFX}, 0, -1},
     [PG_SETUP] = {"SETUP", {P_MORPH, P_SNAP, P_SYNC, P_CCOUT}, 0, -1},
     [PG_AUTO] = {"AUTO", {P_AUTO, P_ATIME, P_AKEYS, P_ACHORD}, 0, -1},
-    [PG_REC] = {"CASSETTE", {P_INSTR, P_WEAR, P_MTAPE, P_MDRONE}, 0, -1},
+    [PG_REC] = {"MUSIC BOX", {P_INSTR, P_FIT, P_MBOX, P_MDRONE}, 0, -1},
 };
 /* the parameter on knob i (0..3) of page pg: FX CHAIN's K2..K4 are the mixes of its effects in order */
 static int32_t slot_of(uint32_t pg, uint32_t i)
@@ -163,7 +163,7 @@ static const uint8_t CCMAP[][3] = {      /* first CC, first parameter, how many 
     {20, P_LVL1, 12}, {102, P_WAV1, 4}, {106, P_NTYPE, 4}, {110, P_FM1, 4}, {70, P_XTYPE, 4}, {75, P_DTIME, 4},
     {85, P_RSIZE, 4}, {89, P_ORDER, 1}, {90, P_RSHIM, 1}, {40, P_SUB1, 4}, {44, P_DET1, 4}, {48, P_SWTIME, 4},
     {52, P_L1RATE, 12}, {14, P_TRANS, 1}, {80, P_MUTE1, 4}, {9, P_GLVL, 1},
-    {91, P_INSTR, 4}, {95, P_PAD, 4}, {32, P_WEAR, 4}, {36, P_MDRONE, 3}, {115, P_TREC, 4}};
+    {91, P_INSTR, 4}, {95, P_PAD, 4}, {36, P_MDRONE, 3}, {115, P_TREC, 4}};
 static int32_t cc_param(uint32_t cc)
 {
     uint32_t i;
@@ -424,10 +424,10 @@ static void rec_poll(uint32_t rel)
             } else {
                 ui.rehearse = 0;
                 phrase_send(PE_COMMIT, 0, 0);
-                say("ON TAPE", "", 1);
+                say("IN THE MUSIC BOX", "", 1);
             }
         } else {
-            say("TAPE", "  -", 0);
+            say("MUSIC BOX", "  -", 0);
         }
         return;
     }
@@ -438,11 +438,11 @@ static void rec_poll(uint32_t rel)
         ui.rehearse = 0;
         ui.full = 1;
         phrase_send(PE_ERASE, 0, 0);
-        say("TAPE ERASED", "", 1);
+        say("MELODY ERASED", "", 1);
     } else {
         static const char *const BAR[5] = {"  .    ", "  ..   ", "  ...  ", "  .... ", "  ....."};
         uint32_t k = (t - 400u) * 5u / 1600u;
-        say("ERASE TAPE", BAR[k > 4u ? 4u : k], 0);
+        say("ERASE MELODY", BAR[k > 4u ? 4u : k], 0);
     }
 }
 
@@ -1021,9 +1021,9 @@ static const char *tiny_label(uint32_t pg, uint32_t i)
         [PG_GRAINS] = {"LEVEL", "IN", "OUT", "KEYS"}, [PG_LFO1] = {"RATE", "DEPTH", "WAVE", "TARGET"},
         [PG_LFO2] = {"RATE", "DEPTH", "WAVE", "TARGET"}, [PG_LFO3] = {"RATE", "DEPTH", "WAVE", "TARGET"},
         [PG_SWELL] = {"TIME", "DEPTH", "FADE IN", "OUT"}, [PG_SETUP] = {"MORPH", "TUNING", "SYNC", "CC OUT"},
-        [PG_AUTO] = {"AUTO", "TIME", "KEY FX", "CHORDS"}, [PG_MIX] = {"DRONE", "TAPE", "PAD", "NOISE"},
+        [PG_AUTO] = {"AUTO", "TIME", "KEY FX", "CHORDS"}, [PG_MIX] = {"DRONE", "BOX", "PAD", "NOISE"},
         [PG_MELODY] = {"INSTR", "FIT", "VARY", "CHANCE"}, [PG_PAD] = {"PAD", "CHANCE", "SWELL", "TONE"},
-        [PG_TAPE] = {"WEAR", "WOBBLE", "AGE", "FX"}, [PG_MTAPE] = {"REC", "WOBBLE", "AGE", "WEAR"}, [PG_REC] = {"INSTR", "WEAR", "TAPE", "DRONE"}};
+        [PG_MTAPE] = {"REC", "WOBBLE", "AGE", "WEAR"}, [PG_REC] = {"INSTR", "FIT", "BOX", "DRONE"}};
     if (PAGES[pg].voices)
         return V[i];
     if (pg == PG_CHAIN)
@@ -1035,6 +1035,8 @@ static int32_t text_mid(int32_t y, const ny_font_t *f, const char *t, uint16_t c
 {
     return gfx_text((240 - gfx_text_w(f, t)) / 2, y, f, t, c);
 }
+
+static int32_t mtape_on(void) { return ny.p[P_TREC] || ny.p[P_TWOB] || ny.p[P_TAGE] || ny.p[P_TWEAR]; }
 
 /* a cassette, w x h around (cx, cy), line art; its reels turned to rot (0..1023); label: on its label (or none) */
 static void draw_cassette(int32_t cx, int32_t cy, int32_t w, int32_t h, uint32_t rot, const char *label, uint16_t c,
@@ -1080,6 +1082,61 @@ static void draw_cassette(int32_t cx, int32_t cy, int32_t w, int32_t h, uint32_t
     }
 }
 
+/* a music box, w x h around (cx, cy), line art: the box with its lid open, the pinned cylinder turning to rot (0..1023),
+ * the comb, the crank on its right side (turning with it); label: on the box's front (or none). Small (w < 60): the box
+ * and the crank. */
+static void draw_musicbox(int32_t cx, int32_t cy, int32_t w, int32_t h, uint32_t rot, const char *label, uint16_t c,
+                          uint32_t a)
+{
+    uint32_t an = rot & 1023u;
+    int32_t cs = NY_SINE[(an + 256u) & 1023u], sn = NY_SINE[an];
+    if (w < 60) {                                /* (the top bar's) */
+        int32_t bx0 = cx - w / 2, bx1 = cx + w / 2 - 7, y0 = cy - h / 2, y1 = cy + h / 2, ax = bx1 + 4;
+        gfx_aline(bx0, y0, bx1, y0, c, a); gfx_aline(bx0, y1, bx1, y1, c, a);
+        gfx_aline(bx0, y0, bx0, y1, c, a); gfx_aline(bx1, y0, bx1, y1, c, a);
+        gfx_aline(bx0 + 2, cy - 1, bx1 - 2, cy - 1, c, a / 2u);   /* the cylinder */
+        gfx_aline(bx1, cy - 1, ax, cy - 1, c, a / 2u);
+        gfx_aline(ax, cy - 1, ax + ((cs * 3) >> 15), cy - 1 - ((sn * 3) >> 15), c, a);
+        return;
+    }
+    {
+        int32_t L = h / 6, bw = w - 2 * L - 10, bx0 = cx - w / 2, bx1 = bx0 + bw, y0 = cy - h / 2, y1 = cy + h / 2;
+        int32_t lid = h / 7, yb = y0 + lid, rr = h / 8, cyc = yb + rr + h / 12, cx0 = bx0 + bw / 12, cx1 = bx1 - bw / 12;
+        int32_t comb = cyc + rr + h / 8, front = comb + h / 12, ax = bx1 + L + 6, ay = cyc, j, ex, ey;
+        gfx_aline(bx0, yb, bx0 + lid, y0, c, a / 2u); gfx_aline(bx1, yb, bx1 - lid, y0, c, a / 2u);   /* the lid, open */
+        gfx_aline(bx0 + lid, y0, bx1 - lid, y0, c, a / 2u);
+        gfx_aline(bx0 + lid + 4, y0 + 3, bx1 - lid - 4, y0 + 3, C_RULE, 15u);
+        gfx_aline(bx0, yb, bx1, yb, c, a); gfx_aline(bx0, y1, bx1, y1, c, a);   /* the box */
+        gfx_aline(bx0, yb, bx0, y1, c, a); gfx_aline(bx1, yb, bx1, y1, c, a);
+        gfx_aline(bx0 + 5, front, bx1 - 5, front, c, a / 2u);                   /* its front panel */
+        gfx_aline(bx0 + 5, front, bx0 + 5, y1 - 5, c, a / 2u); gfx_aline(bx1 - 5, front, bx1 - 5, y1 - 5, c, a / 2u);
+        gfx_aline(bx0 + 5, y1 - 5, bx1 - 5, y1 - 5, c, a / 2u);
+        gfx_aline(cx0, cyc - rr, cx1, cyc - rr, c, a); gfx_aline(cx0, cyc + rr, cx1, cyc + rr, c, a);   /* the cylinder */
+        gfx_ellipse(cx0, cyc, rr / 3 + 1, rr, 8, 24, c, a);
+        gfx_ellipse(cx1, cyc, rr / 3 + 1, rr, 0, 32, c, a);
+        for (j = 0; j < 26; j++) {               /* its pins, coming round on the front as it turns */
+            uint32_t p = (an + (uint32_t)j * 397u + (uint32_t)(j * j) * 61u) & 1023u;
+            int32_t x = cx0 + 5 + j * (cx1 - cx0 - 10) / 25, y = cyc - ((NY_SINE[p] * (rr - 2)) >> 15);
+            if (NY_SINE[(p + 256u) & 1023u] > 6000)
+                gfx_fill(x, y, 2, 2, c);
+        }
+        for (j = 0; j < 20; j++) {               /* the comb: its teeth, long to short */
+            int32_t x = cx0 + 6 + j * (cx1 - cx0 - 12) / 19;
+            gfx_aline(x, cyc + rr + 3, x, comb - j * (h / 14) / 19, C_DIM, 13u);
+        }
+        gfx_aline(cx0 + 4, comb + 1, cx1 - 4, comb + 1 - h / 14, C_DIM, 13u);
+        if (label)
+            gfx_text((bx0 + bx1) / 2 - gfx_text_w(&F_LABEL, label) / 2, (front + y1 - 5) / 2 - 6, &F_LABEL, label, C_INK);
+        gfx_aline(bx1, ay, ax, ay, c, a); gfx_aline(bx1, ay + 1, ax, ay + 1, c, a);   /* the axle, out of the side */
+        gfx_ellipse(ax, ay, L, L, 0, 32, C_RULE, 15u);   /* (the circle the handle goes round) */
+        ex = ax + ((cs * L) >> 15);
+        ey = ay - ((sn * L) >> 15);
+        gfx_aline(ax, ay, ex, ey, c, a); gfx_aline(ax + 1, ay, ex + 1, ey, c, a); gfx_aline(ax, ay + 1, ex, ey + 1, c, a);
+        gfx_fill(ax - 2, ay - 1, 5, 3, c); gfx_fill(ax - 1, ay - 2, 3, 5, c);   /* the hub */
+        gfx_fill(ex - 3, ey - 2, 7, 5, C_ACC); gfx_fill(ex - 2, ey - 3, 5, 7, C_ACC);   /* the handle */
+    }
+}
+
 static void draw_top(void)
 {
     char t[32], *q;
@@ -1091,8 +1148,12 @@ static void draw_top(void)
         gfx_fill(x, 13, 1, 6, C_DIM); gfx_fill(x + 5, 13, 1, 6, C_DIM);
     }
     int32_t xa = x + 6;
-    if (ny_phr.n) {                                /* a tape in: a little cassette, its reels turning as it plays */
-        draw_cassette(xa + 14, 15, 16, 10, ph.playing ? (fm1_ms / 120u % 6u) * 57u : 0u, 0, ph.playing ? C_ACC : C_DIM, 15u);
+    if (ny_phr.n) {                                /* a melody in the music box: a little one, its crank turning as it plays */
+        draw_musicbox(xa + 13, 15, 18, 10, ph.rev >> 22, 0, ph.playing ? C_ACC : C_DIM, 15u);
+        xa += 24;
+    }
+    if (mtape_on()) {                              /* the MASTER TAPE on: a little cassette, its reels turning */
+        draw_cassette(xa + 12, 15, 16, 10, (fm1_ms / 120u % 6u) * 57u, 0, C_ACC, 15u);
         xa += 22;
     }
     {
@@ -1172,18 +1233,25 @@ static void draw_mood(int32_t y0, int32_t y1)
         gfx_fade(y0, y1, ui.trail, C_BG);
     else
         gfx_fill(0, y0, 240, y1 - y0, C_BG);
-    if (ui.rehearse) {                             /* REC: the cassette; the reels turn while a note sounds */
+    if (ui.rehearse) {                             /* REC: the music box; its crank turns while a note sounds */
         static uint32_t rot;
         uint32_t k2, sounding = 0;
         for (k2 = 0; k2 < PH_MV; k2++)
             sounding |= ph.mv[k2].stage;
-        rot += sounding ? 24u : 6u;
+        rot += sounding ? 20u : 4u;
         gfx_fill(0, y0, 240, y1 - y0, C_BG);
-        draw_cassette(120, (y0 + y1) / 2 - 6, 176, 104, rot, ph_instr(ny.p[P_INSTR])->name, C_INK, 13u);
+        draw_musicbox(120, (y0 + y1) / 2 - 2, 200, 108, rot, ph_instr(ny.p[P_INSTR])->name, C_INK, 13u);
         if ((now / 500u) & 1u)
             gfx_fill(28, y0 + 10, 7, 7, C_ACC);
         gfx_text(40, y0 + 7, &F_LABEL, "REC", C_ACC);
         text_mid(y1 - 26, &F_LABEL, "PLAY YOUR IDEA    REC: DONE", C_DIM);
+    } else if (ui.page == PG_MTAPE) {              /* MASTER TAPE: the cassette everything goes onto; it turns when on */
+        static uint32_t rot;
+        int32_t on = mtape_on();
+        rot += on ? 10u + (uint32_t)(ny.p[P_TWOB] + ny.p[P_TWEAR]) * (fm1_ms / 97u % 3u) / 40u : 0u;   /* (wobbling) */
+        gfx_fill(0, y0, 240, y1 - y0, C_BG);
+        draw_cassette(120, (y0 + y1) / 2 - 10, 176, 104, rot, "MASTER", on ? C_INK : C_DIM, on ? 13u : 7u);
+        text_mid(y1 - 22, &F_LABEL, on ? "EVERYTHING ON TAPE" : "OFF    TURN ONE UP", on ? C_ACC : C_DIM);
     } else {
         gfx_amul = (uint32_t)ui.vbright;
         scene_draw((uint32_t)ny.p[P_MOOD], y0, y1, (int32_t)(ui.vt & 0xFFFFFFu), ui.lvl + ui.kick);
@@ -1403,7 +1471,8 @@ static void band_sig(uint32_t b, char *s)
         *p++ = (char)('a' + ny.p[P_PRESET]);
         *p++ = (char)('0' + ui.pr_edited);
         *p++ = (char)('0' + (ny_phr.n > 0) + 2 * ph.playing);
-        *p++ = (char)('0' + (ph.playing ? (fm1_ms / 120u) % 6u : 0u));   /* (the little cassette's reels turning) */
+        *p++ = (char)('0' + ((ph.rev >> 22) / 64u));   /* (the little music box's crank) */
+        *p++ = (char)('0' + (mtape_on() ? 1u + (fm1_ms / 120u) % 6u : 0u));   /* (the little cassette's reels turning) */
     } else if (b == 1) {                           /* the bottom */
         for (i = 0; i < 4; i++) {
             value_text(slot_of(vpage(), (uint32_t)i), num, unit, 1);

@@ -29,11 +29,12 @@ fades in while you hold it (or latch it). A big modulated **reverb** (with FREEZ
 between sounds, three **scenes** to glide between, and **AUTO**: an endless player that wanders through the presets
 by itself. The sound is kept over a power-off. MIDI in and out over USB and the TRS jack, clock sync.
 
-**The tape** (new in 2.0): press **REC**, play a few notes, any notes, press **REC** again. NYMA keeps your idea like a
-cassette loop and turns it into an endless piece: it fits the notes to the drone, plays them on one of the mood's
-three instruments through a worn tape, a little different every time, with silences, and an auto pad that follows
-the melody. Drone + pad + melody + noise: a composition, from a few seconds of playing. And if you like, a **MASTER
-TAPE** at the very end puts everything onto a cassette too (off until you turn it up).
+**The music box** (new in 2.0): press **REC**, play a few notes, any notes, press **REC** again. NYMA keeps your
+idea in a hand-cranked music box and turns it into an endless piece: it fits the notes to the drone, plays them on one
+of the mood's three instruments, a little different every time (the hand on the crank a little uneven too), with
+silences, and an auto pad that follows the melody. Drone + pad + melody + noise: a composition, from a few seconds of
+playing. And if you like, the **MASTER TAPE** at the very end records everything onto a cassette (off until you turn
+it up).
 
 ## Controls
 
@@ -44,7 +45,7 @@ Five groups of pages, one button each. Every page has four values on **K1–K4**
 | **HOME** | LEVEL · TONE · PITCH · WAVE · SUB · DETUNE · CROSS FM · NOISE |
 | **FX** | REVERB · DELAY · DRIVE · FX CHAIN · GRAINS · MASTER TAPE |
 | **LFO** | LFO 1 · LFO 2 · LFO 3 |
-| **ENV** | DRONE SWELL · MIX · MELODY · AUTO PAD · TAPE |
+| **ENV** | DRONE SWELL · MIX · MELODY · AUTO PAD |
 | **EDIT** | SETUP · AUTO |
 | K1–K4 | the page's four values |
 | ALGORITHM | voice pages: all four voices at once (WAVE: all to one wave) · PITCH: **CHORD** · REVERB: **SHIMMER** |
@@ -55,7 +56,7 @@ Five groups of pages, one button each. Every page has four values on **K1–K4**
 | **SAVE** | a user preset: K1 picks USER 1–10, SAVE again stores, any other button cancels |
 | **SEL · ARP · SEQ** | scenes A · B · C: tap to recall (it morphs) · hold 1 s to store the sound (a bar fills; let go early and nothing happens) |
 | **OCT− / OCT+** | transpose a semitone (both: back to 0) |
-| **REC** | tap: play mode, the keys play the mood's instrument (a cassette on the screen) · tap again: the last phrase is the tape · hold 2 s: erase the tape |
+| **REC** | tap: play mode, the keys play the mood's instrument (a music box on the screen) · tap again: the last phrase goes into the music box · hold 2 s: erase it |
 | **REC** + K1–K4 | mute (turn left) / unmute (right) a voice |
 | **GLO** | tap: CLEAN (the mood animation alone) · hold 1 s: AUTO on / off |
 | Keys | 27 granular layers (HOLD or LATCH on the GRAINS page) |
@@ -81,10 +82,9 @@ scenes, the last sound; press SAVE again to erase, any other button keeps everyt
 | MASTER TAPE | rec level | wobble | age | wear (all 0: off) |
 | LFO 1–3 | rate (0.02 – 20 Hz) | depth | wave | target |
 | DRONE SWELL | time | depth (the drone starts dark and opens over TIME) | drone fade in (PLAY) | drone fade out |
-| MIX | drone | tape (the melody) | auto pad | noise |
+| MIX | drone | music box (the melody) | auto pad | noise |
 | MELODY | instrument (the mood's 1 / 2 / 3) | fit | variation | chance |
 | AUTO PAD | off / the mood's pad 1 / 2 / 3 | chance | swell (how slowly it comes and goes) | tone |
-| TAPE | wear | wobble | age | FX (how much goes into the effects) |
 | SETUP | morph time | tuning (free, semitones, just) | MIDI clock sync | CC out |
 | AUTO | on / off | time a preset (1–15 min) | key effects | random chords |
 
@@ -101,14 +101,15 @@ cloud, fifth, fifth + octave, shimmer, reverse octave, major, minor, sus, minor 
 shimmer, dust, glitch, scatter, bells, sparkle. The grains are made from the last 1.5 s of the drone and go through
 the effects.
 
-**The tape, step by step**
+**The music box, step by step**
 
 1. Choose a mood (PRESETS) and shape the drone.
-2. Press **REC**: a cassette fills the screen and the keys play the mood's instrument. K1 picks one of its three
-   instruments (K2 WEAR, K3 the tape's level, K4 the drone's). Play freely, as long as you like: nothing is fixed yet.
+2. Press **REC**: a music box fills the screen and the keys play the mood's instrument. K1 picks one of its three
+   instruments (K2 FIT, K3 the music box's level, K4 the drone's). Play freely, as long as you like: nothing is fixed yet.
 3. Press **REC** again: NYMA takes the last phrase you played (the notes since your last pause of 1.5 s, up to 24)
-   and the keys are grains again. With PLAY on it starts at once; a little cassette in the top bar shows a tape is in.
-4. Hold **REC** 2 s to erase the tape. Recording again replaces it. The tape is kept over a power-off.
+   and the keys are grains again. With PLAY on it starts at once; a little music box in the top bar shows a melody is
+   in, its crank turning while it plays.
+4. Hold **REC** 2 s to erase the melody. Recording again replaces it. It is kept over a power-off.
 
 What NYMA does with it:
 
@@ -116,20 +117,17 @@ What NYMA does with it:
   the drone's scale (from 34 %; from 67 % a five-note scale, and the keys themselves can't play a wrong note), the
   timing evened out (never onto a grid), the last note on a chord tone, held. At 0 your notes stay as played.
 - **VARIATION**: each pass its own version: notes left out, octaves, passing notes, only a half, an echo of the end,
-  a little faster or slower, loose timing.
+  a little faster or slower, loose timing. It is also the hand on the crank: at 0 the box turns exactly as you played;
+  higher, each pass is cranked a little faster or slower, the pace pushes and eases with each turn, wanders, and slows
+  towards the end of the pass. Like a real music box, only the tempo changes, never the pitch.
 - **CHANCE**: after each pass a breath, then the next pass, or a silence for a while.
 - When the drone changes (a preset, a chord, AUTO), the next pass fits the new harmony.
 - **AUTO PAD**: four voices on the chord the melody suggests (from the drone's scale); at a new chord each voice
-  moves to the nearest note of it, with a soft dip (no gliding); steady, no tape on it; one chord a pass, two for long ones. CHANCE: how often it plays; SWELL: how slowly it comes and goes (0.4 – 14 s); TONE.
-- **TAPE**, the melody's own cassette, recorded on top of the drone: WOBBLE (an irregular waver of 2.5 – 4 Hz over a
-  slow drift, with a fast flutter), AGE (a cassette's tone: a darker top, a warm bump low down, and its hiss), FX (how
-  much of the melody goes into the reverb, delay and drive; the rest plays dry, after them, so the tape stays clear);
-  WEAR moves them all and adds saturation,
-  dropouts, now and then a failure (the pitch sags and recovers) and the tape starting or stopping (the pitch rising
-  up to speed at the start of a pass, or slowing to a halt at its end). A fresh NYMA starts at WEAR 35.
-- **MIX**: the drone's four voices, the tape, the auto pad, the noise.
-- **MASTER TAPE** (FX), an extra: everything (drone, grains, melody, pad, effects) onto one more cassette at the very
-  end. REC LEVEL: how hard it hits the tape (warm saturation, the level stays the same), WOBBLE, AGE, WEAR (dropouts
+  moves to the nearest note of it, with a soft dip (no gliding), steady; one chord a pass, two for long ones. CHANCE: how often it plays; SWELL: how slowly it comes and goes (0.4 – 14 s); TONE.
+- The melody and the pad play through the global effects (reverb, delay, drive), like the drone.
+- **MIX**: the drone's four voices, the music box, the auto pad, the noise.
+- **MASTER TAPE** (FX), an extra: everything (drone, grains, melody, pad, effects) onto a cassette at the very end;
+  its page shows the cassette, turning when it is on, and a little one sits in the top bar. REC LEVEL: how hard it hits the tape (warm saturation, the level stays the same), WOBBLE, AGE, WEAR (dropouts
   and failures). All four at 0 (the default): off, nothing changes.
 - Each mood has its own **kit**: three instruments (from e-piano, kalimba, glass, bell, marimba, flute, soft lead,
   music box, harp, choir) and three pads (warm, glass, air, strings, dark, choir, hollow, shimmer), made to fit it.
@@ -161,7 +159,7 @@ USB-MIDI and TRS MIDI IN (type A), any channel.
 | CC 48–51 | DRONE SWELL time, depth, fade in, fade out |
 | CC 14 · 80–83 · 9 | transpose · voice mutes 1–4 · grains level |
 | CC 91–94 · 95–98 | MELODY instrument, fit, variation, chance · AUTO PAD pad, chance, swell, tone |
-| CC 32–35 · 36–38 | TAPE wear, wobble, age, FX · MIX drone, tape, pad |
+| CC 36–38 | MIX drone, music box, pad |
 | CC 115–118 | MASTER TAPE rec level, wobble, age, wear |
 | CC 120, 123 | all off |
 

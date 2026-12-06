@@ -87,27 +87,27 @@ static const uint8_t NY_KIT[21][2][3] = {
 };
 /* each mood's melody and pad gains, Q8: the melody about 2 dB under its drone, the pad about 6 dB (through its effects) */
 static const uint16_t NY_KITG[21][2] = {
-    {642, 341},   /* ARCTIC SPRING */
-    {511, 319},   /* DEEP OCEAN */
-    {342, 208},   /* DESERT HEAT */
-    {657, 345},   /* NORTHERN LIGHTS */
-    {185, 116},   /* IRON FOUNDRY */
-    {523, 341},   /* MONASTERY */
-    {454, 326},   /* RAIN FOREST */
-    {573, 435},   /* FOG HARBOR */
-    {765, 396},   /* COSMIC DUST */
-    {385, 194},   /* BROKEN RADIO */
-    {566, 430},   /* GLACIER */
-    {535, 334},   /* SUNRISE */
-    {704, 247},   /* HAUNTED HOUSE */
-    {230, 165},   /* VOLCANO */
-    {435, 218},   /* MOONLIGHT */
-    {343, 218},   /* STORM */
-    {820, 392},   /* TEMPLE BELLS */
-    {599, 311},   /* SUBMARINE */
-    {738, 353},   /* DREAM MACHINE */
-    {567, 281},   /* VOID */
-    {361, 218},   /* BLANK */
+    {405, 341},   /* ARCTIC SPRING */
+    {403, 319},   /* DEEP OCEAN */
+    {160, 208},   /* DESERT HEAT */
+    {418, 345},   /* NORTHERN LIGHTS */
+    {84, 116},   /* IRON FOUNDRY */
+    {363, 341},   /* MONASTERY */
+    {267, 326},   /* RAIN FOREST */
+    {517, 435},   /* FOG HARBOR */
+    {462, 396},   /* COSMIC DUST */
+    {229, 194},   /* BROKEN RADIO */
+    {522, 430},   /* GLACIER */
+    {269, 334},   /* SUNRISE */
+    {378, 247},   /* HAUNTED HOUSE */
+    {190, 165},   /* VOLCANO */
+    {216, 218},   /* MOONLIGHT */
+    {192, 218},   /* STORM */
+    {390, 392},   /* TEMPLE BELLS */
+    {488, 311},   /* SUBMARINE */
+    {501, 353},   /* DREAM MACHINE */
+    {638, 281},   /* VOID */
+    {187, 218},   /* BLANK */
 };
 static uint32_t ph_mood(void) { return (uint32_t)ny_clamp(ny.p[P_MOOD], 0, 20); }
 static const ny_instr_t *ph_instr(int32_t k) { return &NY_INSTR[NY_KIT[ph_mood()][0][ny_clamp(k, 0, 2)]]; }
@@ -147,22 +147,22 @@ typedef struct {
     const ny_instr_t *ins;
 } ph_mv_t;
 typedef struct { uint8_t note, vel; uint32_t t, d; } ph_ev_t;   /* blocks */
-/* a tape's movement (the melody's, the master's): its delay through the line, its dropouts, its hiss */
+/* the tape's movement: its delay through the line, its dropouts, its hiss */
 typedef struct {
     uint32_t wow_ph, flut_ph, wv_next, drop_until, fail_until;
     int32_t wow_d, wow_t, wv_t, wv_a, wv_b, fail_d, fail_t, drop_g, drop_t, dly, hiss_g;
 } tape_mod_t;
 typedef struct { int32_t lp, lp2, hp, bump; } tape_tone_t;   /* a tape's tone (one a channel) */
-static int16_t ny_tbuf[TB_N] NY_POOL;
 static struct {
     uint32_t now, rng;
-    uint8_t rehearse, playing;                   /* (playing: a pass sounding, the cassette's reels turn) */
+    uint8_t rehearse, playing;                   /* (playing: a pass sounding, the music box's crank turns) */
     ph_mv_t mv[PH_MV];
     struct { uint8_t note, vel; uint32_t t0, t1; } cap[PH_CAP];
     uint32_t cap_w;
     /* the composer */
     ph_ev_t pass[PH_PASS];
-    uint32_t pass_n, pass_i, pass_t0, pass_end, next_at;
+    uint32_t pass_n, pass_i, pass_len, next_at;
+    uint32_t cpos;                               /* where the crank is in the pass: blocks x 256 (from -80 ms) */
     uint8_t state;                               /* 0 waiting for the tape / PLAY, 1 a pass, 2 a gap */
     int32_t root, top;                           /* the drone's root (MIDI), its highest voice */
     uint32_t mode, pent, chord;                  /* pitch-class masks over the root */
@@ -173,19 +173,17 @@ static struct {
     uint32_t pad_ph[4][2];
     int32_t pad_l1[4], pad_l2[4];
     int32_t chord2[4];
-    uint32_t chord2_at;
+    uint32_t chord2_at;                          /* (in the pass, blocks; 0: none) */
     uint32_t vph;                                /* the vibrato / chorus phase */
-    /* the tape */
-    uint32_t tw, tail;
-    tape_mod_t tm;                               /* its movement */
-    tape_tone_t tt;                              /* its tone */
-    int32_t speed, speed_t;                      /* the tape's speed, Q16 (start and stop: the pitch with it) */
-    uint32_t stop_at;                            /* a stop at the end of this pass (0: none) */
+    /* the music box's crank: how fast the hand turns it (the tempo, never the pitch) */
+    uint32_t tail;
+    int32_t crank, crank_base;                   /* Q16: 65536 = as played */
+    int32_t drift, drift_t;                      /* the hand's slow wander, Q16 */
+    uint32_t drift_next;
+    uint32_t rev;                                /* the crank's angle (the screen's crank turns with it) */
 } ph;
 
 static int32_t ph_mel[NY_BLOCK], ph_pad_l[NY_BLOCK], ph_pad_r[NY_BLOCK];
-static int32_t ph_dry[NY_BLOCK];                 /* the melody's dry part (FX below 100 %): after the effects */
-static uint8_t ph_dry_on;
 
 static uint32_t ph_rand(void)
 {
@@ -204,11 +202,8 @@ static void phrase_init(void)
     uint32_t i;
     for (i = 0; i < sizeof ph; i++)
         z[i] = 0;
-    for (i = 0; i < TB_N; i++)
-        ny_tbuf[i] = 0;
     ph.rng = 0x9E3779B9u;
-    ph.tm.drop_g = ph.tm.drop_t = 32767;
-    ph.speed = ph.speed_t = 65536;
+    ph.crank = ph.crank_base = 65536;
     ph.pad_vg[0] = ph.pad_vg[1] = ph.pad_vg[2] = ph.pad_vg[3] = 32767;
 }
 
@@ -313,19 +308,13 @@ static void ph_all_off(void)
 }
 static int32_t ph_tau(uint32_t ms) { uint32_t b = MS2B(ms); return (int32_t)(65536u / (b ? b : 1u)); }   /* per block, Q16 */
 
-/* the melody's block into ph_mel (mono, Q15), before the tape */
+/* the melody's block into ph_mel (mono, Q15) */
 static void ph_melody_run(uint32_t n)
 {
     uint32_t i, k;
     int32_t vib = NY_SINE[ph.vph >> 22];
     for (i = 0; i < n; i++)
         ph_mel[i] = 0;
-    if (ph.speed_t > ph.speed)                   /* the tape coming up to speed (~0.35 s) */
-        ph.speed += ((ph.speed_t - ph.speed) >> 7) + 1;
-    else if (ph.speed_t < ph.speed)              /* stopping: a steady slow-down (~1.3 s) */
-        ph.speed = ny_clamp(ph.speed - (int32_t)(65536u / MS2B(1300u)), ph.speed_t, 65536);
-    if (ph.speed > 65536)
-        ph.speed = 65536;
     for (k = 0; k < PH_MV; k++) {
         ph_mv_t *v = &ph.mv[k];
         const ny_instr_t *in = v->ins;
@@ -361,8 +350,6 @@ static void ph_melody_run(uint32_t n)
         cinc = v->cinc;
         if (in->vib)                             /* vibrato: +-vib cents at ~5 Hz */
             cinc += (uint32_t)(((int32_t)(cinc >> 12) * ((vib * in->vib) >> 15) * 19) >> 3);   /* (a cent: x 1.000578) */
-        if (ph.speed != 65536)                   /* the tape starting or stopping: the pitch with its speed */
-            cinc = (cinc >> 8) * (uint32_t)(ph.speed >> 8);
         minc = (cinc >> 8) * in->ratio;
         for (i = 0; i < n; i++) {
             int32_t m = NY_SINE[v->mph >> 22], dd = d0 + (((d1 - d0) * (int32_t)i) >> 5), x;
@@ -373,8 +360,6 @@ static void ph_melody_run(uint32_t n)
                 x += (nz * in->breath) / 100;
             }
             g = e0 + (((e1 - e0) * (int32_t)i) >> 5);
-            if (ph.speed < 65536)                /* (stopping: it fades as it slows) */
-                g = (g * (ph.speed >> 1)) >> 15;
             ph_mel[i] += (((x * (g >> 1)) >> 14) * (v->gain >> 1)) >> 14;
             v->cph += cinc;
             v->mph += minc;
@@ -383,11 +368,10 @@ static void ph_melody_run(uint32_t n)
 }
 
 /* ---------------------------------------------------------------- the tape effect --- */
-/* A tape (the melody's, mono; the MASTER TAPE, stereo): through a short delay line WOBBLE: an irregular waver (2.5 ..
+/* The MASTER TAPE's machinery (one a channel): through a short delay line WOBBLE: an irregular waver (2.5 ..
  * 4 Hz) over a slow drift, and a fast flutter (6.7 Hz); WEAR: now and then a failure (the pitch sags and comes back)
  * and a dropout, and saturation; AGE: a cassette's tone (two poles down from ~16 kHz to ~900 Hz, a warm bump low down,
- * the lowest lows gone) and its hiss. WEAR adds to WOBBLE and AGE. (The melody's tape also starts and stops: its
- * speed, ph_melody_run.) */
+ * the lowest lows gone) and its hiss. WEAR adds to WOBBLE and AGE. */
 #define TB_BASE (480 << 8)                       /* the line's middle, samples x 256 */
 
 /* once a block: the delay this block ends on (m->dly), the dropout's level target */
@@ -448,27 +432,6 @@ static inline int32_t tape_sample(int16_t *buf, uint32_t tw, int32_t d, int32_t 
     return t->lp2 - t->hp;
 }
 static int32_t tape_alp(int32_t age) { return 3600 + (100 - age) * (100 - age) * 29167 / 10000; }   /* ~16k .. ~900 Hz */
-
-/* the melody's tape (mono), in ph_mel */
-static void ph_tape_run(uint32_t n)
-{
-    int32_t wear = ny.p[P_WEAR], age = ny_clamp(ny.p[P_AGE] + wear * 6 / 10, 0, 100), d0 = ph.tm.dly, d1, i;
-    int32_t alp = tape_alp(age), ahp = 30 + age * 3, abump = age * 450, hiss, sg = wear ? 32 + wear * 3 / 2 : 0;
-    int32_t sinv = sg ? 32 * 32768 / sg : 0;     /* (WEAR's saturation: a drive of 1 .. 5.7) */
-    tape_mod_block(&ph.tm, ny.p[P_WOB], wear);
-    d1 = ph.tm.dly;
-    if (!d0)
-        d0 = d1;
-    hiss = ny.p[P_AGE] + wear > 10 ? (age * age) / 12 : 0;   /* (-50 dB at 35, -32 dB at 100) */
-    ph.tm.hiss_g += ((ph.playing ? hiss : 0) - ph.tm.hiss_g) >> 6;
-    for (i = 0; i < (int32_t)n; i++) {
-        int32_t y = tape_sample(ny_tbuf, ph.tw, d0 + (((d1 - d0) * i) >> 5), ph_mel[i], &ph.tt, sg, sinv, alp, ahp,
-                                abump, ph.tm.hiss_g);
-        ph.tw++;
-        ph.tm.drop_g += (ph.tm.drop_t - ph.tm.drop_g) >> 7;
-        ph_mel[i] = (y * ph.tm.drop_g) >> 15;
-    }
-}
 
 /* ---------------------------------------------------------------- the MASTER TAPE --- */
 /* everything (after the effects) onto a cassette, stereo: REC LEVEL (how hot it goes on: saturation), WOBBLE, AGE,
@@ -797,6 +760,30 @@ static void ph_build(void)
     }
 }
 
+/* the music box's crank, once a block in a pass: it sets the pace the notes come round at (never their pitch). At
+ * VARIATION 0 it turns exactly as played; higher, the hand gets uneven: a pass a little faster or slower (up to +-20 %,
+ * at its start), a push and ease within each turn (+-6 %), a slow wander (+-6 %), and slowing towards the end of the
+ * pass (up to -12 % over its last quarter). */
+static void ph_crank_step(void)
+{
+    int32_t v = ny.p[P_VAR], c, push, slow = 0;
+    uint32_t at = ph.cpos >> 8, len = ph.pass_len + MS2B(80u);
+    if ((int32_t)(ph.now - ph.drift_next) >= 0) {
+        ph.drift_next = ph.now + MS2B(1000u + ph_rnd(1500u));
+        ph.drift_t = ((int32_t)ph_rnd(201u) - 100) * v * 39 / 100;
+    }
+    ph.drift += (ph.drift_t - ph.drift) >> 8;
+    push = (NY_SINE[ph.rev >> 22] * v * 39) >> 15;
+    if (len && at * 4u > len * 3u) {             /* the last quarter: the hand slows */
+        uint32_t fr = (at * 4u - len * 3u) * 256u / len;
+        slow = (int32_t)(fr > 256u ? 256u : fr) * v * 80 / 256;
+    }
+    c = ny_clamp(ph.crank_base + ph.drift + push - slow, 32768, 98304);
+    ph.crank = c;
+    ph.cpos += (uint32_t)(c >> 8);
+    ph.rev += (4294967295u / MS2B(1200u) >> 8) * (uint32_t)(c >> 8);   /* (a turn ~1.2 s as played) */
+}
+
 /* the next pass, its pad chords: from now */
 static void ph_start_pass(void)
 {
@@ -806,17 +793,17 @@ static void ph_start_pass(void)
         ph.state = 0;
         return;
     }
-    ph.pass_t0 = ph.now + MS2B(80u);
+    ph.cpos = 0;
     ph.pass_i = 0;
     len = ph_ev_end(ph.pass, ph.pass_n);
-    ph.pass_end = ph.pass_t0 + len;
+    ph.pass_len = len;
     ph.state = 1;
     ph.playing = 1;
-    ph.speed_t = 65536;                          /* WEAR: now and then the tape starts from still (the pitch rises) */
-    ph.speed = ph_chance((uint32_t)ny.p[P_WEAR] / 3u) ? 16384 : 65536;
-    ph.stop_at = 0;
-    if (ph.pass_n && ph_chance((uint32_t)ny.p[P_WEAR] / 3u))   /* ... or stops, during its last note */
-        ph.stop_at = ph.pass_t0 + ph.pass[ph.pass_n - 1u].t + MS2B(350u);
+    {                                            /* VARIATION: the hand turns the crank a little faster or slower each
+                                                  * pass (up to +-20 %) */
+        int32_t v = ny.p[P_VAR];
+        ph.crank_base = 65536 + ((int32_t)ph_rnd((uint32_t)(2 * v + 1)) - v) * 131;
+    }
     ph.pad_on = ny.p[P_PAD] && (ph.pad_on ? ph_chance(50u + (uint32_t)ny.p[P_PCHANCE] / 2u) : ph_chance((uint32_t)ny.p[P_PCHANCE]));
     {
         int32_t c[4], k;
@@ -827,7 +814,7 @@ static void ph_start_pass(void)
         ph.chord2_at = 0;
         if (len > MS2B(5000u) && half) {         /* a long pass: a second chord for its second half */
             ph_pad_chord(half, ph.pass_n, ph.chord2);
-            ph.chord2_at = ph.pass_t0 + ph.pass[half].t;
+            ph.chord2_at = ph.pass[half].t + MS2B(80u);
         }
     }
 }
@@ -925,8 +912,6 @@ static void ph_tick(void)
             break;
         }
     }
-    if (ph.rehearse)                             /* (the keys: always at speed) */
-        ph.speed = ph.speed_t = 65536;
     if (ph.rehearse || !ny_phr.n || !ny.drone) {  /* no composition: what sounds rings out */
         if (ph.state)
             ph_all_off();
@@ -939,21 +924,22 @@ static void ph_tick(void)
         ph_start_pass();
         return;
     }
-    if (ph.state == 1) {                         /* a pass: its notes as their time comes */
-        while (ph.pass_i < ph.pass_n && (int32_t)(ph.now - (ph.pass_t0 + ph.pass[ph.pass_i].t)) >= 0) {
+    if (ph.state == 1) {                         /* a pass: its notes as the crank brings them round */
+        uint32_t at;
+        ph_crank_step();
+        at = ph.cpos >> 8;                       /* (blocks into the pass, at the crank's pace; the first note 80 ms in) */
+        while (ph.pass_i < ph.pass_n && at >= ph.pass[ph.pass_i].t + MS2B(80u)) {
             const ph_ev_t *e = &ph.pass[ph.pass_i++];
-            ph_note_on(e->note, e->vel, e->d ? e->d : 1u);
+            uint32_t d = e->d ? e->d : 1u;
+            d = d * 256u / (uint32_t)((ph.crank >> 8) > 64 ? (ph.crank >> 8) : 64);   /* (d: blocks, below 2^23) */
+            ph_note_on(e->note, e->vel, d ? d : 1u);   /* (held as long as the turning crank keeps it) */
         }
-        if (ph.stop_at && (int32_t)(ph.now - ph.stop_at) >= 0) {
-            ph.stop_at = 0;
-            ph.speed_t = 0;
-        }
-        if (ph.chord2_at && (int32_t)(ph.now - ph.chord2_at) >= 0) {
+        if (ph.chord2_at && at >= ph.chord2_at) {
             ph_pad_target(ph.chord2);
             ph.chord2_at = 0;
         }
-        if (ph.pass_i >= ph.pass_n && (int32_t)(ph.now - ph.pass_end) >= 0) {   /* the pass is over: a breath */
-            uint32_t len = ph.pass_end - ph.pass_t0;
+        if (ph.pass_i >= ph.pass_n && at >= ph.pass_len + MS2B(80u)) {   /* the pass is over: a breath */
+            uint32_t len = ph.pass_len;
             ph.state = 2;
             ph.playing = 0;
             ph.next_at = ph.now + MS2B(1200u) + ph_rnd(len / 2u + 1u);
@@ -961,7 +947,7 @@ static void ph_tick(void)
         return;
     }
     if ((int32_t)(ph.now - ph.next_at) >= 0) {   /* after the gap: CHANCE says whether it plays */
-        uint32_t len = ph.pass_end - ph.pass_t0;
+        uint32_t len = ph.pass_len;
         if (ph_chance(15u + (uint32_t)ny.p[P_MCHANCE] * 85u / 100u)) {
             ph_start_pass();
         } else {                                 /* silence for a pass's length; the pad may stay or go */
@@ -981,22 +967,16 @@ static void phrase_run(int32_t *l, int32_t *r, uint32_t n)
     for (k = 0; k < PH_MV; k++)
         any |= ph.mv[k].stage;
     if (any)
-        ph.tail = TB_N / NY_BLOCK + 40u;
-    ph_dry_on = 0;
-    if (ph.tail || ph.tm.hiss_g) {
-        int32_t fx = ny_clamp(ny.p[P_MFX], 0, 100) * 327;   /* FX: into the effects; the rest dry, after them */
-        if (ph.tail)
-            ph.tail--;
+        ph.tail = 4u;
+    if (ph.tail) {                               /* the music box: into the mix, through the global effects */
+        ph.tail--;
         ph_melody_run(n);
-        ph_tape_run(n);
-        gt = ny_clamp(ny_level_q15(ny.p[P_MTAPE]) * NY_KITG[ph_mood()][0] >> 8, 0, 65534);
+        gt = ny_clamp(ny_level_q15(ny.p[P_MBOX]) * NY_KITG[ph_mood()][0] >> 8, 0, 65534);
         for (i = 0; i < n; i++) {
             int32_t y = ((ny_clamp(ph_mel[i], -65535, 65535) >> 1) * (gt >> 1)) >> 14;
-            l[i] += (y * (fx >> 1)) >> 14;
-            r[i] += (y * (fx >> 1)) >> 14;
-            ph_dry[i] = (y * ((32767 - fx) >> 1)) >> 14;
+            l[i] += y;
+            r[i] += y;
         }
-        ph_dry_on = 1;
     }
     ph_pad_run(n);
     if (ph.pad_env) {

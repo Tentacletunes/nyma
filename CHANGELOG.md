@@ -2,21 +2,21 @@
 
 ## 2.0
 
-- THE TAPE. REC: the keys play the mood's instrument (a cassette on the screen; K1 instrument, K2 wear, K3 the tape's
-  level, K4 the drone's). REC again: the last phrase played becomes the tape; held 2 s: erased. Kept over a power-off.
+- THE MUSIC BOX. REC: the keys play the mood's instrument (a music box on the screen; K1 instrument, K2 fit, K3 the
+  music box's level, K4 the drone's). REC again: the last phrase played goes into the music box; held 2 s: erased.
+  Kept over a power-off.
 - NYMA turns the idea into an endless piece: FIT (corrected onto the drone's scale, register, timing, ending),
-  VARIATION (each pass different), CHANCE (silences); refitted when the drone changes.
+  VARIATION (each pass different, and the hand on the crank: the tempo a little faster, slower, uneven; never the
+  pitch), CHANCE (silences); refitted when the drone changes. Through the global effects, like the drone.
 - An AUTO PAD that follows the melody: 4 voices on the chord it suggests, moving to the nearest notes of each new
-  chord (no gliding, steady, no tape) (PAD, CHANCE, SWELL, TONE).
-- A TAPE on the melody, clearly audible: WOBBLE (an irregular 2.5 - 4 Hz waver over a slow drift, with flutter), AGE
-  (a cassette's tone and hiss), WEAR (saturation, dropouts, failures, the tape starting and stopping), FX (how much of
-  the melody goes into the effects; the rest plays dry after them).
-- MASTER TAPE (FX), optional: the whole mix onto a cassette at the end: REC LEVEL (saturation, level kept), WOBBLE,
-  AGE, WEAR. All 0 (the default): off.
-- MIX: DRONE, TAPE, PAD, NOISE.
+  chord (no gliding, steady) (PAD, CHANCE, SWELL, TONE).
+- MASTER TAPE (FX), optional: the whole mix onto a cassette at the end (it turns on its page): REC LEVEL (saturation,
+  level kept), WOBBLE, AGE, WEAR. All 0 (the default): off.
+- MIX: DRONE, MUSIC BOX, PAD, NOISE.
 - Each mood its kit: 3 instruments (of 10) and 3 pads (of 8), balanced against its drone.
 - SWELL is now DRONE SWELL (it shapes the drone's start with PLAY, not the pad).
-- New ENV pages MIX, MELODY, AUTO PAD, TAPE, FX page MASTER TAPE; MIDI CCs 91–98, 32–38, 115–118; the REC light breathes in play mode, lit with a tape in.
+- New ENV pages MIX, MELODY, AUTO PAD, FX page MASTER TAPE; MIDI CCs 91–98, 36–38, 115–118; the REC light breathes in
+  play mode, lit with a melody in.
 
 ## 1.1
 

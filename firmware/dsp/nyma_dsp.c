@@ -509,11 +509,6 @@ static void dsp_render(int32_t *out, uint32_t n)        /* n == NY_BLOCK; out: L
 
     /* ---- the effects (after the fade: their tails ring on when PLAY stops), the soft clip, MASTER ---- */
     fx_chain(ny_sum_l, ny_sum_r, n);
-    if (ph_dry_on)                               /* the melody's dry part (TAPE FX), after the effects */
-        for (i = 0; i < n; i++) {
-            ny_sum_l[i] = ny_clamp(ny_sum_l[i] + ph_dry[i], -65535, 65535);
-            ny_sum_r[i] = ny_clamp(ny_sum_r[i] + ph_dry[i], -65535, 65535);
-        }
     master_tape_run(ny_sum_l, ny_sum_r, n);      /* MASTER TAPE (off: nothing) */
     for (i = 0; i < n; i++) {
         int32_t L = (ny_softclip(ny_sum_l[i]) * master) >> 15, R = (ny_softclip(ny_sum_r[i]) * master) >> 15;
