@@ -1,13 +1,15 @@
 /* NYMA user interface. Five groups of pages of four values on K1..K4, one button each; one value large, four small.
  *
- *   HOME        LEVEL, TONE, PITCH, WAVE, SUB, DETUNE, CROSS FM, NOISE (voice pages: ALGORITHM moves all four)
- *   FX          REVERB (ALGORITHM: SHIMMER), DELAY, DRIVE, FX CHAIN (K1 the order; K2..K4 the mixes in it), GRAINS,
- *               MASTER TAPE (REC LEVEL, WOBBLE, AGE, WEAR: everything onto a cassette at the end; all 0: off)
- *   LFO         LFO 1, 2, 3: RATE, DEPTH, WAVE, TARGET
- *   ENV         DRONE SWELL: the drone's tone opening with PLAY, its FADE IN / OUT; the composition (nyma_phrase.c): MIX (DRONE,
- *               MUSIC BOX, PAD, NOISE), MUSIC BOX (INSTRUMENT, FIT, VARIATION (also the crank's hand), CHANCE),
- *               AUTO PAD (PAD, CHANCE, SWELL, TONE)
- *   EDIT        SETUP: MORPH TIME, TUNING (FREE / SEMITONES / JUST), MIDI CLOCK SYNC, CC OUT (settings);
+ *   Five sections, one button each (the screen names the section and the page in it):
+ *   HOME: DRONE LEVEL, TONE, PITCH, WAVE, SUB, DETUNE, CROSS FM, NOISE (voice pages: ALGORITHM moves all four),
+ *               DRONE SWELL (the tone opening with PLAY, FADE IN / OUT), LFO 1, 2, 3 (RATE, DEPTH, WAVE, TARGET)
+ *   LFO: MUSIC BOX  MUSIC BOX (INSTRUMENT, FIT, VARIATION (also the crank's hand), CHANCE), AUTO PAD (PAD, CHANCE,
+ *               SWELL, TONE) (the composition: nyma_phrase.c)
+ *   FX: FX      REVERB (ALGORITHM: SHIMMER), DELAY, DRIVE, FX CHAIN (K1 the order; K2..K4 the mixes in it), GRAINS;
+ *               each drawn as what it does (not the mood)
+ *   ENV: MIXER  MIX (DRONE, MUSIC BOX, PAD, NOISE: faders), MASTER TAPE (REC LEVEL, WOBBLE, AGE, WEAR: everything onto
+ *               a cassette at the end; all 0: off)
+ *   EDIT: SETUP SETUP: MORPH TIME, TUNING (FREE / SEMITONES / JUST), MIDI CLOCK SYNC, CC OUT (settings);
  *               AUTO: the endless player (on / off, time a preset, key effects now and then, random chords)
  *   PITCH       ALGORITHM: CHORD (PRESET, then plain to weird to dissonant); voice 1 the root
  *   SELECT      turns all the pages; a group's button again: its next page
@@ -36,17 +38,19 @@
 #define MX 14                             /* side margin */
 
 /* ------------------------------------------------------------- pages --- */
-enum { PG_LEVEL, PG_TONE, PG_PITCH, PG_WAVE, PG_SUB, PG_DET, PG_FM, PG_NOISE,   /* the voice pages (HOME) */
-       PG_REVERB, PG_DELAY, PG_DRIVE, PG_CHAIN, PG_GRAINS, PG_MTAPE,           /* the effects (FX) */
-       PG_LFO1, PG_LFO2, PG_LFO3,                                              /* the LFOs (LFO) */
-       PG_SWELL, PG_MIX, PG_MELODY, PG_PAD,                                    /* ENV */
-       PG_SETUP, PG_AUTO,                                                      /* EDIT */
+enum { PG_LEVEL, PG_TONE, PG_PITCH, PG_WAVE, PG_SUB, PG_DET, PG_FM, PG_NOISE,   /* DRONE (HOME): the voice pages, */
+       PG_SWELL, PG_LFO1, PG_LFO2, PG_LFO3,                                    /* its swell, the LFOs */
+       PG_MELODY, PG_PAD,                                                      /* MUSIC BOX (LFO) */
+       PG_REVERB, PG_DELAY, PG_DRIVE, PG_CHAIN, PG_GRAINS,                     /* FX (FX) */
+       PG_MIX, PG_MTAPE,                                                       /* MIXER (ENV) */
+       PG_SETUP, PG_AUTO,                                                      /* SETUP (EDIT) */
        PG_REC,                                                                 /* (REC's play mode: on no button) */
        PG_COUNT };
-#define PG_NVOICE PG_REVERB
-/* the groups of pages, one button each: HOME, FX, LFO, ENV, EDIT */
-enum { GP_VOICE, GP_FX, GP_LFO, GP_ENV, GP_SETUP, GP_N };
-static const uint8_t GP_FIRST[GP_N + 1] = {0, PG_REVERB, PG_LFO1, PG_SWELL, PG_SETUP, PG_REC};
+#define PG_NVOICE PG_SWELL
+/* the sections, one button each: DRONE (HOME), MUSIC BOX (LFO), FX (FX), MIXER (ENV), SETUP (EDIT) */
+enum { GP_VOICE, GP_BOX, GP_FX, GP_MIX, GP_SETUP, GP_N };
+static const uint8_t GP_FIRST[GP_N + 1] = {0, PG_MELODY, PG_REVERB, PG_MIX, PG_SETUP, PG_REC};
+static const char *const GP_NAME[GP_N] = {"DRONE", "MUSIC BOX", "FX", "MIXER", "SETUP"};
 static uint32_t pg_group(uint32_t p)
 {
     uint32_t g = 0;
@@ -373,7 +377,7 @@ static void button(uint32_t b)
         }
     switch (b) {
     case BT_HOME: case BT_FX: case BT_LFO: case BT_ENV: case BT_EDIT: {   /* a group: its next page, round; */
-        uint32_t g = b == BT_HOME ? GP_VOICE : b == BT_FX ? GP_FX : b == BT_LFO ? GP_LFO : b == BT_ENV ? GP_ENV : GP_SETUP;
+        uint32_t g = b == BT_HOME ? GP_VOICE : b == BT_FX ? GP_FX : b == BT_LFO ? GP_BOX : b == BT_ENV ? GP_MIX : GP_SETUP;
         if (pg_group(ui.page) != g)                /* from another group: back to its page shown last */
             page_go(ui.last[g]);
         else
@@ -821,8 +825,8 @@ static void ui_leds(void)
         switch (i) {
         case BT_HOME: m = g == GP_VOICE ? LED_ON : LED_DIM; break;
         case BT_FX: m = g == GP_FX ? LED_ON : LED_DIM; break;
-        case BT_LFO: m = g == GP_LFO ? LED_ON : LED_DIM; break;
-        case BT_ENV: m = g == GP_ENV ? LED_ON : LED_DIM; break;
+        case BT_LFO: m = g == GP_BOX ? LED_ON : LED_DIM; break;
+        case BT_ENV: m = g == GP_MIX ? LED_ON : LED_DIM; break;
         case BT_EDIT: m = g == GP_SETUP ? LED_ON : LED_DIM; break;
         case BT_SAVE: m = ui.save ? LED_BREATH : LED_DIM; break;
         case BT_SEL: m = pr_used(NY_SCENE0) ? LED_ON : LED_DIM; break;
@@ -1193,12 +1197,20 @@ static void label_fit(int32_t x, int32_t y, const char *s, int32_t w, uint16_t c
 static void draw_bottom(void)
 {
     uint32_t i, pg = vpage();
-    char n[8], *q;
+    char n[32], *q;
     int32_t tw = gfx_text_w(&F_LABEL, PAGES[pg].tag), nw;
     if (pg == PG_REC) {                            /* (REC's play mode: no group) */
         put_s(n, "REC");
-    } else {
-        q = put_u(n, pg - GP_FIRST[pg_group(pg)] + 1u);   /* the page, on the rule: "LEVEL --- 1/6" */
+    } else {                                       /* the section and the page in it, on the rule: "LFO 2 --- DRONE 10/12" */
+        const char *gn = GP_NAME[pg_group(pg)], *tg = PAGES[pg].tag;
+        uint32_t k = 0;
+        while (gn[k] && gn[k] == tg[k])
+            k++;
+        q = n;
+        if ((gn[k] || tg[k]) && PAGES[pg].alg < 0)   /* (not when the page is named as its section,
+                                                   * MUSIC BOX, nor where the ALGORITHM's value needs the room) */
+            q = put_s(put_s(q, gn), " ");
+        q = put_u(q, pg - GP_FIRST[pg_group(pg)] + 1u);
         *q++ = '/';
         put_u(q, (uint32_t)(GP_FIRST[pg_group(pg) + 1u] - GP_FIRST[pg_group(pg)]));
     }
@@ -1222,6 +1234,230 @@ static void draw_bottom(void)
         label_fit(x, Y_BOT + 15, tiny_label(pg, i), 52, C_DIM);
         x = gfx_text(x, Y_BOT + 28, &F_LABEL, num, C_INK);
         gfx_text(x + 1, Y_BOT + 28, &F_LABEL, unit[0] == ' ' ? unit + 1 : unit, C_DIM);
+    }
+}
+
+static void text_left(int32_t x, int32_t y, const char *t, uint16_t c) { gfx_text(x, y, &F_LABEL, t, c); }
+static void text_right(int32_t x, int32_t y, const char *t, uint16_t c) { gfx_text(x - gfx_text_w(&F_LABEL, t), y, &F_LABEL, t, c); }
+static void text_at(int32_t cx, int32_t y, const char *t, uint16_t c) { gfx_text(cx - gfx_text_w(&F_LABEL, t) / 2, y, &F_LABEL, t, c); }
+
+/* ---- FX: each effect drawn as what it does (in place of the mood) ---- */
+static uint32_t fx_hash(uint32_t x) { x ^= x >> 16; x *= 0x7FEB352Du; x ^= x >> 15; x *= 0x846CA68Bu; return x ^ (x >> 16); }
+
+/* REVERB: the dry hit, then its tail of reflections dying away over the size (FREEZE: it never does); TONE how bright
+ * the tail, MOD a ripple through it, MIX how loud; SHIMMER: sparks rising off it */
+static void fx_draw_reverb(int32_t y0, int32_t y1)
+{
+    int32_t size = ny.p[P_RSIZE], tone = ny.p[P_RTONE], mod = ny.p[P_RMOD], mix = ny.p[P_RMIX], shim = ny.p[P_RSHIM];
+    int32_t x0 = 22, x1 = 222, base = y1 - 22, top = y0 + 28, hmax = base - top, len = 24 + size * 176 / 100, x;
+    uint32_t t = fm1_ms, a = (uint32_t)(5 + tone / 10);
+    gfx_fill(x0, base, x1 - x0, 1, C_RULE);
+    gfx_fill(x0, top, 4, hmax, C_INK);           /* the dry hit */
+    for (x = x0 + 8; x < x1; x += 2) {
+        int32_t d = x - x0 - 8, env, h, rip;
+        if (size >= 100)
+            env = 32767;                         /* FREEZE */
+        else if (d >= len)
+            break;
+        else {
+            int32_t f = 32767 - d * 32767 / len;
+            env = (f + ((f >> 8) * (f >> 8) >> 1)) >> 1;   /* (dying away, a little steeper than a line) */
+        }
+        rip = 32767 + ((NY_SINE[((uint32_t)d * 28u + t / 3u) & 1023u] * mod) / 300);   /* MOD: a ripple */
+        h = ((env >> 7) * (rip >> 7)) / 128 * hmax / 255;                            /* (px) */
+        h = h * (int32_t)(fx_hash((uint32_t)x * 131u + t / 180u) % 100u + 30u) / 130;
+        h = h * (mix ? 20 + mix * 80 / 100 : 6) / 100;
+        h = h > hmax ? hmax : h;
+        if (h > 0)
+            gfx_aline(x, base - 1, x, base - h, mix ? C_ACC : C_DIM, mix ? a : 5u);
+    }
+    if (shim && mix) {                           /* SHIMMER: sparks drifting up out of the tail */
+        int32_t k, n = 2 + shim / 8;
+        for (k = 0; k < n; k++) {
+            uint32_t h = fx_hash((uint32_t)k * 7919u), per = 1800u + h % 1700u, ph = (t + h) % per;
+            int32_t sx = x0 + 12 + (int32_t)(h % (uint32_t)(len > 20 ? len : 20)), sy = base - 10 - (int32_t)(ph * (uint32_t)hmax / per);
+            if (sx < x1)
+                gfx_fill(sx, sy, 2, 2, ph * 4u < per * 3u ? C_INK : C_DIM);
+        }
+    }
+    text_left(x0, y0 + 8, "DRY", C_DIM);
+    text_right(x1, y0 + 8, size >= 100 ? "FREEZE" : "TAIL", mix ? C_ACC : C_DIM);
+}
+
+/* DELAY: the sound, then its echoes at the delay time, each softer by the FEEDBACK; MOD sways them, MIX how loud; a
+ * light runs along them at the real time */
+static void fx_draw_delay(int32_t y0, int32_t y1)
+{
+    int32_t mix = ny.p[P_DMIX], fb = ny.p[P_DFB], mod = ny.p[P_DMOD];
+    uint32_t ms = NY_DT_MS10[ny_clamp(ny.p[P_DTIME], 0, 127)] / 10u, t = fm1_ms, k;
+    int32_t x0 = 24, x1 = 222, base = y1 - 22, hmax = base - (y0 + 28), sp = 6 + (int32_t)ms * 70 / 1400, h = hmax;
+    uint32_t cyc = ms * 12u + 600u, ph = t % cyc;
+    gfx_fill(x0 - 4, base, x1 - x0 + 8, 1, C_RULE);
+    for (k = 0; k < 40u; k++) {
+        int32_t x = x0 + (int32_t)k * sp, hh, sw;
+        if (x > x1)
+            break;
+        sw = k ? (NY_SINE[(t / 3u + k * 211u) & 1023u] * mod) / 250000 : 0;   /* MOD: the echoes sway */
+        hh = k ? h * (mix ? 15 + mix * 85 / 100 : 6) / 100 : hmax;
+        if (hh < 2 && k)
+            break;
+        {
+            int32_t lit = ph >= k * ms && ph < k * ms + 90u;
+            uint16_t c = !k ? C_INK : lit ? C_INK : mix ? C_ACC : C_DIM;
+            gfx_fill(x + sw - 1, base - hh, 3, hh, c);
+            gfx_fill(x + sw - 3, base - hh - 2, 7, 3, c);
+        }
+        if (k)
+            h = h * (fb > 98 ? 98 : fb) / 100;
+        if (k == 0)
+            h = hmax * 85 / 100;
+    }
+    text_left(x0 - 4, y0 + 8, "DRY", C_DIM);
+    text_right(x1, y0 + 8, fb >= 95 ? "ENDLESS" : "ECHOES", mix ? C_ACC : C_DIM);
+}
+
+/* DRIVE: a wave going in (dim) and what comes out (bright), with the real TYPE, DRIVE, TONE and MIX */
+static void fx_draw_drive(int32_t y0, int32_t y1)
+{
+    int32_t mix = ny_clamp(ny.p[P_XMIX], 0, 100), d = ny_clamp(ny.p[P_XDRV], 0, 100), dg = NY_DRIVE_G[d];
+    int32_t tk = NY_XTONE_K[ny_clamp(ny.p[P_XTONE], 0, 100)] >> 1, sh = d * 14 / 100, dry, wet, k, tone = 0, hold = 0;
+    int32_t cy = (y0 + y1) / 2 + 4, amp = (y1 - y0) / 3, px = 0, py = 0, qx = 0, qy = 0;
+    uint32_t type = (uint32_t)ny.p[P_XTYPE], hn = 1u + (uint32_t)(d * d / 200), hc = 0;
+    uint32_t off = fm1_ms / 8u;
+    dry = (100 - mix) * 32767 / 100;
+    wet = mix * 32767 / 100;
+    if (!mix) {                                  /* (MIX 0: what it would do, faint) */
+        dry = 0;
+        wet = 32767;
+    }
+    if (type <= X_FUZZ)
+        wet = wet * 40 / (40 + d);
+    gfx_fill(16, cy, 208, 1, C_RULE);
+    for (k = -200; k < 416; k++) {               /* 2 px a sample, a 400-sample period (a low note); run in first */
+        uint32_t an = ((uint32_t)(k + 400) * 1024u / 400u + off) & 1023u;
+        int32_t x = NY_SINE[an] * 3 / 4, v = ((x >> 1) * dg) >> 7, y, X, Y;
+        switch (type) {
+        case X_SOFT: y = ny_softclip(v); break;
+        case X_HARD: y = ny_clamp(v, -32767, 32767); break;
+        case X_FOLD: {
+            int32_t u = (ny_clamp(v, -1000000, 1000000) + 32768) & 0x1FFFF;
+            y = u < 65536 ? u - 32768 : 98304 - u;
+            break;
+        }
+        case X_FUZZ: y = v > 0 ? ny_softclip(v) : (v < -22000 ? -22000 : v); break;
+        case X_CRUSH: y = (ny_clamp(x, -32767, 32767) >> sh) * (1 << sh); break;
+        default:
+            if (++hc >= hn) { hc = 0; hold = x; }
+            y = hold;
+            break;
+        }
+        tone += ((ny_clamp(y, -65535, 65535) - tone) * tk) >> 14;
+        y = ny_clamp(((x * dry) >> 15) + ((tone * wet) >> 15), -65535, 65535);
+        if (k < 0 || k >= 208 * 2)
+            continue;
+        X = 16 + k / 2;
+        Y = cy - x * amp / 32767;
+        if (k >= 2)
+            gfx_aline(qx, qy, X, Y, C_DIM, 6u);
+        qx = X; qy = Y;
+        Y = cy - ny_clamp(y, -40000, 40000) * amp / 32767;
+        if (k >= 2)
+            gfx_aline(px, py, X, Y, mix ? C_ACC : C_DIM, mix ? 15u : 7u);
+        px = X; py = Y;
+    }
+    text_left(16, y0 + 8, "IN", C_DIM);
+    text_right(224, y0 + 8, mix ? "OUT" : "OFF  (MIX 0)", mix ? C_ACC : C_DIM);
+}
+
+/* a little picture of an effect in a box of the chain (w x h at x, y) */
+static void fx_icon(uint32_t fx, int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
+{
+    int32_t k, cy = y + h / 2;
+    if (fx == FX_REV) {                          /* a tail */
+        for (k = 0; k < w; k += 2)
+            gfx_aline(x + k, y + h, x + k, y + h - (h * (w - k) / w) * (w - k) / w, c, 12u);
+    } else if (fx == FX_DLY) {                   /* echoes */
+        for (k = 0; k < 4; k++)
+            gfx_fill(x + k * w / 4 + 2, y + h - h * (4 - k) / 4, 3, h * (4 - k) / 4, c);
+    } else {                                     /* a clipped wave */
+        int32_t px = x, py = cy;
+        for (k = 0; k <= w; k++) {
+            int32_t yy = cy - ny_clamp((NY_SINE[(uint32_t)(k * 1024 / w) & 1023u] * h) >> 15, -h / 3, h / 3);
+            gfx_aline(px, py, x + k, yy, c, 15u);
+            px = x + k; py = yy;
+        }
+    }
+}
+
+/* FX CHAIN: IN, the three effects in their order, OUT; under each its mix as a line; signal dots running through */
+static void fx_draw_chain(int32_t y0, int32_t y1)
+{
+    static const char *const NM[3] = {"REVERB", "DELAY", "DRIVE"};
+    uint32_t o = (uint32_t)ny_clamp(ny.p[P_ORDER], 0, O_COUNT - 1), s, t = fm1_ms;
+    int32_t bw = 48, bh = 46, cy = (y0 + y1) / 2 - 4, gap = 16, x = 12, k;
+    text_left(4, cy - 18, "IN", C_DIM);
+    x = 14;
+    for (s = 0; s < 3u; s++) {
+        uint32_t fx = NY_ORDER_FX[o][s];
+        int32_t m = ny.p[NY_FX_MIX[fx]], bx = x + gap, on = m > 0;
+        uint16_t c = on ? C_INK : C_DIM;
+        gfx_fill(x, cy, gap - 4, 1, C_DIM);      /* the wire in, an arrow */
+        gfx_aline(bx - 8, cy - 3, bx - 5, cy, C_DIM, 15u); gfx_aline(bx - 8, cy + 3, bx - 5, cy, C_DIM, 15u);
+        gfx_aline(bx, cy - bh / 2, bx + bw, cy - bh / 2, c, on ? 15u : 8u); gfx_aline(bx, cy + bh / 2, bx + bw, cy + bh / 2, c, on ? 15u : 8u);
+        gfx_aline(bx, cy - bh / 2, bx, cy + bh / 2, c, on ? 15u : 8u); gfx_aline(bx + bw, cy - bh / 2, bx + bw, cy + bh / 2, c, on ? 15u : 8u);
+        fx_icon(fx, bx + 10, cy - 12, bw - 20, 24, on ? C_ACC : C_DIM);
+        text_at(bx + bw / 2, cy - bh / 2 - 16, NM[fx], c);
+        gfx_fill(bx, cy + bh / 2 + 10, bw, 1, C_RULE);   /* its mix as a line */
+        if (m)
+            gfx_fill(bx, cy + bh / 2 + 9, bw * m / 100, 3, C_ACC);
+        {
+            char nb[8];
+            put_s(put_u(nb, (uint32_t)m), "%");
+            text_at(bx + bw / 2, cy + bh / 2 + 18, nb, c);
+        }
+        x = bx + bw;
+    }
+    gfx_fill(x, cy, 236 - x, 1, C_DIM);
+    text_right(236, cy - 18, "OUT", C_DIM);
+    for (k = 0; k < 3; k++) {                    /* the signal going through */
+        int32_t sx = 4 + (int32_t)((t / 14u + (uint32_t)k * 76u) % 228u);
+        gfx_fill(sx, cy - 1, 3, 3, C_ACC);
+    }
+}
+
+/* GRAINS: a layer's shape (FADE IN, held, FADE OUT) at its LEVEL, grains glittering in it; HOLD or LATCH */
+static void fx_draw_grains(int32_t y0, int32_t y1)
+{
+    int32_t lvl = ny.p[P_GLVL], fi = ny.p[P_GIN], fo = ny.p[P_GOUT], base = y1 - 22, top = y0 + 30;
+    int32_t h = (base - top) * (10 + lvl * 90 / 100) / 100, xa = 20, xb = xa + 6 + fi * 80 / 100, xd = 222, xc = xd - 6 - fo * 80 / 100;
+    uint32_t t = fm1_ms, k;
+    gfx_fill(14, base, 214, 1, C_RULE);
+    gfx_aline(xa, base, xb, base - h, C_ACC, 15u);
+    gfx_aline(xb, base - h, xc, base - h, C_ACC, 15u);
+    gfx_aline(xc, base - h, xd, base, C_ACC, 15u);
+    for (k = 0; k < 70u; k++) {                  /* the grains: inside the shape, each glinting for a moment */
+        uint32_t r = fx_hash(k * 2654435761u + (t / 260u + k) / 6u * 97u);
+        int32_t gx = xa + (int32_t)(r % (uint32_t)(xd - xa)), lim, gy;
+        lim = gx < xb ? h * (gx - xa) / (xb - xa > 0 ? xb - xa : 1) : gx > xc ? h * (xd - gx) / (xd - xc > 0 ? xd - xc : 1) : h;
+        if (lim < 3)
+            continue;
+        gy = base - 2 - (int32_t)((r >> 12) % (uint32_t)lim);
+        gfx_fill(gx, gy, 2, 2, ((r >> 7) & 3u) ? C_DIM : C_INK);
+    }
+    text_left(xa, y0 + 8, "FADE IN", C_DIM);
+    text_right(xd, y0 + 8, "FADE OUT", C_DIM);
+    text_at((xb + xc) / 2, base - h - 16 < y0 + 24 ? y0 + 24 : base - h - 16, ny.p[P_GLATCH] ? "LATCH" : "HOLD", C_INK);
+}
+
+static void fx_draw(uint32_t pg, int32_t y0, int32_t y1)
+{
+    gfx_fill(0, y0, 240, y1 - y0, C_BG);
+    switch (pg) {
+    case PG_REVERB: fx_draw_reverb(y0, y1); break;
+    case PG_DELAY: fx_draw_delay(y0, y1); break;
+    case PG_DRIVE: fx_draw_drive(y0, y1); break;
+    case PG_CHAIN: fx_draw_chain(y0, y1); break;
+    default: fx_draw_grains(y0, y1); break;
     }
 }
 
@@ -1307,6 +1543,8 @@ static void draw_mood(int32_t y0, int32_t y1)
             gfx_fill(28, y0 + 10, 7, 7, C_ACC);
         gfx_text(40, y0 + 7, &F_LABEL, "REC", C_ACC);
         text_mid(y1 - 26, &F_LABEL, "PLAY YOUR IDEA    REC: DONE", C_DIM);
+    } else if (pg_group(ui.page) == GP_FX) {       /* FX: what each effect does */
+        fx_draw(ui.page, y0, y1);
     } else if (ui.page == PG_MIX) {                /* MIX: a mixer */
         gfx_fill(0, y0, 240, y1 - y0, C_BG);
         draw_mixer(y0, y1);
@@ -1686,9 +1924,9 @@ static void ui_init(void)
 {
     ui.full = 1;
     ui.lvl = 256;
+    ui.last[GP_BOX] = PG_MELODY;
     ui.last[GP_FX] = PG_REVERB;
-    ui.last[GP_LFO] = PG_LFO1;
-    ui.last[GP_ENV] = PG_SWELL;
+    ui.last[GP_MIX] = PG_MIX;
     ui.last[GP_SETUP] = PG_SETUP;
     ui.sc_on = -1;
     ui.au_key = -1;

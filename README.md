@@ -38,15 +38,19 @@ it up).
 
 ## Controls
 
-Five groups of pages, one button each. Every page has four values on **K1–K4**; turning one shows it full screen.
+Five sections, one button each (press it again for the section's next page; the screen shows the section and the
+page, e.g. "LFO 2 · DRONE 10/12"). Every page has four values on **K1–K4**; turning one shows it full screen.
+
+| Button | Section | Pages |
+|---|---|---|
+| **HOME** | **DRONE** | LEVEL · TONE · PITCH · WAVE · SUB · DETUNE · CROSS FM · NOISE · DRONE SWELL · LFO 1 · LFO 2 · LFO 3 |
+| **LFO** | **MUSIC BOX** | MUSIC BOX · AUTO PAD |
+| **FX** | **FX** | REVERB · DELAY · DRIVE · FX CHAIN · GRAINS (each drawn as what it does: the reverb's tail, the echoes, the wave through the drive, the chain, the grains' shape) |
+| **ENV** | **MIXER** | MIX (faders) · MASTER TAPE (the cassette) |
+| **EDIT** | **SETUP** | SETUP · AUTO |
 
 | Control | Does |
 |---|---|
-| **HOME** | LEVEL · TONE · PITCH · WAVE · SUB · DETUNE · CROSS FM · NOISE |
-| **FX** | REVERB · DELAY · DRIVE · FX CHAIN · GRAINS · MASTER TAPE |
-| **LFO** | LFO 1 · LFO 2 · LFO 3 |
-| **ENV** | DRONE SWELL · MIX · MUSIC BOX · AUTO PAD |
-| **EDIT** | SETUP · AUTO |
 | K1–K4 | the page's four values |
 | ALGORITHM | voice pages: all four voices at once (WAVE: all to one wave) · PITCH: **CHORD** · REVERB: **SHIMMER** |
 | SELECT knob | turn through all the pages |
@@ -74,17 +78,17 @@ scenes, the last sound; press SAVE again to erase, any other button keeps everyt
 | DETUNE | a second, detuned oscillator per voice (up to 25 cents) | | | |
 | CROSS FM | voice 2 → 1 | 3 → 2 | 4 → 3 | 1 → 4 |
 | NOISE | type | level | tone | motion (gusts) |
+| DRONE SWELL | time | depth (the drone starts dark and opens over TIME) | drone fade in (PLAY) | drone fade out |
+| LFO 1–3 | rate (0.02 – 20 Hz) | depth | wave | target |
+| MUSIC BOX | instrument (the mood's 1 / 2 / 3) | fit | variation (also the crank) | chance |
+| AUTO PAD | off / the mood's pad 1 / 2 / 3 | chance | swell (how slowly it comes and goes) | tone |
 | REVERB | size (0.8 s … 60 s, FREEZE) | tone | mod | mix |
 | DELAY | time (20 ms … 1.4 s) | feedback | mod (wow, flutter) | mix |
 | DRIVE | type (soft, hard, fold, fuzz, crush, decimate) | drive | tone | mix |
 | FX CHAIN | order (any of 6) | mix of the 1st | 2nd | 3rd effect |
 | GRAINS | level | fade in | fade out | keys: HOLD / LATCH |
-| MASTER TAPE | rec level | wobble | age | wear (all 0: off) |
-| LFO 1–3 | rate (0.02 – 20 Hz) | depth | wave | target |
-| DRONE SWELL | time | depth (the drone starts dark and opens over TIME) | drone fade in (PLAY) | drone fade out |
 | MIX | drone | music box (the melody) | auto pad | noise |
-| MUSIC BOX | instrument (the mood's 1 / 2 / 3) | fit | variation (also the crank) | chance |
-| AUTO PAD | off / the mood's pad 1 / 2 / 3 | chance | swell (how slowly it comes and goes) | tone |
+| MASTER TAPE | rec level | wobble | age | wear (all 0: off) |
 | SETUP | morph time | tuning (free, semitones, just) | MIDI clock sync | CC out |
 | AUTO | on / off | time a preset (1–15 min) | key effects | random chords |
 

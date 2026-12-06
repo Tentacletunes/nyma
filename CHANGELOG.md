@@ -12,10 +12,15 @@
   chord (no gliding, steady) (PAD, CHANCE, SWELL, TONE).
 - MASTER TAPE (FX), optional: the whole mix onto a cassette at the end (it turns on its page): REC LEVEL (saturation,
   level kept), WOBBLE, AGE, WEAR. All 0 (the default): off.
+- The pages in five sections, one button each: DRONE (HOME: the voice pages, DRONE SWELL, the LFOs), MUSIC BOX
+  (LFO: MUSIC BOX, AUTO PAD), FX (FX), MIXER (ENV: MIX, MASTER TAPE), SETUP (EDIT); the screen names the section.
 - MIX: DRONE, MUSIC BOX, PAD, NOISE, shown as a mixer: four faders with icons.
+- The FX pages show what each effect does in place of the mood: the reverb's tail (shimmer sparks, FREEZE), the
+  echoes (a light running along them at the delay time), the wave through the drive (the real curve), the chain in its
+  order with each mix, the grains' shape.
 - Each mood its kit: 3 instruments (of 10) and 3 pads (of 8), balanced against its drone.
 - SWELL is now DRONE SWELL (it shapes the drone's start with PLAY, not the pad).
-- New ENV pages MIX, MUSIC BOX, AUTO PAD, FX page MASTER TAPE; MIDI CCs 91–98, 36–38, 115–118; the REC light breathes in
+- New pages MIX, MUSIC BOX, AUTO PAD, MASTER TAPE; MIDI CCs 91–98, 36–38, 115–118; the REC light breathes in
   play mode, lit with a melody in.
 
 ## 1.1
