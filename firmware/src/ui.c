@@ -1509,7 +1509,7 @@ static void fx_draw(uint32_t pg, int32_t y0, int32_t y1)
 {
     gfx_fill(0, y0, 240, y1 - y0, C_BG);
     switch (pg) {
-    case PG_REVERB: fx_draw_reverb(y0, y1 - 26); break;   /* (room for the ALGORITHM box: SHIMMER) */
+    case PG_REVERB: fx_draw_reverb(y0, y1 - 36); break;   /* (room for the ALGORITHM box: SHIMMER) */
     case PG_DELAY: fx_draw_delay(y0, y1); break;
     case PG_DRIVE: fx_draw_drive(y0, y1); break;
     case PG_CHAIN: fx_draw_chain(y0, y1); break;
@@ -1785,7 +1785,7 @@ static void draw_algo_box(int32_t y1)
 {
     const page_t *pg = &PAGES[ui.page];
     char v[24], u[8], t[40];
-    int32_t w, x0 = 4, yb = y1 - 38;              /* (30 px high, 8 px over the bottom bar) */
+    int32_t w, x0 = 4, yb = y1 - 48;              /* (30 px high, 18 px over the bottom bar) */
     if (pg->alg >= 0) {
         value_text(pg->alg, v, u, 1);
         put_s(put_s(put_s(put_s(t, NY_P[pg->alg].brief), "  "), v), u[0] == ' ' ? u + 1 : u);
@@ -1860,10 +1860,11 @@ static void draw_mood(int32_t y0, int32_t y1)
         gfx_amul = 256;
 
         if (!ny_phr.n && !ui.touched && !ny.p[P_AUTO] && !ui.perf && now > 6000u) {   /* the first run (nothing recorded, nothing touched yet): */
-            gfx_fill(0, y1 - 50, 240, 46, C_BG);         /* how to start the music box, over the drone */
-            text_mid(y1 - 46, &F_LABEL, "NEW: THE MUSIC BOX", C_INK);
-            text_mid(y1 - 30, &F_LABEL, "REC   A FEW NOTES   REC", C_ACC);
-            text_mid(y1 - 14, &F_LABEL, "IT PLAYS YOUR IDEA", C_DIM);
+            int32_t ym = (y0 + y1) / 2 - 23;             /* how to start the music box, in the middle of the drone */
+            gfx_fill(0, ym, 240, 46, C_BG);
+            text_mid(ym + 4, &F_LABEL, "NEW: THE MUSIC BOX", C_INK);
+            text_mid(ym + 20, &F_LABEL, "REC   A FEW NOTES   REC", C_ACC);
+            text_mid(ym + 36, &F_LABEL, "IT PLAYS YOUR IDEA", C_DIM);
         }
     }
     if (now < ui.pr_ms) {
