@@ -1703,7 +1703,7 @@ static const char *const HELP[P_COUNT] = {
 static int32_t explain_pic(int32_t pi)
 {
     switch (pi) {
-    case P_INSTR: case P_FIT: case P_VAR: case P_MCHANCE: case P_PAD: case P_PCHANCE: case P_PSWELL: case P_PTONE:
+    case P_FIT: case P_VAR: case P_MCHANCE: case P_PAD: case P_PCHANCE: case P_PSWELL: case P_PTONE:
     case P_MDRONE: case P_MBOX: case P_MPAD: case P_NLVL:
     case P_RSIZE: case P_RTONE: case P_RMOD: case P_RMIX: case P_RSHIM:
     case P_DTIME: case P_DFB: case P_DMOD: case P_DMIX:
@@ -1796,27 +1796,6 @@ static void ex_choice(int32_t y0, const char *const *nm, int32_t n, int32_t on)
     }
 }
 
-/* INSTRUMENT: the mood's three, the chosen one boxed; its shape (attack, decay to sustain, release) */
-static void ex_instr(int32_t y0, int32_t y1)
-{
-    const char *nm[3];
-    const ny_instr_t *in = ph_instr(ny.p[P_INSTR]);
-    int32_t k, base = y1 - 4, top = y0 + 44, xa, xd, xs, xr, sy;
-    for (k = 0; k < 3; k++)
-        nm[k] = ph_instr(k)->brief;
-    ex_choice(y0, nm, 3, ny.p[P_INSTR]);
-    xa = 30 + ny_clamp(in->att, 0, 1500) * 40 / 1500;
-    xd = xa + 6 + ny_clamp(in->dec, 0, 3000) * 50 / 3000;
-    xs = xd + 40;
-    xr = xs + 6 + ny_clamp(in->rel, 0, 4000) * 70 / 4000;
-    sy = base - (base - top) * in->sus / 100;
-    gfx_fill(24, base, 196, 1, C_RULE);
-    gfx_aline(30, base, xa, top, C_ACC, 15u);
-    gfx_aline(xa, top, xd, sy, C_ACC, 15u);
-    gfx_aline(xd, sy, xs, sy, C_ACC, 15u);
-    gfx_aline(xs, sy, xr, base, C_ACC, 15u);
-}
-
 /* AUTO PAD: OFF or the mood's three pads */
 static void ex_pad(int32_t y0, int32_t y1)
 {
@@ -1867,7 +1846,6 @@ static void ex_mix(int32_t y0, int32_t pi)
 static void explain_draw(int32_t pi, int32_t y0, int32_t y1)
 {
     switch (pi) {
-    case P_INSTR: ex_instr(y0, y1); break;
     case P_FIT: ex_fit(y0, y1); break;
     case P_VAR: ex_var(y0, y1); break;
     case P_MCHANCE: ex_chance(y0, y1, 15 + ny.p[P_MCHANCE] * 85 / 100); break;
@@ -1908,7 +1886,6 @@ static void explain_text(int32_t pi, char *t)
               pi == P_MCHANCE ? " IN 10 PASSES" : " OF 10 PASSES");
         return;
     }
-    case P_INSTR: h = "ONE OF THE MOOD'S THREE INSTRUMENTS"; break;
     case P_PSWELL: {
         uint32_t ms = 400u + (uint32_t)(v * v) * 14u / 10u;
         put_s(put_u(put_s(t, "IT COMES AND GOES OVER "), (ms + 500u) / 1000u ? (ms + 500u) / 1000u : 1u), " S");
@@ -1945,6 +1922,131 @@ static void explain_line(int32_t y, const char *t)
     text_mid(y + 14, &F_LABEL, b, C_DIM);
 }
 
+/* an instrument of the music box as a picture, ~120 x 80 around (cx, cy): its library index (NY_INSTR's order) */
+static void ln(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
+{
+    gfx_aline(x0, y0, x1, y1, c, 15u);
+    gfx_aline(x0 + 1, y0, x1 + 1, y1, c, 15u);
+}
+static void instr_icon(uint32_t idx, int32_t cx, int32_t cy, uint16_t c, uint16_t a2)
+{
+    int32_t k;
+    switch (idx) {
+    case 0: {                                    /* E PIANO: a keyboard */
+        int32_t x0 = cx - 56, y0 = cy - 28, w = 112, h = 56;
+        ln(x0, y0, x0 + w, y0, c); ln(x0, y0 + h, x0 + w, y0 + h, c);
+        ln(x0, y0, x0, y0 + h, c); ln(x0 + w, y0, x0 + w, y0 + h, c);
+        for (k = 1; k < 8; k++)
+            gfx_aline(x0 + k * 14, y0, x0 + k * 14, y0 + h, c, 12u);
+        for (k = 0; k < 7; k++)
+            if (k != 2 && k != 6)
+                gfx_fill(x0 + k * 14 + 9, y0 + 1, 10, h * 3 / 5, a2);
+        break;
+    }
+    case 1:                                      /* KALIMBA: a board, its tines (long in the middle), a hole */
+        gfx_ellipse(cx, cy + 4, 46, 38, 0, 32, c, 15u);
+        gfx_ellipse(cx, cy + 22, 7, 7, 0, 32, c, 12u);
+        ln(cx - 34, cy - 18, cx + 34, cy - 18, c);
+        for (k = -4; k <= 4; k++) {
+            int32_t len = 30 - (k < 0 ? -k : k) * 5;
+            gfx_fill(cx + k * 7 - 1, cy - 18 - 2, 3, -0 + 2, c);
+            gfx_fill(cx + k * 7 - 1, cy - 18 + 2, 3, len - 10 > 4 ? len - 10 : 4, a2);
+        }
+        break;
+    case 2:                                      /* GLASS: a wine glass, a little ring of sound */
+        gfx_ellipse(cx, cy - 20, 22, 6, 0, 32, c, 15u);
+        gfx_ellipse(cx, cy - 20, 22, 24, 16, 32, c, 15u);
+        ln(cx, cy + 4, cx, cy + 30, c);
+        gfx_ellipse(cx, cy + 32, 16, 4, 0, 32, c, 15u);
+        gfx_ellipse(cx, cy - 20, 34, 12, 2, 14, a2, 9u);
+        gfx_ellipse(cx, cy - 20, 44, 18, 3, 13, a2, 6u);
+        break;
+    case 3: {                                    /* BELL */
+        int32_t px = 0, py = 0;
+        for (k = -20; k <= 20; k++) {            /* its side: straight down from the crown, flaring out at the lip */
+            int32_t t = k + 20, y = cy - 26 + t * 50 / 40, hw = 16 + t / 5 + t * t * t / 2800;
+            if (k > -20) {
+                ln(cx - px, py, cx - hw, y, c);
+                ln(cx + px, py, cx + hw, y, c);
+            }
+            px = hw;
+            py = y;
+        }
+        ln(cx - px - 4, py, cx + px + 4, py, c);
+        gfx_ellipse(cx, cy - 26, 16, 12, 0, 16, c, 15u);   /* the crown */
+        gfx_ellipse(cx, cy - 40, 4, 3, 0, 32, c, 15u);
+        gfx_ellipse(cx, py + 6, 6, 6, 0, 32, a2, 15u);   /* the clapper */
+        break;
+    }
+    case 4:                                      /* MARIMBA: bars long to short, two mallets */
+        for (k = 0; k < 7; k++) {
+            int32_t x = cx - 50 + k * 15, h = 56 - k * 5;
+            gfx_fill(x, cy + 24 - h, 11, h, k & 1 ? a2 : c);
+        }
+        ln(cx - 30, cy - 40, cx - 6, cy - 14, c);
+        gfx_ellipse(cx - 32, cy - 42, 4, 4, 0, 32, c, 15u);
+        ln(cx + 34, cy - 40, cx + 14, cy - 18, c);
+        gfx_ellipse(cx + 36, cy - 42, 4, 4, 0, 32, c, 15u);
+        break;
+    case 5:                                      /* FLUTE: a long tube, its holes, a breath */
+        ln(cx - 58, cy - 6, cx + 58, cy - 6, c); ln(cx - 58, cy + 6, cx + 58, cy + 6, c);
+        ln(cx - 58, cy - 6, cx - 58, cy + 6, c); ln(cx + 58, cy - 6, cx + 58, cy + 6, c);
+        gfx_ellipse(cx - 44, cy, 4, 3, 0, 32, c, 15u);
+        for (k = 0; k < 6; k++)
+            gfx_ellipse(cx - 8 + k * 11, cy, 3, 3, 0, 32, a2, 15u);
+        for (k = 0; k < 3; k++)
+            gfx_ellipse(cx - 44, cy - 14 - k * 8, 8 + k * 6, 4, 2, 14, a2, (uint32_t)(12 - k * 3));
+        break;
+    case 6: {                                    /* SOFT LEAD: a round, singing wave */
+        int32_t px = 0, py = 0;
+        for (k = 0; k <= 112; k++) {
+            int32_t s = NY_SINE[(uint32_t)(k * 1024 * 2 / 112) & 1023u];
+            int32_t y = cy - (s * 26 >> 15) - ((NY_SINE[(uint32_t)(k * 1024 * 6 / 112) & 1023u] * 4) >> 15);
+            if (k)
+                ln(cx - 56 + k - 1, py, cx - 56 + k, y, k < 56 ? c : a2);
+            px = k;
+            py = y;
+        }
+        (void)px;
+        break;
+    }
+    case 7:                                      /* MUSIC BOX */
+        draw_musicbox(cx, cy, 150, 84, 160u, 0, c, 15u);
+        break;
+    case 8:                                      /* HARP: its frame and strings */
+        ln(cx - 38, cy + 36, cx - 38, cy - 36, c);   /* the pillar */
+        ln(cx - 38, cy - 36, cx + 40, cy - 12, c);   /* the neck */
+        ln(cx - 38, cy + 36, cx + 40, cy - 12, c);   /* the soundboard */
+        for (k = 1; k < 8; k++) {
+            int32_t x = cx - 38 + k * 10, yt = cy - 36 + k * 10 * 24 / 78, yb = cy + 36 - k * 10 * 48 / 78;
+            gfx_aline(x, yt + 1, x, yb - 1, a2, 15u);
+        }
+        break;
+    default:                                     /* CHOIR: three singers, mouths open */
+        for (k = -1; k <= 1; k++) {
+            int32_t x = cx + k * 38, y = cy - 6 + (k ? 6 : 0);
+            gfx_ellipse(x, y - 14, 13, 15, 0, 32, c, 15u);
+            gfx_ellipse(x, y - 8, 4, 5, 0, 32, a2, 15u);
+            gfx_ellipse(x, y + 30, 20, 22, 0, 16, c, 15u);
+        }
+        break;
+    }
+}
+
+/* MUSIC BOX INSTRUMENT: its name, its picture, which of the three (dots) */
+static void draw_instr_edit(void)
+{
+    uint32_t sel = (uint32_t)ny_clamp(ny.p[P_INSTR], 0, 2), lib = NY_KIT[ph_mood()][0][sel], k;
+    const char *nm = NY_INSTR[lib].name;
+    const ny_font_t *f = gfx_text_w(&F_BIG, nm) <= 224 ? &F_BIG : &F_MID;
+    text_mid(f == &F_BIG ? 50 : 58, f, nm, C_INK);
+    instr_icon(lib, 120, 152, C_INK, C_ACC);
+    for (k = 0; k < 3u; k++) {
+        int32_t on = k == sel, x = 120 + ((int32_t)k - 1) * 16, s = on ? 6 : 4;
+        gfx_fill(x - s / 2, 220 - s / 2, s, s, on ? C_ACC : C_RULE);
+    }
+}
+
 static void draw_edit(void)
 {
     char num[16], unit[8], who[24], what[24];
@@ -1957,6 +2059,10 @@ static void draw_edit(void)
     gfx_text(16, 16, &F_WIDE, who, C_ACC);
     gfx_text(240 - 16 - gfx_text_w(&F_LABEL, what), 19, &F_LABEL, what, C_INK);
     value_text(pi, num, unit, 0);
+    if (pi == P_INSTR && !all) {                   /* the instrument: its name and its picture, nothing more */
+        draw_instr_edit();
+        return;
+    }
     if (!all && explain_pic(pi)) {                 /* the value smaller, a picture of what it does, the line under it */
         char t[64];
         const ny_font_t *f = gfx_text_w(&F_BIG, num) + gfx_text_w(&F_MID, unit) <= 220 ? &F_BIG : &F_WIDE;

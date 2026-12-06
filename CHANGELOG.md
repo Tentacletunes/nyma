@@ -18,9 +18,10 @@
 - The FX pages show what each effect does in place of the mood: the reverb's tail (shimmer sparks, FREEZE), the
   echoes (a light running along them at the delay time), the wave through the drive (the real curve), the chain in its
   order with each mix, the grains' shape.
+- The music box's INSTRUMENT screen: its name and a picture of it (e-piano, kalimba, glass, bell, marimba, flute,
+  soft lead, music box, harp, choir), three dots for which of the mood's three.
 - Turning a knob explains it: a line saying what it does, and for the music box, the auto pad, the mix and the
-  effects a picture (FIT tidying the notes, three passes of VARIATION, CHANCE's passes and silences, the instrument's
-  shape, the pad's swell and tone, the reverb's tail, the echoes, the drive's wave, the grains).
+  effects a picture (FIT tidying the notes, three passes of VARIATION, CHANCE's passes and silences, the pad's swell and tone, the reverb's tail, the echoes, the drive's wave, the grains).
 - No more pops: REVERB (size, tone, mod, mix), DELAY (mix, feedback), DRIVE (mix; a new type crossfades), the MIX
   faders, the music box and pad levels and the pad's tone glide instead of jumping; a new FX CHAIN order and a new pad
   sound dip out and back in; the MASTER TAPE fills before it fades in. The sound is saved (3 s after a change) in small
