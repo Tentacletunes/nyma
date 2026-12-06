@@ -1740,29 +1740,38 @@ static void ex_fit(int32_t y0, int32_t y1)
     (void)y1;
 }
 
-/* VARIATION: three passes of the idea, each a little different (left out, octaves, looser), the crank's pace with them */
+/* VARIATION: from THE SAME to FREE. Your idea (faint) and a pass made from it (bright), as nyma_phrase.c varies it: the
+ * notes drift in time, jump an octave, drop out (an outline where one was), passing notes come in; a line from SAME
+ * to FREE with where it is, and its word */
 static void ex_var(int32_t y0, int32_t y1)
 {
-    int32_t v = ny.p[P_VAR], p, k;
-    for (p = 0; p < 3; p++) {
-        int32_t ry = y0 + 6 + p * 32, sp = 28;
-        char lb[4] = {(char)('1' + p), 0, 0, 0};
-        if (p)                                   /* the crank: this pass a little faster or slower */
-            sp = 28 + (p == 1 ? -1 : 1) * 28 * v * 20 / 10000;
-        gfx_text(6, ry + 4, &F_LABEL, lb, C_DIM);
-        gfx_fill(20, ry + 24, 210, 1, C_RULE);
-        for (k = 0; k < 7; k++) {
-            uint32_t h = fx_hash((uint32_t)(p * 31 + k) * 2654435761u);
-            int32_t x = 26 + k * sp + (p ? (int32_t)(h % 9u) - 4 : 0) * v / 100, y = ry + 20 - EX_ROW[k] * 3;
-            if (p && (int32_t)(h >> 8) % 100 < v * 35 / 100)
-                continue;                        /* left out */
-            if (p && (int32_t)(h >> 16) % 100 < v * 25 / 100)
-                y -= 8;                          /* an octave up */
-            if (x < 226)
-                ex_note(x, y, 14, p ? C_ACC : C_INK);
+    static const char *const STAGE[5] = {"THE SAME", "SUBTLE", "LOOSE", "FREE", "WILD"};
+    int32_t v = ny.p[P_VAR], k, top = y0 + 4, row = 6;
+    int32_t bx0 = 20, bx1 = 220, by = y1 - 6, mx = bx0 + (bx1 - bx0) * v / 100;
+    for (k = 0; k < 7; k++) {
+        uint32_t h = fx_hash((uint32_t)k * 2654435761u + 12345u);
+        int32_t ix = 22 + k * 28, iy = top + (7 - EX_ROW[k]) * row, x, y = iy;
+        ex_note(ix, iy, 14, RGB(0x3A, 0x36, 0x30));   /* your idea */
+        x = ix + ((int32_t)(h % 15u) - 7) * v / 50;   /* the timing drifts */
+        if ((int32_t)((h >> 8) % 100u) < v / 4) {      /* left out: an outline */
+            gfx_fill(x, y - 2, 14, 1, C_RULE); gfx_fill(x, y + 2, 14, 1, C_RULE);
+            gfx_fill(x, y - 2, 1, 5, C_RULE); gfx_fill(x + 13, y - 2, 1, 5, C_RULE);
+            continue;
         }
+        if ((int32_t)((h >> 14) % 100u) < v / 5)       /* an octave away */
+            y -= 3 * row;
+        ex_note(x, y, 14, C_ACC);
+        if (k < 6 && (int32_t)((h >> 4) % 100u) < v / 4)   /* a passing note in the leap after it */
+            ex_note(x + 16, (y + top + (7 - EX_ROW[k + 1]) * row) / 2, 8, C_ACC);
     }
-    (void)y1;
+    gfx_fill(bx0, by, bx1 - bx0, 1, C_RULE);         /* SAME ... RANDOM */
+    for (k = 0; k <= 4; k++)
+        gfx_fill(bx0 + (bx1 - bx0) * k / 4, by - 2, 1, 5, C_RULE);
+    gfx_fill(bx0, by - 1, mx - bx0, 3, C_ACC);
+    gfx_fill(mx - 2, by - 6, 5, 13, C_INK);
+    gfx_text(bx0, by - 20, &F_LABEL, "SAME", C_DIM);
+    gfx_text(bx1 - gfx_text_w(&F_LABEL, "FREE"), by - 20, &F_LABEL, "FREE", C_DIM);
+    text_mid(y1 + 8, &F_WIDE, STAGE[!v ? 0 : v <= 30 ? 1 : v <= 60 ? 2 : v < 90 ? 3 : 4], v ? C_ACC : C_INK);
 }
 
 /* CHANCE: a row of passes, each plays (a block) or is a silence (an outline), about as often as CHANCE says */
@@ -1875,15 +1884,7 @@ static void explain_text(int32_t pi, char *t)
         h = !v ? "YOUR NOTES EXACTLY AS PLAYED" : v < 34 ? "TIMING TIDIED, NOTES AS PLAYED" :
             v < 67 ? "ONTO THE DRONE'S SCALE" : "A 5-NOTE SCALE: NO WRONG NOTES";
         break;
-    case P_VAR:
-        if (!v)
-            h = "EVERY PASS THE SAME, A STEADY CRANK";
-        else {
-            put_u(put_s(t, "EACH PASS NEW, CRANK +-"), (uint32_t)(v * 20 / 100));
-            put_s(t + gfx_strlen(t), "%");
-            return;
-        }
-        break;
+    case P_VAR: t[0] = 0; return;               /* (its word is in the picture) */
     case P_MCHANCE: case P_PCHANCE: {
         int32_t p = pi == P_MCHANCE ? 15 + v * 85 / 100 : v;
         put_s(put_u(put_s(t, pi == P_MCHANCE ? "PLAYS ABOUT " : "THE PAD IN ABOUT "), (uint32_t)((p + 5) / 10)),
