@@ -1800,16 +1800,16 @@ static void draw_mood(int32_t y0, int32_t y1)
             text_mid(y1 - 32, &F_LABEL, t, kept ? C_ACC : C_DIM);
             text_mid(y1 - 16, &F_LABEL, !kept ? "THEN PRESS REC" : pause ? "A NEW NOTE NOW STARTS AFRESH" : "PRESS REC WHEN DONE", C_DIM);
         }
-    } else if (ui.page == PG_MELODY) {             /* MUSIC BOX: the box and what it plays (the mood is the drone's) */
+    } else if (ui.page == PG_MELODY && !ui.perf) { /* MUSIC BOX: the box and what it plays (the mood is the drone's) */
         draw_box_page(y0, y1);
-    } else if (ui.page == PG_PAD) {                /* AUTO PAD: its voices */
+    } else if (ui.page == PG_PAD && !ui.perf) {    /* AUTO PAD: its voices */
         draw_pad_page(y0, y1);
-    } else if (pg_group(ui.page) == GP_FX) {       /* FX: what each effect does */
+    } else if (pg_group(ui.page) == GP_FX && !ui.perf) {   /* FX: what each effect does */
         fx_draw(ui.page, y0, y1);
-    } else if (ui.page == PG_MIX) {                /* MIX: a mixer */
+    } else if (ui.page == PG_MIX && !ui.perf) {    /* MIX: a mixer (CLEAN: the mood on every page) */
         gfx_fill(0, y0, 240, y1 - y0, C_BG);
         draw_mixer(y0, y1);
-    } else if (ui.page == PG_MTAPE) {              /* MASTER TAPE: the cassette everything goes onto; it turns when on */
+    } else if (ui.page == PG_MTAPE && !ui.perf) {  /* MASTER TAPE: the cassette everything goes onto; it turns when on */
         static uint32_t rot;
         int32_t on = mtape_on();
         rot += on ? 10u + (uint32_t)(ny.p[P_TWOB] + ny.p[P_TWEAR]) * (fm1_ms / 97u % 3u) / 40u : 0u;   /* (wobbling) */
@@ -1820,7 +1820,7 @@ static void draw_mood(int32_t y0, int32_t y1)
         gfx_amul = (uint32_t)ui.vbright;
         scene_draw((uint32_t)ny.p[P_MOOD], y0, y1, (int32_t)(ui.vt & 0xFFFFFFu), ui.lvl + ui.kick);
         gfx_amul = 256;
-        if (!ny_phr.n && !ui.touched && !ny.p[P_AUTO] && now > 6000u) {   /* the first run (nothing recorded, nothing touched yet): */
+        if (!ny_phr.n && !ui.touched && !ny.p[P_AUTO] && !ui.perf && now > 6000u) {   /* the first run (nothing recorded, nothing touched yet): */
             gfx_fill(0, y1 - 50, 240, 46, C_BG);         /* how to start the music box, over the drone */
             text_mid(y1 - 46, &F_LABEL, "NEW: THE MUSIC BOX", C_INK);
             text_mid(y1 - 30, &F_LABEL, "REC   A FEW NOTES   REC", C_ACC);

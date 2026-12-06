@@ -64,7 +64,7 @@ of VARIATION, how often CHANCE plays, the reverb's tail, the echoes ...).
 | **OCT− / OCT+** | transpose a semitone (both: back to 0) |
 | **REC** | tap: play mode, the keys play the mood's instrument (a music box on the screen) · tap again: the last phrase goes into the music box · hold 2 s: erase it |
 | **REC** + K1–K4 | mute (turn left) / unmute (right) a voice |
-| **GLO** | tap: CLEAN (the mood animation alone) · hold 1 s: AUTO on / off |
+| **GLO** | tap: CLEAN (the mood animation alone, full screen, on any page) · hold 1 s: AUTO on / off |
 | Keys | 27 granular layers (HOLD or LATCH on the GRAINS page) |
 
 Buttons with a job glow; the one that is on is lit. Held while switching on: **OCT− + OCT+** update mode (see Install) · **SAVE** erase the memory (user presets,
