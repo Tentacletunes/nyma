@@ -23,6 +23,8 @@
   peaks a little rounder); more on BROKEN RADIO and DREAM MACHINE; BLANK clean.
 - CHANCE in plain numbers: about CHANCE passes in 100 (music box: 0 plays once after PLAY / REC, then rests; pad: 0
   never). The pad plays on its own: PAD CHANCE 100 is always there, through the box's rests too.
+- The bottom bar always names the section (PITCH --- DRONE 3/12); the CHORD shows over the mood on the PITCH
+  page, SHIMMER at the top of the REVERB picture.
 - GLO's CLEAN shows the mood animation full screen on every page (the mixer, the FX, the music box pages too).
 - AUTO PAD's CHANCE on K4, as on the MUSIC BOX page (PAD, SWELL, TONE, CHANCE).
 - HOME held: straight to the MUSIC BOX page. MIDI CC 114: REC (play mode / done), CC 119: erase.

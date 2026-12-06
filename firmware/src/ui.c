@@ -1269,8 +1269,7 @@ static void draw_bottom(void)
         while (gn[k] && gn[k] == tg[k])
             k++;
         q = n;
-        if (gn[k] && PAGES[pg].alg < 0)            /* (not when the page's name starts with its section,
-                                                   * MUSIC BOX, LFO 1, nor where the ALGORITHM's value needs the room) */
+        if (gn[k])                                 /* (not when the page's name starts with its section: MUSIC BOX) */
             q = put_s(put_s(q, gn), " ");
         q = put_u(q, pg - GP_FIRST[pg_group(pg)] + 1u);
         *q++ = '/';
@@ -1278,15 +1277,6 @@ static void draw_bottom(void)
     }
     nw = gfx_text_w(&F_LABEL, n);
     gfx_text(12, Y_BOT + 1, &F_LABEL, PAGES[pg].tag, C_ACC);
-    if (PAGES[pg].alg >= 0) {                 /* the page's fifth value (ALGORITHM), on the rule: "SHIMMER 30%" */
-        char an[16], au[8], at[40];
-        int32_t aw;
-        value_text(PAGES[pg].alg, an, au, 1);
-        put_s(put_s(put_s(put_s(at, NY_P[PAGES[pg].alg].brief), " "), an), au);
-        aw = gfx_text_w(&F_LABEL, at);
-        gfx_text(228 - nw - 10 - aw, Y_BOT + 1, &F_LABEL, at, C_DIM);
-        nw += aw + 10;
-    }
     gfx_fill(12 + tw + 6, Y_BOT + 7, 216 - tw - nw - 12, 1, C_RULE);
     gfx_text(228 - (gfx_text_w(&F_LABEL, n)), Y_BOT + 1, &F_LABEL, n, C_DIM);
     for (i = 0; i < 4u; i++) {
@@ -1347,6 +1337,11 @@ static void fx_draw_reverb(int32_t y0, int32_t y1)
     }
     text_left(x0, y0 + 8, "DRY", C_DIM);
     text_right(x1, y0 + 8, size >= 100 ? "FREEZE" : "TAIL", mix ? C_ACC : C_DIM);
+    {                                            /* SHIMMER (ALGORITHM), its value */
+        char t[24];
+        put_s(put_u(put_s(t, "SHIMMER "), (uint32_t)shim), "%");
+        text_at(120, y0 + 8, t, shim ? C_INK : C_DIM);
+    }
 }
 
 /* DELAY: the sound, then its echoes at the delay time, each softer by the FEEDBACK; MOD sways them, MIX how loud; a
@@ -1839,6 +1834,14 @@ static void draw_mood(int32_t y0, int32_t y1)
         gfx_amul = (uint32_t)ui.vbright;
         scene_draw((uint32_t)ny.p[P_MOOD], y0, y1, (int32_t)(ui.vt & 0xFFFFFFu), ui.lvl + ui.kick);
         gfx_amul = 256;
+        if (ui.page == PG_PITCH && !ui.perf) {     /* PITCH: its fifth value, the CHORD (ALGORITHM), over the mood */
+            char an[24], au[8];
+            int32_t w;
+            value_text(P_CHORD, an, au, 0);
+            w = gfx_text_w(&F_LABEL, "CHORD  ") + gfx_text_w(&F_LABEL, an);
+            gfx_text(120 - w / 2, y0 + 6, &F_LABEL, "CHORD  ", C_DIM);
+            gfx_text(120 - w / 2 + gfx_text_w(&F_LABEL, "CHORD  "), y0 + 6, &F_LABEL, an, C_INK);
+        }
         if (!ny_phr.n && !ui.touched && !ny.p[P_AUTO] && !ui.perf && now > 6000u) {   /* the first run (nothing recorded, nothing touched yet): */
             gfx_fill(0, y1 - 50, 240, 46, C_BG);         /* how to start the music box, over the drone */
             text_mid(y1 - 46, &F_LABEL, "NEW: THE MUSIC BOX", C_INK);
