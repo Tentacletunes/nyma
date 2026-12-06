@@ -54,7 +54,7 @@ of VARIATION, how often CHANCE plays, the reverb's tail, the echoes ...).
 | Control | Does |
 |---|---|
 | K1–K4 | the page's four values |
-| ALGORITHM | voice pages: all four voices at once (WAVE: all to one wave) · PITCH: **CHORD** · REVERB: **SHIMMER** |
+| ALGORITHM | voice pages: all four voices at once (WAVE: all to one wave) · PITCH: **CHORD** · REVERB: **SHIMMER** (a box at the screen's lower left, next to the knob, shows it) |
 | SELECT knob | turn through all the pages |
 | PRESETS | the 20 moods, BLANK, then your user presets (they glide in over MORPH TIME) |
 | MASTER | output level |
