@@ -14,7 +14,7 @@
   <a href="https://thefirmwarehub.com">The Firmware Hub</a>
 </p>
 
-<p align="center"><img src="docs/screens.png" width="100%" alt="NYMA screens: ARCTIC SPRING, choosing DEEP OCEAN, a chord, the FX chain, COSMIC DUST on the LFO page"></p>
+<p align="center"><img src="docs/screens.png" width="100%" alt="NYMA 2.0 screens: COSMIC DUST with the ALGORITHM box, recording an idea (REC), the music box playing, the instrument TINES, the mixer, the reverb"></p>
 
 ## About
 
