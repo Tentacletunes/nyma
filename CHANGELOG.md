@@ -19,7 +19,8 @@
 - User presets keep the music box's idea with the sound.
 - VARIATION goes to RANDOM: from 70 % the box plays more and more notes of its own (your rhythm kept).
 - A first-start hint over the drone (nothing recorded yet): REC, a few notes, REC.
-- BROKEN RADIO and DREAM MACHINE with a little MASTER TAPE on.
+- A touch of MASTER TAPE on almost every mood (each to its character, barely audible: the level within 0.5 dB, the
+  peaks a little rounder); more on BROKEN RADIO and DREAM MACHINE; BLANK clean.
 - HOME held: straight to the MUSIC BOX page. MIDI CC 114: REC (play mode / done), CC 119: erase.
 - BLANK: the auto pad can be any of all 8 pads too. The instrument MUSIC BOX is now TINES (a steel comb).
 - MIX: DRONE, MUSIC BOX, PAD, NOISE, shown as a mixer: four faders with icons.
