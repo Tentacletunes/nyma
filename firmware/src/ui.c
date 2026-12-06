@@ -1461,12 +1461,57 @@ static void fx_draw(uint32_t pg, int32_t y0, int32_t y1)
     }
 }
 
+/* a MIX channel's icon around (cx, iy): 0 the drone (a wave), 1 the music box, 2 the pad (a chord), 3 the noise */
+static void mix_icon(uint32_t i, int32_t cx, int32_t iy, uint16_t c, uint32_t a, int32_t live)
+{
+    uint32_t t = fm1_ms;
+    int32_t k;
+    switch (i) {
+    case 0: {                                /* the drone: a slow wave, moving while it plays */
+        int32_t px = 0, py = 0;
+        for (k = 0; k <= 26; k++) {
+            uint32_t an = (uint32_t)k * 79u + (live ? t / 6u : 0u);
+            int32_t x = cx - 13 + k, y = iy - ((NY_SINE[an & 1023u] * 6) >> 15);
+            if (k)
+                gfx_aline(px, py, x, y, c, a);
+            px = x;
+            py = y;
+        }
+        break;
+    }
+    case 1:                                  /* the music box, its crank turning as it plays */
+        draw_musicbox(cx, iy, 28, 14, ph.rev >> 22, 0, c, a);
+        break;
+    case 2:                                  /* the pad: a chord, three notes on one stem */
+        for (k = 0; k < 3; k++) {
+            gfx_ellipse(cx - 2, iy + 7 - k * 6, 4, 3, 0, 32, c, a);
+            gfx_fill(cx - 5, iy + 6 - k * 6, 6, 3, c);
+        }
+        gfx_aline(cx + 2, iy + 7, cx + 2, iy - 14, c, a);
+        gfx_aline(cx + 3, iy + 7, cx + 3, iy - 14, c, a);
+        break;
+    default: {                               /* the noise: a scribble, restless while it sounds */
+        uint32_t r = 0x2545F491u + (live ? t / 90u : 0u) * 2654435761u;
+        int32_t px = cx - 13, py = iy;
+        for (k = 1; k <= 13; k++) {
+            int32_t x = cx - 13 + k * 2, y;
+            r ^= r << 13; r ^= r >> 17; r ^= r << 5;
+            y = iy + (int32_t)(r % 15u) - 7;
+            gfx_aline(px, py, x, y, c, a);
+            px = x;
+            py = y;
+        }
+        break;
+    }
+    }
+}
+
 /* MIX: a mixer. Four channel strips over their knobs' columns, each with its icon (the drone a wave, the music box,
  * the pad a chord, the noise a scribble) and a fader: the line filled up to its level, the cap on it. */
 static void draw_mixer(int32_t y0, int32_t y1)
 {
     static const int8_t PIDX[4] = {P_MDRONE, P_MBOX, P_MPAD, P_NLVL};
-    uint32_t t = fm1_ms, i;
+    uint32_t i;
     int32_t ft = y0 + 58, fb = y1 - 14, k;
     for (i = 0; i < 4u; i++) {
         const ny_param_t *pp = &NY_P[PIDX[i]];
@@ -1475,44 +1520,7 @@ static void draw_mixer(int32_t y0, int32_t y1)
         int32_t live = v > pp->min && (i == 0u ? ny.drone : i == 1u ? ph.playing : i == 2u ? ph.pad_env > 0 : ny.drone);
         uint16_t c = live ? C_INK : C_DIM;
         uint32_t a = live ? 15u : 9u;
-        switch (i) {
-        case 0: {                                /* the drone: a slow wave, moving while it plays */
-            int32_t px = 0, py = 0;
-            for (k = 0; k <= 26; k++) {
-                uint32_t an = (uint32_t)k * 79u + (live ? t / 6u : 0u);
-                int32_t x = cx - 13 + k, y = iy - ((NY_SINE[an & 1023u] * 6) >> 15);
-                if (k)
-                    gfx_aline(px, py, x, y, c, a);
-                px = x;
-                py = y;
-            }
-            break;
-        }
-        case 1:                                  /* the music box, its crank turning as it plays */
-            draw_musicbox(cx, iy, 28, 14, ph.rev >> 22, 0, c, a);
-            break;
-        case 2:                                  /* the pad: a chord, three notes on one stem */
-            for (k = 0; k < 3; k++) {
-                gfx_ellipse(cx - 2, iy + 7 - k * 6, 4, 3, 0, 32, c, a);
-                gfx_fill(cx - 5, iy + 6 - k * 6, 6, 3, c);
-            }
-            gfx_aline(cx + 2, iy + 7, cx + 2, iy - 14, c, a);
-            gfx_aline(cx + 3, iy + 7, cx + 3, iy - 14, c, a);
-            break;
-        default: {                               /* the noise: a scribble, restless while it sounds */
-            uint32_t r = 0x2545F491u + (live ? t / 90u : 0u) * 2654435761u;
-            int32_t px = cx - 13, py = iy;
-            for (k = 1; k <= 13; k++) {
-                int32_t x = cx - 13 + k * 2, y;
-                r ^= r << 13; r ^= r >> 17; r ^= r << 5;
-                y = iy + (int32_t)(r % 15u) - 7;
-                gfx_aline(px, py, x, y, c, a);
-                px = x;
-                py = y;
-            }
-            break;
-        }
-        }
+        mix_icon(i, cx, iy, c, a, live);
         for (k = 0; k <= 4; k++)                 /* the scale: a tick every quarter */
             gfx_fill(cx - 11, fb - k * (fb - ft) / 4, k == 0 || k == 4 ? 5 : 3, 1, C_RULE);
         gfx_fill(cx - 1, ft, 2, fb - ft + 1, C_RULE);   /* the fader's line */
@@ -1610,6 +1618,11 @@ static void edit_titles(int32_t pi, int32_t all, char *who, char *what)
         put_s(what, "ORDER");
         return;
     }
+    if (pi == P_PAD) {
+        put_s(who, "AUTO PAD");
+        put_s(what, "SOUND");
+        return;
+    }
     if (pi == P_TRANS || pi == P_SNAP || pi == P_CHORD || pi == P_AUTO) {
         put_s(who, l);
         what[0] = 0;
@@ -1646,6 +1659,292 @@ static void edit_titles(int32_t pi, int32_t all, char *who, char *what)
     put_s(what, l + i);
 }
 
+/* ---- the edit view's explanation: what the value does, in a line, and for many a picture ---- */
+static const char *const HELP[P_COUNT] = {
+    [P_LVL1] = "HOW LOUD VOICE 1 IS", [P_LVL2] = "HOW LOUD VOICE 2 IS", [P_LVL3] = "HOW LOUD VOICE 3 IS",
+    [P_LVL4] = "HOW LOUD VOICE 4 IS",
+    [P_TONE1] = "DARKER  <  THE VOICE  >  BRIGHTER", [P_TONE2] = "DARKER  <  THE VOICE  >  BRIGHTER",
+    [P_TONE3] = "DARKER  <  THE VOICE  >  BRIGHTER", [P_TONE4] = "DARKER  <  THE VOICE  >  BRIGHTER",
+    [P_SUB1] = "A SINE AN OCTAVE BELOW IT", [P_SUB2] = "A SINE AN OCTAVE BELOW IT", [P_SUB3] = "A SINE AN OCTAVE BELOW IT",
+    [P_SUB4] = "A SINE AN OCTAVE BELOW IT",
+    [P_DET1] = "A SECOND OSCILLATOR, DETUNED: WIDER", [P_DET2] = "A SECOND OSCILLATOR, DETUNED: WIDER",
+    [P_DET3] = "A SECOND OSCILLATOR, DETUNED: WIDER", [P_DET4] = "A SECOND OSCILLATOR, DETUNED: WIDER",
+    [P_FM1] = "VOICE 2 BENDS VOICE 1'S WAVE: METALLIC", [P_FM2] = "VOICE 3 BENDS VOICE 2'S WAVE: METALLIC",
+    [P_FM3] = "VOICE 4 BENDS VOICE 3'S WAVE: METALLIC", [P_FM4] = "VOICE 1 BENDS VOICE 4'S WAVE: METALLIC",
+    [P_NTYPE] = "THE KIND OF NOISE UNDER THE DRONE", [P_NLVL] = "HOW LOUD THE NOISE IS",
+    [P_NTONE] = "DARKER  <  THE NOISE  >  BRIGHTER", [P_NMOT] = "GUSTS: THE NOISE RISES AND FALLS",
+    [P_RSIZE] = "HOW LONG THE TAIL RINGS (MAX: FREEZE)", [P_RTONE] = "DARK  <  THE TAIL  >  BRIGHT",
+    [P_RMOD] = "A SLOW MOVEMENT IN THE TAIL", [P_RMIX] = "HOW MUCH REVERB",
+    [P_RSHIM] = "THE TAIL SHIMMERS AN OCTAVE UP",
+    [P_DTIME] = "THE TIME BETWEEN ECHOES", [P_DFB] = "HOW MANY ECHOES (MAX: ENDLESS)",
+    [P_DMOD] = "THE ECHOES WAVER, LIKE TAPE", [P_DMIX] = "HOW LOUD THE ECHOES",
+    [P_XTYPE] = "HOW THE WAVE IS BENT", [P_XDRV] = "HOW HARD IT IS DRIVEN", [P_XTONE] = "DARK  <  THE DRIVE  >  BRIGHT",
+    [P_XMIX] = "HOW MUCH DRIVE", [P_ORDER] = "THE ORDER THE EFFECTS COME IN",
+    [P_GLVL] = "HOW LOUD THE KEYS' LAYERS ARE", [P_GIN] = "HOW SLOWLY A LAYER FADES IN",
+    [P_GOUT] = "HOW SLOWLY IT FADES OUT WHEN LET GO", [P_GLATCH] = "HOLD: WHILE HELD   LATCH: TAP ON, TAP OFF",
+    [P_L1RATE] = "HOW FAST IT MOVES", [P_L2RATE] = "HOW FAST IT MOVES", [P_L3RATE] = "HOW FAST IT MOVES",
+    [P_L1DEPTH] = "HOW FAR IT MOVES ITS TARGET", [P_L2DEPTH] = "HOW FAR IT MOVES ITS TARGET",
+    [P_L3DEPTH] = "HOW FAR IT MOVES ITS TARGET",
+    [P_L1WAVE] = "THE SHAPE OF THE MOVEMENT", [P_L2WAVE] = "THE SHAPE OF THE MOVEMENT", [P_L3WAVE] = "THE SHAPE OF THE MOVEMENT",
+    [P_L1DEST] = "WHAT IT MOVES", [P_L2DEST] = "WHAT IT MOVES", [P_L3DEST] = "WHAT IT MOVES",
+    [P_SWTIME] = "HOW SLOWLY THE DRONE OPENS AFTER PLAY", [P_SWDEPTH] = "HOW DARK IT STARTS (0: NO SWELL)",
+    [P_FADEIN] = "THE DRONE'S FADE IN WHEN PLAY STARTS", [P_FADEOUT] = "ITS FADE OUT WHEN PLAY STOPS",
+    [P_MORPH] = "HOW SLOWLY PRESETS AND SCENES GLIDE IN", [P_SNAP] = "FREE, SEMITONES, OR JUST INTONATION",
+    [P_SYNC] = "FOLLOW MIDI CLOCK: LFOS, DELAY IN TIME", [P_CCOUT] = "KNOBS SEND THEIR MIDI CC OVER USB",
+    [P_AUTO] = "NYMA PLAYS BY ITSELF, PRESET TO PRESET", [P_ATIME] = "HOW LONG EACH PRESET PLAYS",
+    [P_AKEYS] = "HOW OFTEN IT ADDS A KEY LAYER", [P_ACHORD] = "NOW AND THEN A NEW CHORD",
+    [P_PAD] = "PADS PLAYING THE MUSIC BOX'S CHORDS", [P_PTONE] = "DARKER  <  THE PAD  >  BRIGHTER",
+    [P_MDRONE] = "HOW LOUD THE DRONE IS", [P_MBOX] = "HOW LOUD THE MUSIC BOX IS", [P_MPAD] = "HOW LOUD THE AUTO PAD IS",
+    [P_TREC] = "HOW HOT IT GOES ONTO THE TAPE: WARMTH", [P_TWOB] = "THE TAPE'S PITCH WAVERS",
+    [P_TAGE] = "AN OLD CASSETTE: DARKER, HISS", [P_TWEAR] = "A WORN TAPE: DROPOUTS, SAGS",
+};
+
+/* the parameters with a picture (the value then smaller, above it) */
+static int32_t explain_pic(int32_t pi)
+{
+    switch (pi) {
+    case P_INSTR: case P_FIT: case P_VAR: case P_MCHANCE: case P_PAD: case P_PCHANCE: case P_PSWELL: case P_PTONE:
+    case P_MDRONE: case P_MBOX: case P_MPAD: case P_NLVL:
+    case P_RSIZE: case P_RTONE: case P_RMOD: case P_RMIX: case P_RSHIM:
+    case P_DTIME: case P_DFB: case P_DMOD: case P_DMIX:
+    case P_XTYPE: case P_XDRV: case P_XTONE: case P_XMIX:
+    case P_GLVL: case P_GIN: case P_GOUT: case P_GLATCH:
+        return 1;
+    }
+    return 0;
+}
+
+/* a short note bar (a music box's note), x..x+w at y */
+static void ex_note(int32_t x, int32_t y, int32_t w, uint16_t c) { gfx_fill(x, y - 2, w, 5, c); }
+/* the idea's notes, the same in every picture: steps up and down a scale (rows), times */
+static const int8_t EX_ROW[7] = {2, 4, 5, 3, 6, 4, 1};
+
+/* FIT: the notes as played (faint) moving onto the scale's lines and an even step as FIT rises */
+static void ex_fit(int32_t y0, int32_t y1)
+{
+    static const int8_t DT[7] = {0, 9, -7, 12, -5, 8, -3}, DY[7] = {5, -4, 6, 3, -6, 4, -5};
+    int32_t fit = ny.p[P_FIT], k, row = 11, top = y0 + 10, sc = fit >= 34;
+    for (k = 0; k < 8; k++)                      /* the scale's notes: lines (from 34 %: the drone's scale) */
+        gfx_fill(18, top + k * row, 204, 1, sc ? C_RULE : RGB(0x18, 0x18, 0x1C));
+    for (k = 0; k < 7; k++) {
+        int32_t tx = 26 + k * 28, ty = top + (7 - EX_ROW[k]) * row, px = tx + DT[k], py = ty + DY[k];
+        int32_t x = px + (tx - px) * fit / 100, y = py + (sc ? (ty - py) : (ty - py) * fit / 300);
+        if (fit)
+            ex_note(px, py, 16, RGB(0x30, 0x2C, 0x28));
+        ex_note(x, y, 16, fit ? C_ACC : C_INK);
+    }
+    (void)y1;
+}
+
+/* VARIATION: three passes of the idea, each a little different (left out, octaves, looser), the crank's pace with them */
+static void ex_var(int32_t y0, int32_t y1)
+{
+    int32_t v = ny.p[P_VAR], p, k;
+    for (p = 0; p < 3; p++) {
+        int32_t ry = y0 + 6 + p * 32, sp = 28;
+        char lb[4] = {(char)('1' + p), 0, 0, 0};
+        if (p)                                   /* the crank: this pass a little faster or slower */
+            sp = 28 + (p == 1 ? -1 : 1) * 28 * v * 20 / 10000;
+        gfx_text(6, ry + 4, &F_LABEL, lb, C_DIM);
+        gfx_fill(20, ry + 24, 210, 1, C_RULE);
+        for (k = 0; k < 7; k++) {
+            uint32_t h = fx_hash((uint32_t)(p * 31 + k) * 2654435761u);
+            int32_t x = 26 + k * sp + (p ? (int32_t)(h % 9u) - 4 : 0) * v / 100, y = ry + 20 - EX_ROW[k] * 3;
+            if (p && (int32_t)(h >> 8) % 100 < v * 35 / 100)
+                continue;                        /* left out */
+            if (p && (int32_t)(h >> 16) % 100 < v * 25 / 100)
+                y -= 8;                          /* an octave up */
+            if (x < 226)
+                ex_note(x, y, 14, p ? C_ACC : C_INK);
+        }
+    }
+    (void)y1;
+}
+
+/* CHANCE: a row of passes, each plays (a block) or is a silence (an outline), about as often as CHANCE says */
+static void ex_chance(int32_t y0, int32_t y1, int32_t pct)
+{
+    int32_t k, n = 10, w = 18, x0 = 120 - n * (w + 3) / 2, y = (y0 + y1) / 2 - 12;
+    for (k = 0; k < n; k++) {
+        int32_t on = (k * 7 + 3) % 10 < (pct + 5) / 10, x = x0 + k * (w + 3);   /* (as many as CHANCE says, spread) */
+        if (on)
+            gfx_fill(x, y, w, 24, C_ACC);
+        else {
+            gfx_fill(x, y, w, 1, C_RULE); gfx_fill(x, y + 23, w, 1, C_RULE);
+            gfx_fill(x, y, 1, 24, C_RULE); gfx_fill(x + w - 1, y, 1, 24, C_RULE);
+        }
+    }
+}
+
+/* a choice of names in a row (or two), the chosen one boxed */
+static void ex_choice(int32_t y0, const char *const *nm, int32_t n, int32_t on)
+{
+    int32_t k;
+    for (k = 0; k < n; k++) {
+        int32_t cx = 120 + (k - (n - 1) * 1 / 2) * 0, x, y = y0 + 8 + (n > 3 ? (k / 2) * 30 : 0), w;
+        if (n > 3)
+            cx = k % 2 ? 176 : 64;
+        else
+            cx = 40 + k * 80;
+        w = gfx_text_w(&F_LABEL, nm[k]);
+        x = cx - w / 2;
+        if (k == on) {
+            gfx_fill(x - 6, y - 5, w + 12, 1, C_ACC); gfx_fill(x - 6, y + 18, w + 12, 1, C_ACC);
+            gfx_fill(x - 6, y - 5, 1, 24, C_ACC); gfx_fill(x + w + 5, y - 5, 1, 24, C_ACC);
+        }
+        gfx_text(x, y, &F_LABEL, nm[k], k == on ? C_INK : C_DIM);
+    }
+}
+
+/* INSTRUMENT: the mood's three, the chosen one boxed; its shape (attack, decay to sustain, release) */
+static void ex_instr(int32_t y0, int32_t y1)
+{
+    const char *nm[3];
+    const ny_instr_t *in = ph_instr(ny.p[P_INSTR]);
+    int32_t k, base = y1 - 4, top = y0 + 44, xa, xd, xs, xr, sy;
+    for (k = 0; k < 3; k++)
+        nm[k] = ph_instr(k)->brief;
+    ex_choice(y0, nm, 3, ny.p[P_INSTR]);
+    xa = 30 + ny_clamp(in->att, 0, 1500) * 40 / 1500;
+    xd = xa + 6 + ny_clamp(in->dec, 0, 3000) * 50 / 3000;
+    xs = xd + 40;
+    xr = xs + 6 + ny_clamp(in->rel, 0, 4000) * 70 / 4000;
+    sy = base - (base - top) * in->sus / 100;
+    gfx_fill(24, base, 196, 1, C_RULE);
+    gfx_aline(30, base, xa, top, C_ACC, 15u);
+    gfx_aline(xa, top, xd, sy, C_ACC, 15u);
+    gfx_aline(xd, sy, xs, sy, C_ACC, 15u);
+    gfx_aline(xs, sy, xr, base, C_ACC, 15u);
+}
+
+/* AUTO PAD: OFF or the mood's three pads */
+static void ex_pad(int32_t y0, int32_t y1)
+{
+    const char *nm[4];
+    int32_t k;
+    nm[0] = "OFF";
+    for (k = 0; k < 3; k++)
+        nm[k + 1] = ph_pad(k)->brief;
+    ex_choice(y0 + 14, nm, 4, ny.p[P_PAD]);
+    (void)y1;
+}
+
+/* SWELL: the pad's coming and going over the time it takes (0.4 .. 14 s, on 30 s) */
+static void ex_swell(int32_t y0, int32_t y1)
+{
+    int32_t s = ny.p[P_PSWELL], ms = 400 + s * s * 14 / 10, w = 8 + ms * 90 / 14000, base = y1 - 12, top = y0 + 16;
+    gfx_fill(20, base, 200, 1, C_RULE);
+    gfx_aline(20, base, 20 + w, top, C_ACC, 15u);
+    gfx_aline(20 + w, top, 220 - w, top, C_ACC, 15u);
+    gfx_aline(220 - w, top, 220, base, C_ACC, 15u);
+}
+
+/* TONE: the pad's low-pass: flat, then falling from where it cuts */
+static void ex_tone(int32_t y0, int32_t y1, int32_t v)
+{
+    int32_t fc = 30 + v * 160 / 100, base = y1 - 12, top = y0 + 20;
+    gfx_fill(20, base, 200, 1, C_RULE);
+    gfx_aline(20, top, fc, top, C_ACC, 15u);
+    gfx_aline(fc, top, fc + 40, base, C_ACC, 15u);
+    gfx_text(20, base + 2, &F_LABEL, "LOW", C_DIM);
+    gfx_text(220 - gfx_text_w(&F_LABEL, "HIGH"), base + 2, &F_LABEL, "HIGH", C_DIM);
+}
+
+/* a MIX level: the four channels as lines, this one lit */
+static void ex_mix(int32_t y0, int32_t pi)
+{
+    static const int8_t PIDX[4] = {P_MDRONE, P_MBOX, P_MPAD, P_NLVL};
+    int32_t k;
+    for (k = 0; k < 4; k++) {
+        int32_t y = y0 + 12 + k * 24, on = PIDX[k] == pi, v = ny.p[PIDX[k]];
+        mix_icon((uint32_t)k, 34, y, on ? C_INK : C_DIM, on ? 15u : 7u, 0);
+        gfx_fill(60, y, 160, 1, C_RULE);
+        gfx_fill(60, y - 1, v * 160 / 100, 3, on ? C_ACC : C_DIM);
+        gfx_fill(60 + v * 160 / 100 - 2, y - 5, 4, 11, on ? C_INK : C_DIM);
+    }
+}
+
+static void explain_draw(int32_t pi, int32_t y0, int32_t y1)
+{
+    switch (pi) {
+    case P_INSTR: ex_instr(y0, y1); break;
+    case P_FIT: ex_fit(y0, y1); break;
+    case P_VAR: ex_var(y0, y1); break;
+    case P_MCHANCE: ex_chance(y0, y1, 15 + ny.p[P_MCHANCE] * 85 / 100); break;
+    case P_PCHANCE: ex_chance(y0, y1, ny.p[P_PCHANCE]); break;
+    case P_PAD: ex_pad(y0, y1); break;
+    case P_PSWELL: ex_swell(y0, y1); break;
+    case P_PTONE: ex_tone(y0, y1, ny.p[P_PTONE]); break;
+    case P_MDRONE: case P_MBOX: case P_MPAD: case P_NLVL: ex_mix(y0, pi); break;
+    case P_RSIZE: case P_RTONE: case P_RMOD: case P_RMIX: case P_RSHIM: fx_draw_reverb(y0 - 6, y1 + 6); break;
+    case P_DTIME: case P_DFB: case P_DMOD: case P_DMIX: fx_draw_delay(y0 - 6, y1 + 6); break;
+    case P_XTYPE: case P_XDRV: case P_XTONE: case P_XMIX: fx_draw_drive(y0 - 6, y1 + 6); break;
+    default: fx_draw_grains(y0 - 6, y1 + 6); break;
+    }
+}
+
+/* the line under it: what it does (some say what the value means now) */
+static void explain_text(int32_t pi, char *t)
+{
+    int32_t v = ny.p[pi];
+    const char *h = HELP[pi];
+    switch (pi) {
+    case P_FIT:
+        h = !v ? "YOUR NOTES EXACTLY AS PLAYED" : v < 34 ? "TIMING TIDIED, NOTES AS PLAYED" :
+            v < 67 ? "ONTO THE DRONE'S SCALE" : "A 5-NOTE SCALE: NO WRONG NOTES";
+        break;
+    case P_VAR:
+        if (!v)
+            h = "EVERY PASS THE SAME, A STEADY CRANK";
+        else {
+            put_u(put_s(t, "EACH PASS NEW, CRANK +-"), (uint32_t)(v * 20 / 100));
+            put_s(t + gfx_strlen(t), "%");
+            return;
+        }
+        break;
+    case P_MCHANCE: case P_PCHANCE: {
+        int32_t p = pi == P_MCHANCE ? 15 + v * 85 / 100 : v;
+        put_s(put_u(put_s(t, pi == P_MCHANCE ? "PLAYS ABOUT " : "THE PAD IN ABOUT "), (uint32_t)((p + 5) / 10)),
+              pi == P_MCHANCE ? " IN 10 PASSES" : " OF 10 PASSES");
+        return;
+    }
+    case P_INSTR: h = "ONE OF THE MOOD'S THREE INSTRUMENTS"; break;
+    case P_PSWELL: {
+        uint32_t ms = 400u + (uint32_t)(v * v) * 14u / 10u;
+        put_s(put_u(put_s(t, "IT COMES AND GOES OVER "), (ms + 500u) / 1000u ? (ms + 500u) / 1000u : 1u), " S");
+        return;
+    }
+    }
+    put_s(t, h ? h : "");
+}
+
+/* the explanation's line(s) at y: split at a space when too wide */
+static void explain_line(int32_t y, const char *t)
+{
+    int32_t n = gfx_strlen(t), k, cut = -1;
+    char a[48], b[48];
+    if (gfx_text_w(&F_LABEL, t) <= 224 || n >= 47) {
+        text_mid(y + 7, &F_LABEL, t, C_DIM);
+        return;
+    }
+    for (k = 0; k < n; k++)
+        if (t[k] == ' ') {
+            for (int32_t j = 0; j < k; j++) a[j] = t[j];
+            a[k] = 0;
+            if (gfx_text_w(&F_LABEL, a) <= 224)
+                cut = k;
+        }
+    if (cut < 0) {
+        text_mid(y + 7, &F_LABEL, t, C_DIM);
+        return;
+    }
+    for (k = 0; k < cut; k++) a[k] = t[k];
+    a[cut] = 0;
+    for (k = cut + 1; k <= n; k++) b[k - cut - 1] = t[k];
+    text_mid(y, &F_LABEL, a, C_DIM);
+    text_mid(y + 14, &F_LABEL, b, C_DIM);
+}
+
 static void draw_edit(void)
 {
     char num[16], unit[8], who[24], what[24];
@@ -1658,6 +1957,18 @@ static void draw_edit(void)
     gfx_text(16, 16, &F_WIDE, who, C_ACC);
     gfx_text(240 - 16 - gfx_text_w(&F_LABEL, what), 19, &F_LABEL, what, C_INK);
     value_text(pi, num, unit, 0);
+    if (!all && explain_pic(pi)) {                 /* the value smaller, a picture of what it does, the line under it */
+        char t[64];
+        const ny_font_t *f = gfx_text_w(&F_BIG, num) + gfx_text_w(&F_MID, unit) <= 220 ? &F_BIG : &F_WIDE;
+        w = gfx_text_w(f, num) + gfx_text_w(&F_MID, unit);
+        x = gfx_text((240 - w) / 2, 46, f, num, C_INK);
+        if (unit[0])
+            gfx_text(x + 2, 46 + f->asc - F_MID.asc, &F_MID, unit[0] == ' ' ? unit + 1 : unit, C_ACC);
+        explain_draw(pi, 100, 196);
+        explain_text(pi, t);
+        explain_line(206, t);
+        return;
+    }
     for (s = num; *s; s++)
         huge &= F_HUGE.g[(uint8_t)*s - 32u].adv != 0;
     w = gfx_text_w(&F_HUGE, num) + gfx_text_w(&F_MID, unit);
@@ -1745,6 +2056,11 @@ static void draw_edit(void)
             gfx_text(216 - gfx_text_w(&F_LABEL, n1), 176, &F_LABEL, n1, C_DIM);
         }
         break;
+    }
+    if (!all && p->fmt != FMT_PITCH && p->fmt != FMT_CHORD && HELP[pi]) {   /* what it does, in a line */
+        char t[64];
+        explain_text(pi, t);
+        explain_line(206, t);
     }
 }
 

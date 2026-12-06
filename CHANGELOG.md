@@ -18,6 +18,9 @@
 - The FX pages show what each effect does in place of the mood: the reverb's tail (shimmer sparks, FREEZE), the
   echoes (a light running along them at the delay time), the wave through the drive (the real curve), the chain in its
   order with each mix, the grains' shape.
+- Turning a knob explains it: a line saying what it does, and for the music box, the auto pad, the mix and the
+  effects a picture (FIT tidying the notes, three passes of VARIATION, CHANCE's passes and silences, the instrument's
+  shape, the pad's swell and tone, the reverb's tail, the echoes, the drive's wave, the grains).
 - Each mood its kit: 3 instruments (of 10) and 3 pads (of 8), balanced against its drone.
 - SWELL is now DRONE SWELL (it shapes the drone's start with PLAY, not the pad).
 - New pages MIX, MUSIC BOX, AUTO PAD, MASTER TAPE; MIDI CCs 91–98, 36–38, 115–118; the REC light breathes in

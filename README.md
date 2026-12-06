@@ -39,7 +39,9 @@ it up).
 ## Controls
 
 Five sections, one button each (press it again for the section's next page; the screen shows the section and the
-page, e.g. "LFO 2 · DRONE 10/12"). Every page has four values on **K1–K4**; turning one shows it full screen.
+page, e.g. "LFO 2 · DRONE 10/12"). Every page has four values on **K1–K4**; turning one shows it full screen, with a line saying what it does and,
+for the music box, the auto pad, the mix and the effects, a picture of it (how FIT tidies the notes, three passes
+of VARIATION, how often CHANCE plays, the reverb's tail, the echoes ...).
 
 | Button | Section | Pages |
 |---|---|---|
