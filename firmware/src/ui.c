@@ -1704,7 +1704,7 @@ static void draw_mixer(int32_t y0, int32_t y1)
 }
 
 /* REC: what you have played, the last ~10 s as notes (right: now); lit, the phrase REC will keep (the notes since the
- * last pause of 1.5 s, at most PH_MAXN, as ph_commit takes them); the older ones faint. Returns the kept count; *pause:
+ * last pause of 3 s, PH_PAUSE_MS, at most PH_MAXN, as ph_commit takes them); the older ones faint. Returns the kept count; *pause:
  * a pause long enough that the next note starts a new idea */
 static uint32_t rec_roll(int32_t rx0, int32_t rx1, int32_t ry0, int32_t ry1, uint32_t *pause)
 {
@@ -1718,14 +1718,14 @@ static uint32_t rec_roll(int32_t rx0, int32_t rx1, int32_t ry0, int32_t ry1, uin
     for (i = 1; i < n && kept < PH_MAXN; i++) {
         uint32_t a = (ph.cap_w - 1u - i) % PH_CAP, b = (ph.cap_w - i) % PH_CAP;
         uint32_t end = ph.cap[a].t1 ? ph.cap[a].t1 : now;
-        if ((int32_t)(ph.cap[b].t0 - end) > (int32_t)MS2B(1500u))
+        if ((int32_t)(ph.cap[b].t0 - end) > (int32_t)MS2B(PH_PAUSE_MS))
             break;
         first = ph.cap_w - 1u - i;
         kept++;
     }
     {
         uint32_t c = (ph.cap_w - 1u) % PH_CAP;
-        *pause = ph.cap[c].t1 && (int32_t)(now - ph.cap[c].t1) > (int32_t)MS2B(1500u);
+        *pause = ph.cap[c].t1 && (int32_t)(now - ph.cap[c].t1) > (int32_t)MS2B(PH_PAUSE_MS);
     }
     for (i = 0; i < n; i++) {
         uint32_t c = (ph.cap_w - 1u - i) % PH_CAP;

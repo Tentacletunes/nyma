@@ -151,6 +151,7 @@ static void phrase_send(uint32_t type, uint32_t note, uint32_t vel)
 /* ---------------------------------------------------------------- the engine's state --- */
 #define PH_MV 3u                                 /* melody voices */
 #define PH_CAP 48u                               /* the rolling memory, notes */
+#define PH_PAUSE_MS 3000u                        /* a pause this long ends an idea (REC keeps the notes after it) */
 #define PH_PASS 40u
 #define TB_N 1024u                               /* the tape's delay line (wow, flutter) */
 typedef struct {
@@ -872,7 +873,7 @@ static void ph_start_pass(void)
     }
 }
 
-/* the rolling memory -> the tape: the notes since the last pause of 1.5 s (at most PH_MAXN), times in 10 ms */
+/* the rolling memory -> the tape: the notes since the last pause of 3 s (PH_PAUSE_MS; at most PH_MAXN), times in 10 ms */
 static void ph_commit(void)
 {
     uint32_t i, k, n = ph.cap_w < PH_CAP ? ph.cap_w : PH_CAP, first, cnt = 0;
@@ -883,7 +884,7 @@ static void ph_commit(void)
     for (i = 1; i < n && cnt + 1u < PH_MAXN; i++) {   /* back from the last note while the gaps are short */
         uint32_t a = (ph.cap_w - 1u - i) % PH_CAP, b = (ph.cap_w - i) % PH_CAP;
         uint32_t end = ph.cap[a].t1 ? ph.cap[a].t1 : ph.now;
-        if ((int32_t)(ph.cap[b].t0 - end) > (int32_t)MS2B(1500u))
+        if ((int32_t)(ph.cap[b].t0 - end) > (int32_t)MS2B(PH_PAUSE_MS))
             break;
         first = ph.cap_w - 1u - i;
         cnt++;

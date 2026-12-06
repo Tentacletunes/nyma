@@ -260,7 +260,7 @@ int main(int argc, char **argv)
         snprintf(p, sizeof p, "%s/24_rec.wav", dir); f = wav_open(p);
         phrase_send(PE_REHEARSE, 0, 0); run(f, 0.5);
         for (k = 0; k < 6; k++) { phrase_send(PE_ON, NT[k], 90); run(f, k == 2 ? 0.02 : 0.35); phrase_send(PE_OFF, NT[k], 0); run(f, 0.15); }
-        run(f, 2.5);                                                   /* a pause: the next notes are the idea */
+        run(f, 3.5);                                                   /* a pause (> 3 s): the next notes are the idea */
         for (k = 0; k < 6; k++) { phrase_send(PE_ON, NT[5 - k], 90); run(f, 0.3); phrase_send(PE_OFF, NT[5 - k], 0); run(f, 0.1); }
         phrase_send(PE_COMMIT, 0, 0); run(f, 25.0); wav_close(f);
         printf("24 the idea: %u notes (6 expected) first %u last %u\n", ny_phr.n, ny_phr.n ? ny_phr.e[0].note : 0, ny_phr.n ? ny_phr.e[ny_phr.n - 1].note : 0);

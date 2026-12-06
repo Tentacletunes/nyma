@@ -14,7 +14,7 @@
   level kept), WOBBLE, AGE, WEAR. All 0 (the default): off.
 - Each button does what it says: HOME the drone, the music box (MUSIC BOX, AUTO PAD) and the mixer (MIX, MASTER
   TAPE); FX the effects; LFO the LFOs; ENV DRONE SWELL; EDIT SETUP and AUTO. The screen names the section.
-- REC shows what you play under the music box, the notes REC will keep lit (since the last pause of 1.5 s); SNAP ON
+- REC shows what you play under the music box, the notes REC will keep lit (since the last pause of 3 s); SNAP ON
   when FIT makes the keys snap to the scale.
 - User presets keep the music box's idea with the sound.
 - VARIATION goes to RANDOM: from 70 % the box plays more and more notes of its own (your rhythm kept).
