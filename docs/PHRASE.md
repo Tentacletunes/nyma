@@ -28,11 +28,12 @@ One slot. Recording again replaces it. Kept in flash ('NP' records in the sound 
   the crank's speed; note lengths scaled with it; pitch untouched). At 0 exactly as played; higher: each pass +-20 %
   (x VARIATION), a push and ease each turn (~1.2 s a turn, +-6 %), a slow wander (+-6 %, a new target every 1 - 2.5 s),
   slowing over the last quarter (to -12 %). Its angle turns the screen's crank.
-- CHANCE: after a pass a breath (1.2 s + up to half a pass), then 15 – 100 % the next pass, else a silence.
+- CHANCE: after a pass a breath (1.2 s + up to half a pass), then CHANCE % the next pass, else a silence (and again
+  after it); at 0 only the first pass after PLAY / REC.
 - The auto pad: at each pass the triad on the scale degree that holds most of the pass's notes (the root preferred),
   root / fifth / third + octave / octave + fifth around C3 – B3 at first, then each voice to the nearest tone of the
   next chord (a 40 ms dip, a 0.25 s return: no glide); steady pitch; a second chord at the middle of passes
-  longer than 5 s; on with PAD CHANCE (stays on more easily than it comes); swell 0.4 – 14 s.
+  longer than 5 s; on in PAD CHANCE % of the passes, off when the box rests; swell 0.4 – 14 s.
 
 ## Sound
 

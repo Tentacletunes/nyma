@@ -128,7 +128,8 @@ What NYMA does with it:
   towards the end of the pass. Like a real music box, only the tempo changes, never the pitch. From 70 % more and
   more notes are its own (random, on the drone's scale with FIT, your rhythm kept): at 100 the box plays its own
   melody. The screen shows it from THE SAME to RANDOM.
-- **CHANCE**: after each pass a breath, then the next pass, or a silence for a while.
+- **CHANCE**: after each pass a breath, then the next pass, or a silence for a while: about CHANCE passes in 100
+  play. At 0 the box plays once after PLAY or REC and then rests; at 100 every pass.
 - While you play (REC), the notes run under the music box and the ones REC will keep are lit: the notes since your
   last pause of 12 s. SNAP ON in the corner: FIT is 67 % or more and the keys can't play a wrong note.
 - A **user preset** keeps the music box's idea with its sound: choosing it brings both back (one saved without an idea
@@ -139,7 +140,8 @@ What NYMA does with it:
   without. Turn it to 0 for the clean sound.
 - When the drone changes (a preset, a chord, AUTO), the next pass fits the new harmony.
 - **AUTO PAD**: four voices on the chord the melody suggests (from the drone's scale); at a new chord each voice
-  moves to the nearest note of it, with a soft dip (no gliding), steady; one chord a pass, two for long ones. CHANCE: how often it plays; SWELL: how slowly it comes and goes (0.4 – 14 s); TONE.
+  moves to the nearest note of it, with a soft dip (no gliding), steady; one chord a pass, two for long ones. CHANCE: in how many passes it plays (0: never, 100: every one; it rests
+  when the music box does); SWELL: how slowly it comes and goes (0.4 – 14 s); TONE.
 - The melody and the pad play through the global effects (reverb, delay, drive), like the drone.
 - **MIX**: the drone's four voices, the music box, the auto pad, the noise; its page is a mixer, a fader for each
   with its icon (lit while that part sounds).

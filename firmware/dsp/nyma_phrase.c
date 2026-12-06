@@ -858,7 +858,7 @@ static void ph_start_pass(void)
         int32_t v = ny.p[P_VAR];
         ph.crank_base = 65536 + ((int32_t)ph_rnd((uint32_t)(2 * v + 1)) - v) * 131;
     }
-    ph.pad_on = ny.p[P_PAD] && (ph.pad_on ? ph_chance(50u + (uint32_t)ny.p[P_PCHANCE] / 2u) : ph_chance((uint32_t)ny.p[P_PCHANCE]));
+    ph.pad_on = ny.p[P_PAD] && ph_chance((uint32_t)ny.p[P_PCHANCE]);   /* (PAD CHANCE: in about that many passes of 100) */
     {
         int32_t c[4], k;
         uint32_t half = ph.pass_n / 2u;
@@ -1002,12 +1002,12 @@ static void ph_tick(void)
     }
     if ((int32_t)(ph.now - ph.next_at) >= 0) {   /* after the gap: CHANCE says whether it plays */
         uint32_t len = ph.pass_len;
-        if (ph_chance(15u + (uint32_t)ny.p[P_MCHANCE] * 85u / 100u)) {
+        if (ph_chance((uint32_t)ny.p[P_MCHANCE])) {   /* (CHANCE: about that many passes of 100; 0: it played once after
+                                                       * PLAY or REC and rests) */
             ph_start_pass();
-        } else {                                 /* silence for a pass's length; the pad may stay or go */
+        } else {                                 /* silence for a pass's length; the pad rests with it (it fades) */
             ph.next_at = ph.now + len / 2u + ph_rnd(len + 1u);
-            if (ph.pad_on && !ph_chance((uint32_t)ny.p[P_PCHANCE]))
-                ph.pad_on = 0;
+            ph.pad_on = 0;
         }
     }
 }

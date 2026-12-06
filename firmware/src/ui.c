@@ -2125,7 +2125,7 @@ static void explain_draw(int32_t pi, int32_t y0, int32_t y1)
     switch (pi) {
     case P_FIT: ex_fit(y0, y1); break;
     case P_VAR: ex_var(y0, y1); break;
-    case P_MCHANCE: ex_chance(y0, y1, 15 + ny.p[P_MCHANCE] * 85 / 100); break;
+    case P_MCHANCE: ex_chance(y0, y1, ny.p[P_MCHANCE]); break;
     case P_PCHANCE: ex_chance(y0, y1, ny.p[P_PCHANCE]); break;
     case P_PAD: ex_pad(y0, y1); break;
     case P_PSWELL: ex_swell(y0, y1); break;
@@ -2150,7 +2150,15 @@ static void explain_text(int32_t pi, char *t)
         break;
     case P_VAR: t[0] = 0; return;               /* (its word is in the picture) */
     case P_MCHANCE: case P_PCHANCE: {
-        int32_t p = pi == P_MCHANCE ? 15 + v * 85 / 100 : v;
+        int32_t p = v;
+        if (!p) {
+            put_s(t, pi == P_MCHANCE ? "PLAYS ONCE, THEN RESTS" : "THE PAD STAYS SILENT");
+            return;
+        }
+        if (p >= 100) {
+            put_s(t, pi == P_MCHANCE ? "PLAYS EVERY PASS" : "THE PAD WITH EVERY PASS");
+            return;
+        }
         put_s(put_u(put_s(t, pi == P_MCHANCE ? "PLAYS ABOUT " : "THE PAD IN ABOUT "), (uint32_t)((p + 5) / 10)),
               pi == P_MCHANCE ? " IN 10 PASSES" : " OF 10 PASSES");
         return;
