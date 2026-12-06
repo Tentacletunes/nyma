@@ -3,7 +3,7 @@
  *   Each button does what it says (the screen names the section of the page: DRONE, MUSIC BOX, MIXER, ...):
  *   HOME        the drone: LEVEL, TONE, PITCH, WAVE, SUB, DETUNE, CROSS FM, NOISE (ALGORITHM moves all four);
  *               the music box: MUSIC BOX (INSTRUMENT, FIT, VARIATION (also the crank's hand), CHANCE), AUTO PAD (PAD,
- *               CHANCE, SWELL, TONE) (nyma_phrase.c); the mixer: MIX (DRONE, MUSIC BOX, PAD, NOISE: faders), MASTER
+ *               SWELL, TONE, CHANCE) (nyma_phrase.c); the mixer: MIX (DRONE, MUSIC BOX, PAD, NOISE: faders), MASTER
  *               TAPE (REC LEVEL, WOBBLE, AGE, WEAR: everything onto a cassette at the end; all 0: off)
  *   FX          REVERB (ALGORITHM: SHIMMER), DELAY, DRIVE, FX CHAIN (K1 the order; K2..K4 the mixes in it), GRAINS;
  *               each drawn as what it does (not the mood)
@@ -91,7 +91,7 @@ static const page_t PAGES[PG_COUNT] = {
     [PG_SWELL] = {"DRONE SWELL", {P_SWTIME, P_SWDEPTH, P_FADEIN, P_FADEOUT}, 0, -1},
     [PG_MIX] = {"MIX", {P_MDRONE, P_MBOX, P_MPAD, P_NLVL}, 0, -1},
     [PG_MELODY] = {"MUSIC BOX", {P_INSTR, P_FIT, P_VAR, P_MCHANCE}, 0, -1},
-    [PG_PAD] = {"AUTO PAD", {P_PAD, P_PCHANCE, P_PSWELL, P_PTONE}, 0, -1},
+    [PG_PAD] = {"AUTO PAD", {P_PAD, P_PSWELL, P_PTONE, P_PCHANCE}, 0, -1},   /* (CHANCE on K4, as on MUSIC BOX) */
     [PG_SETUP] = {"SETUP", {P_MORPH, P_SNAP, P_SYNC, P_CCOUT}, 0, -1},
     [PG_AUTO] = {"AUTO", {P_AUTO, P_ATIME, P_AKEYS, P_ACHORD}, 0, -1},
     [PG_REC] = {"MUSIC BOX", {P_INSTR, P_FIT, P_MBOX, P_MDRONE}, 0, -1},
@@ -1079,7 +1079,7 @@ static const char *tiny_label(uint32_t pg, uint32_t i)
         [PG_LFO2] = {"RATE", "DEPTH", "WAVE", "TARGET"}, [PG_LFO3] = {"RATE", "DEPTH", "WAVE", "TARGET"},
         [PG_SWELL] = {"TIME", "DEPTH", "FADE IN", "OUT"}, [PG_SETUP] = {"MORPH", "TUNING", "SYNC", "CC OUT"},
         [PG_AUTO] = {"AUTO", "TIME", "KEY FX", "CHORDS"}, [PG_MIX] = {"DRONE", "BOX", "PAD", "NOISE"},
-        [PG_MELODY] = {"INSTR", "FIT", "VARY", "CHANCE"}, [PG_PAD] = {"PAD", "CHANCE", "SWELL", "TONE"},
+        [PG_MELODY] = {"INSTR", "FIT", "VARY", "CHANCE"}, [PG_PAD] = {"PAD", "SWELL", "TONE", "CHANCE"},
         [PG_MTAPE] = {"REC", "WOBBLE", "AGE", "WEAR"}, [PG_REC] = {"INSTR", "FIT", "BOX", "DRONE"}};
     if (PAGES[pg].voices)
         return V[i];
