@@ -744,7 +744,14 @@ static void ph_build(void)
     /* VARIATION: this pass's own version */
     {
         uint32_t stretch = 256u + ((ph_rnd(121u) * var) / 100u) - (80u * var) / 100u;   /* 0.69 .. 1.16 */
-        uint32_t a = 0, b = n, t0;
+        uint32_t a = 0, b = n, t0, rnd = var > 70u ? (var - 70u) * 100u / 30u : 0u;   /* (from 70: notes of its own) */
+        int32_t lo = 127, hi = 0;
+        for (i = 0; i < n; i++) {                /* the idea's range: the random notes stay in it (a little wider) */
+            lo = w[i].note < lo ? w[i].note : lo;
+            hi = w[i].note > hi ? w[i].note : hi;
+        }
+        lo -= 3;
+        hi += 3;
         if (n > 3u && ph_chance(var * 30u / 100u)) {   /* a fragment: the first or the second half */
             if (ph_rand() & 1u)
                 b = (n + 1u) / 2u;
@@ -766,6 +773,13 @@ static void ph_build(void)
             }
             if (!first && !last && ph_chance(var * 12u / 100u))   /* an octave away */
                 e.note = (uint8_t)ny_clamp(e.note + ((ph_rand() & 1u) ? 12 : -12), 48, 96);
+            if (rnd && ph_chance(rnd)) {         /* RANDOM (VARIATION 70 .. 100): a note of its own, the rhythm kept; on
+                                                  * the scale with FIT, and the last still lands on the chord */
+                int32_t r = lo + (int32_t)ph_rnd((uint32_t)(hi - lo + 1));
+                if (fit >= 34u)
+                    r = ph_snap(r, last && fit >= 50u ? ph.chord : mask);
+                e.note = (uint8_t)ny_clamp(r, 40, 96);
+            }
             e.vel = (uint8_t)ny_clamp((int32_t)e.vel - (int32_t)ph_rnd(var / 3u + 1u), 20, 127);
             /* a passing note between this one and the next, when they leap */
             if (i + 1u < b && ph.pass_n + 2u < PH_PASS && ph_chance(var / 5u)) {

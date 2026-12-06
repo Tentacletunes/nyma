@@ -12,8 +12,14 @@
   chord (no gliding, steady) (PAD, CHANCE, SWELL, TONE).
 - MASTER TAPE (FX), optional: the whole mix onto a cassette at the end (it turns on its page): REC LEVEL (saturation,
   level kept), WOBBLE, AGE, WEAR. All 0 (the default): off.
-- The pages in five sections, one button each: DRONE (HOME: the voice pages, DRONE SWELL, the LFOs), MUSIC BOX
-  (LFO: MUSIC BOX, AUTO PAD), FX (FX), MIXER (ENV: MIX, MASTER TAPE), SETUP (EDIT); the screen names the section.
+- Each button does what it says: HOME the drone, the music box (MUSIC BOX, AUTO PAD) and the mixer (MIX, MASTER
+  TAPE); FX the effects; LFO the LFOs; ENV DRONE SWELL; EDIT SETUP and AUTO. The screen names the section.
+- REC shows what you play under the music box, the notes REC will keep lit (since the last pause of 1.5 s); SNAP ON
+  when FIT makes the keys snap to the scale.
+- User presets keep the music box's idea with the sound.
+- VARIATION goes to RANDOM: from 70 % the box plays more and more notes of its own (your rhythm kept).
+- A first-start hint over the drone (nothing recorded yet): REC, a few notes, REC.
+- BROKEN RADIO and DREAM MACHINE with a little MASTER TAPE on.
 - MIX: DRONE, MUSIC BOX, PAD, NOISE, shown as a mixer: four faders with icons.
 - The MUSIC BOX section has its own pages (the mood animation is the drone's): MUSIC BOX shows the box, its crank
   turning as it plays, and the pass playing now as notes with where the crank is; AUTO PAD its four voices as lines

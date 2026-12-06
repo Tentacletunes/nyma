@@ -1,15 +1,15 @@
 /* NYMA user interface. Five groups of pages of four values on K1..K4, one button each; one value large, four small.
  *
- *   Five sections, one button each (the screen names the section and the page in it):
- *   HOME: DRONE LEVEL, TONE, PITCH, WAVE, SUB, DETUNE, CROSS FM, NOISE (voice pages: ALGORITHM moves all four),
- *               DRONE SWELL (the tone opening with PLAY, FADE IN / OUT), LFO 1, 2, 3 (RATE, DEPTH, WAVE, TARGET)
- *   LFO: MUSIC BOX  MUSIC BOX (INSTRUMENT, FIT, VARIATION (also the crank's hand), CHANCE), AUTO PAD (PAD, CHANCE,
- *               SWELL, TONE) (the composition: nyma_phrase.c)
- *   FX: FX      REVERB (ALGORITHM: SHIMMER), DELAY, DRIVE, FX CHAIN (K1 the order; K2..K4 the mixes in it), GRAINS;
+ *   Each button does what it says (the screen names the section of the page: DRONE, MUSIC BOX, MIXER, ...):
+ *   HOME        the drone: LEVEL, TONE, PITCH, WAVE, SUB, DETUNE, CROSS FM, NOISE (ALGORITHM moves all four);
+ *               the music box: MUSIC BOX (INSTRUMENT, FIT, VARIATION (also the crank's hand), CHANCE), AUTO PAD (PAD,
+ *               CHANCE, SWELL, TONE) (nyma_phrase.c); the mixer: MIX (DRONE, MUSIC BOX, PAD, NOISE: faders), MASTER
+ *               TAPE (REC LEVEL, WOBBLE, AGE, WEAR: everything onto a cassette at the end; all 0: off)
+ *   FX          REVERB (ALGORITHM: SHIMMER), DELAY, DRIVE, FX CHAIN (K1 the order; K2..K4 the mixes in it), GRAINS;
  *               each drawn as what it does (not the mood)
- *   ENV: MIXER  MIX (DRONE, MUSIC BOX, PAD, NOISE: faders), MASTER TAPE (REC LEVEL, WOBBLE, AGE, WEAR: everything onto
- *               a cassette at the end; all 0: off)
- *   EDIT: SETUP SETUP: MORPH TIME, TUNING (FREE / SEMITONES / JUST), MIDI CLOCK SYNC, CC OUT (settings);
+ *   LFO         LFO 1, 2, 3 (RATE, DEPTH, WAVE, TARGET)
+ *   ENV         DRONE SWELL (the tone opening with PLAY, FADE IN / OUT)
+ *   EDIT        SETUP: MORPH TIME, TUNING (FREE / SEMITONES / JUST), MIDI CLOCK SYNC, CC OUT (settings);
  *               AUTO: the endless player (on / off, time a preset, key effects now and then, random chords)
  *   PITCH       ALGORITHM: CHORD (PRESET, then plain to weird to dissonant); voice 1 the root
  *   SELECT      turns all the pages; a group's button again: its next page
@@ -38,19 +38,25 @@
 #define MX 14                             /* side margin */
 
 /* ------------------------------------------------------------- pages --- */
-enum { PG_LEVEL, PG_TONE, PG_PITCH, PG_WAVE, PG_SUB, PG_DET, PG_FM, PG_NOISE,   /* DRONE (HOME): the voice pages, */
-       PG_SWELL, PG_LFO1, PG_LFO2, PG_LFO3,                                    /* its swell, the LFOs */
-       PG_MELODY, PG_PAD,                                                      /* MUSIC BOX (LFO) */
-       PG_REVERB, PG_DELAY, PG_DRIVE, PG_CHAIN, PG_GRAINS,                     /* FX (FX) */
-       PG_MIX, PG_MTAPE,                                                       /* MIXER (ENV) */
-       PG_SETUP, PG_AUTO,                                                      /* SETUP (EDIT) */
+enum { PG_LEVEL, PG_TONE, PG_PITCH, PG_WAVE, PG_SUB, PG_DET, PG_FM, PG_NOISE,   /* HOME: the drone's voice pages, */
+       PG_MELODY, PG_PAD,                                                      /* the music box, */
+       PG_MIX, PG_MTAPE,                                                       /* the mixer */
+       PG_REVERB, PG_DELAY, PG_DRIVE, PG_CHAIN, PG_GRAINS,                     /* FX */
+       PG_LFO1, PG_LFO2, PG_LFO3,                                              /* LFO */
+       PG_SWELL,                                                               /* ENV: the drone's swell and fades */
+       PG_SETUP, PG_AUTO,                                                      /* EDIT */
        PG_REC,                                                                 /* (REC's play mode: on no button) */
        PG_COUNT };
-#define PG_NVOICE PG_SWELL
-/* the sections, one button each: DRONE (HOME), MUSIC BOX (LFO), FX (FX), MIXER (ENV), SETUP (EDIT) */
-enum { GP_VOICE, GP_BOX, GP_FX, GP_MIX, GP_SETUP, GP_N };
-static const uint8_t GP_FIRST[GP_N + 1] = {0, PG_MELODY, PG_REVERB, PG_MIX, PG_SETUP, PG_REC};
-static const char *const GP_NAME[GP_N] = {"DRONE", "MUSIC BOX", "FX", "MIXER", "SETUP"};
+#define PG_NVOICE PG_MELODY
+/* the buttons, each its pages: HOME, FX, LFO, ENV, EDIT (each button does what it says) */
+enum { GP_VOICE, GP_FX, GP_LFO, GP_ENV, GP_SETUP, GP_N };
+static const uint8_t GP_FIRST[GP_N + 1] = {0, PG_REVERB, PG_LFO1, PG_SWELL, PG_SETUP, PG_REC};
+/* the section a page belongs to, named on its bottom bar ("MUSIC BOX 9/12"; not when the page's own name says it) */
+static const char *pg_section(uint32_t p)
+{
+    return p < PG_MELODY ? "DRONE" : p < PG_MIX ? "MUSIC BOX" : p < PG_REVERB ? "MIXER" : p < PG_LFO1 ? "FX" :
+           p < PG_SWELL ? "LFO" : p < PG_SETUP ? "ENV" : "SETUP";
+}
 static uint32_t pg_group(uint32_t p)
 {
     uint32_t g = 0;
@@ -106,6 +112,7 @@ _Static_assert(P_COUNT < FOCUS_ALL, "FOCUS_ALL must not be a parameter");
 static void store_mark(void);
 static uint32_t pr_used(uint32_t k);
 static const int16_t *pr_slot(uint32_t k);
+static void pr_melody_recall(uint32_t k);
 static int pr_save(uint32_t k);
 
 /* matrix button ids (Felucca panel.c PANEL_DEFAULT, measured on hardware) */
@@ -147,6 +154,7 @@ static struct {
     uint8_t rehearse;                     /* REC: the keys play the instrument */
     uint8_t rec_used;                     /* REC held: a knob turned (a mute, not a tap or an erase) */
     uint32_t rec_down;                    /* REC: when pressed (0: not held) */
+    uint8_t touched;                      /* a button or knob used since the start (the first-run hint goes) */
 } ui;
 static uint32_t vpage(void) { return ui.rehearse ? PG_REC : ui.page; }   /* the page the knobs and the bottom bar are on */
 
@@ -292,9 +300,11 @@ static void preset_load_ms(int32_t e, uint32_t ms, int32_t chord)   /* ms 0: MOR
     uint32_t i;
     if (e < (int32_t)NY_NPRESET)
         ny_preset_values((uint32_t)e, v);
-    else
+    else {
         for (i = 0; i < P_COUNT; i++)
             v[i] = pr_slot((uint32_t)(e - (int32_t)NY_NPRESET))[i];
+        pr_melody_recall((uint32_t)(e - (int32_t)NY_NPRESET));   /* (a user preset brings its music box idea) */
+    }
     if (chord >= 0)
         v[P_CHORD] = (int16_t)chord;
     if (ms)
@@ -379,7 +389,7 @@ static void button(uint32_t b)
         }
     switch (b) {
     case BT_HOME: case BT_FX: case BT_LFO: case BT_ENV: case BT_EDIT: {   /* a group: its next page, round; */
-        uint32_t g = b == BT_HOME ? GP_VOICE : b == BT_FX ? GP_FX : b == BT_LFO ? GP_BOX : b == BT_ENV ? GP_MIX : GP_SETUP;
+        uint32_t g = b == BT_HOME ? GP_VOICE : b == BT_FX ? GP_FX : b == BT_LFO ? GP_LFO : b == BT_ENV ? GP_ENV : GP_SETUP;
         if (pg_group(ui.page) != g)                /* from another group: back to its page shown last */
             page_go(ui.last[g]);
         else
@@ -725,6 +735,8 @@ static void ui_poll(void)                      /* buttons, knobs, MIDI: often, a
         }
     ui.keys = keys;
     pressed = fm1_input_edges(&rel);
+    if (pressed)
+        ui.touched = 1;
     for (i = 0; i < 14u; i++)
         if ((pressed >> i) & 1u)
             button(i);
@@ -742,6 +754,7 @@ static void ui_poll(void)                      /* buttons, knobs, MIDI: often, a
         const page_t *pg = &PAGES[ui.page];
         if (!s)
             continue;
+        ui.touched = 1;
         if (ui.save) {                             /* SAVE: K1 or PRESETS choose the slot */
             if (i == EN_K1 || i == EN_PRESETS) {
                 k = (int32_t)ui.save_slot + (s > 0 ? 1 : -1);
@@ -829,8 +842,8 @@ static void ui_leds(void)
         switch (i) {
         case BT_HOME: m = g == GP_VOICE ? LED_ON : LED_DIM; break;
         case BT_FX: m = g == GP_FX ? LED_ON : LED_DIM; break;
-        case BT_LFO: m = g == GP_BOX ? LED_ON : LED_DIM; break;
-        case BT_ENV: m = g == GP_MIX ? LED_ON : LED_DIM; break;
+        case BT_LFO: m = g == GP_LFO ? LED_ON : LED_DIM; break;
+        case BT_ENV: m = g == GP_ENV ? LED_ON : LED_DIM; break;
         case BT_EDIT: m = g == GP_SETUP ? LED_ON : LED_DIM; break;
         case BT_SAVE: m = ui.save ? LED_BREATH : LED_DIM; break;
         case BT_SEL: m = pr_used(NY_SCENE0) ? LED_ON : LED_DIM; break;
@@ -1205,14 +1218,14 @@ static void draw_bottom(void)
     int32_t tw = gfx_text_w(&F_LABEL, PAGES[pg].tag), nw;
     if (pg == PG_REC) {                            /* (REC's play mode: no group) */
         put_s(n, "REC");
-    } else {                                       /* the section and the page in it, on the rule: "LFO 2 --- DRONE 10/12" */
-        const char *gn = GP_NAME[pg_group(pg)], *tg = PAGES[pg].tag;
+    } else {                                       /* the section and the page on its button, on the rule: "AUTO PAD --- MUSIC BOX 10/12" */
+        const char *gn = pg_section(pg), *tg = PAGES[pg].tag;
         uint32_t k = 0;
         while (gn[k] && gn[k] == tg[k])
             k++;
         q = n;
-        if ((gn[k] || tg[k]) && PAGES[pg].alg < 0)   /* (not when the page is named as its section,
-                                                   * MUSIC BOX, nor where the ALGORITHM's value needs the room) */
+        if (gn[k] && PAGES[pg].alg < 0)            /* (not when the page's name starts with its section,
+                                                   * MUSIC BOX, LFO 1, nor where the ALGORITHM's value needs the room) */
             q = put_s(put_s(q, gn), " ");
         q = put_u(q, pg - GP_FIRST[pg_group(pg)] + 1u);
         *q++ = '/';
@@ -1562,7 +1575,26 @@ static void draw_box_page(int32_t y0, int32_t y1)
             gfx_fill(x, ry0 - 4, 1, ry1 - ry0 + 8, C_INK);
         }
     }
-    st = !ny.drone ? "WAITING FOR PLAY" : ph.playing ? "PLAYING" : "A PAUSE";
+    if (!ph.pass_n || !ny.drone) {               /* not playing yet: the idea itself, faint */
+        int32_t lo = 127, hi = 0, len = 1;
+        for (k = 0; k < (int32_t)ny_phr.n; k++) {
+            lo = ny_phr.e[k].note < lo ? ny_phr.e[k].note : lo;
+            hi = ny_phr.e[k].note > hi ? ny_phr.e[k].note : hi;
+            len = ny_phr.e[k].t + ny_phr.e[k].d > len ? ny_phr.e[k].t + ny_phr.e[k].d : len;
+        }
+        if (hi - lo < 12) {
+            lo -= (12 - (hi - lo)) / 2;
+            hi = lo + 12;
+        }
+        gfx_fill(rx0, ry1 + 3, rx1 - rx0, 1, C_RULE);
+        for (k = 0; k < (int32_t)ny_phr.n; k++) {
+            int32_t x = rx0 + ny_phr.e[k].t * (rx1 - rx0) / len, w = ny_phr.e[k].d * (rx1 - rx0) / len;
+            int32_t y = ry1 - (ny_phr.e[k].note - lo) * (ry1 - ry0) / (hi - lo);
+            w = w < 4 ? 4 : w > 30 ? 30 : w;
+            gfx_fill(x, y - 1, x + w > rx1 ? rx1 - x : w, 3, C_DIM);
+        }
+    }
+    st = !ny.drone ? "PRESS PLAY TO HEAR IT" : ph.playing ? "PLAYING" : "A PAUSE";
     text_mid(y1 - 24, &F_LABEL, st, ph.playing ? C_ACC : C_DIM);
 }
 
@@ -1635,6 +1667,60 @@ static void draw_mixer(int32_t y0, int32_t y1)
     }
 }
 
+/* REC: what you have played, the last ~10 s as notes (right: now); lit, the phrase REC will keep (the notes since the
+ * last pause of 1.5 s, at most PH_MAXN, as ph_commit takes them); the older ones faint. Returns the kept count; *pause:
+ * a pause long enough that the next note starts a new idea */
+static uint32_t rec_roll(int32_t rx0, int32_t rx1, int32_t ry0, int32_t ry1, uint32_t *pause)
+{
+    uint32_t n = ph.cap_w < PH_CAP ? ph.cap_w : PH_CAP, i, kept = 0, now = ph.now, win = MS2B(10000u), first;
+    int32_t lo = 127, hi = 0;
+    *pause = 0;
+    if (!n)
+        return 0;
+    first = ph.cap_w - 1u;                       /* the kept phrase: back from the last note while the gaps are short */
+    kept = 1;
+    for (i = 1; i < n && kept < PH_MAXN; i++) {
+        uint32_t a = (ph.cap_w - 1u - i) % PH_CAP, b = (ph.cap_w - i) % PH_CAP;
+        uint32_t end = ph.cap[a].t1 ? ph.cap[a].t1 : now;
+        if ((int32_t)(ph.cap[b].t0 - end) > (int32_t)MS2B(1500u))
+            break;
+        first = ph.cap_w - 1u - i;
+        kept++;
+    }
+    {
+        uint32_t c = (ph.cap_w - 1u) % PH_CAP;
+        *pause = ph.cap[c].t1 && (int32_t)(now - ph.cap[c].t1) > (int32_t)MS2B(1500u);
+    }
+    for (i = 0; i < n; i++) {
+        uint32_t c = (ph.cap_w - 1u - i) % PH_CAP;
+        if (now - ph.cap[c].t0 > win && ph.cap[c].t1 && now - ph.cap[c].t1 > win)
+            continue;
+        lo = ph.cap[c].note < lo ? ph.cap[c].note : lo;
+        hi = ph.cap[c].note > hi ? ph.cap[c].note : hi;
+    }
+    if (hi < lo)
+        return kept;
+    if (hi - lo < 12) {
+        lo -= (12 - (hi - lo)) / 2;
+        hi = lo + 12;
+    }
+    gfx_fill(rx0, ry1 + 4, rx1 - rx0, 1, C_RULE);
+    for (i = 0; i < n; i++) {
+        uint32_t k = ph.cap_w - 1u - i, c = k % PH_CAP, t1 = ph.cap[c].t1 ? ph.cap[c].t1 : now;
+        int32_t a = now - ph.cap[c].t0 > win ? 0 : (int32_t)(win - (now - ph.cap[c].t0));
+        int32_t b = now - t1 > win ? 0 : (int32_t)(win - (now - t1)), xa, xb, y;
+        if (b <= 0)
+            continue;
+        xa = rx0 + a / 16 * (rx1 - rx0) / (int32_t)(win / 16u);
+        xb = rx0 + b / 16 * (rx1 - rx0) / (int32_t)(win / 16u);
+        if (xb - xa < 3)
+            xb = xa + 3;
+        y = ry1 - (ph.cap[c].note - lo) * (ry1 - ry0) / (hi - lo);
+        gfx_fill(xa, y - 1, xb - xa, 4, (int32_t)(k - first) >= 0 ? C_ACC : RGB(0x34, 0x30, 0x2C));
+    }
+    return kept;
+}
+
 /* the mood, and what goes over it: the preset's name (PRESETS turned), the key pressed */
 static void draw_mood(int32_t y0, int32_t y1)
 {
@@ -1650,11 +1736,22 @@ static void draw_mood(int32_t y0, int32_t y1)
             sounding |= ph.mv[k2].stage;
         rot += sounding ? 20u : 4u;
         gfx_fill(0, y0, 240, y1 - y0, C_BG);
-        draw_musicbox(120, (y0 + y1) / 2 - 2, 200, 108, rot, ph_instr(ny.p[P_INSTR])->name, C_INK, 13u);
+        draw_musicbox(120, y0 + 60, 160, 66, rot, ph_instr(ny.p[P_INSTR])->name, C_INK, 13u);
         if ((now / 500u) & 1u)
-            gfx_fill(28, y0 + 10, 7, 7, C_ACC);
-        gfx_text(40, y0 + 7, &F_LABEL, "REC", C_ACC);
-        text_mid(y1 - 26, &F_LABEL, "PLAY YOUR IDEA    REC: DONE", C_DIM);
+            gfx_fill(16, y0 + 10, 7, 7, C_ACC);
+        gfx_text(28, y0 + 7, &F_LABEL, "REC", C_ACC);
+        if (ny.p[P_FIT] >= 67)                     /* the keys snap to the drone's 5-note scale (FIT): no wrong notes */
+            gfx_text(224 - gfx_text_w(&F_LABEL, "SNAP ON"), y0 + 7, &F_LABEL, "SNAP ON", C_ACC);
+        {
+            uint32_t pause, kept = rec_roll(16, 224, y0 + 104, y0 + 130, &pause);
+            char t[32];
+            if (!kept)
+                put_s(t, "PLAY YOUR IDEA");
+            else
+                put_s(put_u(put_s(t, "REC KEEPS THESE "), kept), kept == 1u ? " NOTE" : " NOTES");
+            text_mid(y1 - 32, &F_LABEL, t, kept ? C_ACC : C_DIM);
+            text_mid(y1 - 16, &F_LABEL, !kept ? "THEN PRESS REC" : pause ? "A NEW NOTE NOW STARTS AFRESH" : "PRESS REC WHEN DONE", C_DIM);
+        }
     } else if (ui.page == PG_MELODY) {             /* MUSIC BOX: the box and what it plays (the mood is the drone's) */
         draw_box_page(y0, y1);
     } else if (ui.page == PG_PAD) {                /* AUTO PAD: its voices */
@@ -1675,6 +1772,12 @@ static void draw_mood(int32_t y0, int32_t y1)
         gfx_amul = (uint32_t)ui.vbright;
         scene_draw((uint32_t)ny.p[P_MOOD], y0, y1, (int32_t)(ui.vt & 0xFFFFFFu), ui.lvl + ui.kick);
         gfx_amul = 256;
+        if (!ny_phr.n && !ui.touched && !ny.p[P_AUTO] && now > 6000u) {   /* the first run (nothing recorded, nothing touched yet): */
+            gfx_fill(0, y1 - 50, 240, 46, C_BG);         /* how to start the music box, over the drone */
+            text_mid(y1 - 46, &F_LABEL, "NEW: THE MUSIC BOX", C_INK);
+            text_mid(y1 - 30, &F_LABEL, "REC   A FEW NOTES   REC", C_ACC);
+            text_mid(y1 - 14, &F_LABEL, "IT PLAYS YOUR IDEA", C_DIM);
+        }
     }
     if (now < ui.pr_ms) {
         char t[16], nb[16], *q = t;
@@ -1844,19 +1947,21 @@ static void ex_fit(int32_t y0, int32_t y1)
     (void)y1;
 }
 
-/* VARIATION: from THE SAME to FREE. Your idea (faint) and a pass made from it (bright), as nyma_phrase.c varies it: the
- * notes drift in time, jump an octave, drop out (an outline where one was), passing notes come in; a line from SAME
- * to FREE with where it is, and its word */
+/* VARIATION: from THE SAME to RANDOM. Your idea (faint) and a pass made from it (bright), as nyma_phrase.c varies it:
+ * the notes drift in time, jump an octave, drop out (an outline where one was), passing notes come in, and from 70 %
+ * more and more notes are its own (only the rhythm kept); a line from SAME to RANDOM, where it is, and its word */
 static void ex_var(int32_t y0, int32_t y1)
 {
-    static const char *const STAGE[5] = {"THE SAME", "SUBTLE", "LOOSE", "FREE", "WILD"};
-    int32_t v = ny.p[P_VAR], k, top = y0 + 4, row = 6;
+    static const char *const STAGE[5] = {"THE SAME", "SUBTLE", "LOOSE", "WILD", "RANDOM"};
+    int32_t v = ny.p[P_VAR], k, top = y0 + 4, row = 6, rnd = v > 70 ? (v - 70) * 100 / 30 : 0;
     int32_t bx0 = 20, bx1 = 220, by = y1 - 6, mx = bx0 + (bx1 - bx0) * v / 100;
     for (k = 0; k < 7; k++) {
         uint32_t h = fx_hash((uint32_t)k * 2654435761u + 12345u);
         int32_t ix = 22 + k * 28, iy = top + (7 - EX_ROW[k]) * row, x, y = iy;
         ex_note(ix, iy, 14, RGB(0x3A, 0x36, 0x30));   /* your idea */
         x = ix + ((int32_t)(h % 15u) - 7) * v / 50;   /* the timing drifts */
+        if ((int32_t)((h >> 20) % 100u) < rnd)          /* a note of its own */
+            y = top + (int32_t)((h >> 24) % 8u) * row;
         if ((int32_t)((h >> 8) % 100u) < v / 4) {      /* left out: an outline */
             gfx_fill(x, y - 2, 14, 1, C_RULE); gfx_fill(x, y + 2, 14, 1, C_RULE);
             gfx_fill(x, y - 2, 1, 5, C_RULE); gfx_fill(x + 13, y - 2, 1, 5, C_RULE);
@@ -1864,6 +1969,7 @@ static void ex_var(int32_t y0, int32_t y1)
         }
         if ((int32_t)((h >> 14) % 100u) < v / 5)       /* an octave away */
             y -= 3 * row;
+        y = y < top ? top : y;
         ex_note(x, y, 14, C_ACC);
         if (k < 6 && (int32_t)((h >> 4) % 100u) < v / 4)   /* a passing note in the leap after it */
             ex_note(x + 16, (y + top + (7 - EX_ROW[k + 1]) * row) / 2, 8, C_ACC);
@@ -1874,8 +1980,8 @@ static void ex_var(int32_t y0, int32_t y1)
     gfx_fill(bx0, by - 1, mx - bx0, 3, C_ACC);
     gfx_fill(mx - 2, by - 6, 5, 13, C_INK);
     gfx_text(bx0, by - 20, &F_LABEL, "SAME", C_DIM);
-    gfx_text(bx1 - gfx_text_w(&F_LABEL, "FREE"), by - 20, &F_LABEL, "FREE", C_DIM);
-    text_mid(y1 + 8, &F_WIDE, STAGE[!v ? 0 : v <= 30 ? 1 : v <= 60 ? 2 : v < 90 ? 3 : 4], v ? C_ACC : C_INK);
+    gfx_text(bx1 - gfx_text_w(&F_LABEL, "RANDOM"), by - 20, &F_LABEL, "RANDOM", C_DIM);
+    text_mid(y1 + 8, &F_WIDE, STAGE[!v ? 0 : v <= 30 ? 1 : v <= 60 ? 2 : v <= 85 ? 3 : 4], v ? C_ACC : C_INK);
 }
 
 /* CHANCE: a row of passes, each plays (a block) or is a silence (an outline), about as often as CHANCE says */
@@ -2456,9 +2562,9 @@ static void ui_init(void)
 {
     ui.full = 1;
     ui.lvl = 256;
-    ui.last[GP_BOX] = PG_MELODY;
     ui.last[GP_FX] = PG_REVERB;
-    ui.last[GP_MIX] = PG_MIX;
+    ui.last[GP_LFO] = PG_LFO1;
+    ui.last[GP_ENV] = PG_SWELL;
     ui.last[GP_SETUP] = PG_SETUP;
     ui.sc_on = -1;
     ui.au_key = -1;

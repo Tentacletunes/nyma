@@ -38,18 +38,18 @@ it up).
 
 ## Controls
 
-Five sections, one button each (press it again for the section's next page; the screen shows the section and the
-page, e.g. "LFO 2 · DRONE 10/12"). Every page has four values on **K1–K4**; turning one shows it full screen, with a line saying what it does and,
+Five buttons, each does what it says (press it again for its next page; the screen names the section and the page,
+e.g. "AUTO PAD · MUSIC BOX 10/12"). Every page has four values on **K1–K4**; turning one shows it full screen, with a line saying what it does and,
 for the music box, the auto pad, the mix and the effects, a picture of it (how FIT tidies the notes, three passes
 of VARIATION, how often CHANCE plays, the reverb's tail, the echoes ...).
 
-| Button | Section | Pages |
-|---|---|---|
-| **HOME** | **DRONE** | LEVEL · TONE · PITCH · WAVE · SUB · DETUNE · CROSS FM · NOISE · DRONE SWELL · LFO 1 · LFO 2 · LFO 3 |
-| **LFO** | **MUSIC BOX** | MUSIC BOX · AUTO PAD (their own pages: the box and the notes it is playing, the pad's voices; with nothing recorded they say how: REC, a few notes, REC) |
-| **FX** | **FX** | REVERB · DELAY · DRIVE · FX CHAIN · GRAINS (each drawn as what it does: the reverb's tail, the echoes, the wave through the drive, the chain, the grains' shape) |
-| **ENV** | **MIXER** | MIX (faders) · MASTER TAPE (the cassette) |
-| **EDIT** | **SETUP** | SETUP · AUTO |
+| Button | Pages |
+|---|---|
+| **HOME** | the drone: LEVEL · TONE · PITCH · WAVE · SUB · DETUNE · CROSS FM · NOISE · the music box: MUSIC BOX · AUTO PAD (their own pages: the box and the notes it is playing, the pad's voices; with nothing recorded they say how) · the mixer: MIX (faders) · MASTER TAPE (the cassette) |
+| **FX** | REVERB · DELAY · DRIVE · FX CHAIN · GRAINS (each drawn as what it does: the reverb's tail, the echoes, the wave through the drive, the chain, the grains' shape) |
+| **LFO** | LFO 1 · LFO 2 · LFO 3 |
+| **ENV** | DRONE SWELL (the drone's swell, fade in, fade out) |
+| **EDIT** | SETUP · AUTO |
 
 | Control | Does |
 |---|---|
@@ -59,7 +59,7 @@ of VARIATION, how often CHANCE plays, the reverb's tail, the echoes ...).
 | PRESETS | the 20 moods, BLANK, then your user presets (they glide in over MORPH TIME) |
 | MASTER | output level |
 | **PLAY** | the drone on / off (breathing while stopped) |
-| **SAVE** | a user preset: K1 picks USER 1–10, SAVE again stores, any other button cancels |
+| **SAVE** | a user preset (the sound and the music box's idea): K1 picks USER 1–10, SAVE again stores, any other button cancels |
 | **SEL · ARP · SEQ** | scenes A · B · C: tap to recall (it morphs) · hold 1 s to store the sound (a bar fills; let go early and nothing happens) |
 | **OCT− / OCT+** | transpose a semitone (both: back to 0) |
 | **REC** | tap: play mode, the keys play the mood's instrument (a music box on the screen) · tap again: the last phrase goes into the music box · hold 2 s: erase it |
@@ -125,8 +125,15 @@ What NYMA does with it:
 - **VARIATION**: each pass its own version: notes left out, octaves, passing notes, only a half, an echo of the end,
   a little faster or slower, loose timing. It is also the hand on the crank: at 0 the box turns exactly as you played;
   higher, each pass is cranked a little faster or slower, the pace pushes and eases with each turn, wanders, and slows
-  towards the end of the pass. Like a real music box, only the tempo changes, never the pitch.
+  towards the end of the pass. Like a real music box, only the tempo changes, never the pitch. From 70 % more and
+  more notes are its own (random, on the drone's scale with FIT, your rhythm kept): at 100 the box plays its own
+  melody. The screen shows it from THE SAME to RANDOM.
 - **CHANCE**: after each pass a breath, then the next pass, or a silence for a while.
+- While you play (REC), the notes run under the music box and the ones REC will keep are lit: the notes since your
+  last pause of 1.5 s. SNAP ON in the corner: FIT is 67 % or more and the keys can't play a wrong note.
+- A **user preset** keeps the music box's idea with its sound: choosing it brings both back (one saved without an idea
+  leaves the one playing). The 20 moods and BLANK, and the scenes, share the idea that is playing.
+- BROKEN RADIO and DREAM MACHINE come with a little MASTER TAPE on.
 - When the drone changes (a preset, a chord, AUTO), the next pass fits the new harmony.
 - **AUTO PAD**: four voices on the chord the melody suggests (from the drone's scale); at a new chord each voice
   moves to the nearest note of it, with a soft dip (no gliding), steady; one chord a pass, two for long ones. CHANCE: how often it plays; SWELL: how slowly it comes and goes (0.4 – 14 s); TONE.

@@ -63,7 +63,8 @@ static const ny_preset_t NY_PRESETS[] = {
         V4(P_LVL1, 58, 42, 48, 34), V4(P_TONE1, 85, 80, 90, 75), V4(P_FM1, 0, 20, 0, 0),
         {P_NTYPE, N_DIGI}, {P_NLVL, 19}, {P_NTONE, 95}, {P_NMOT, 70},
         {P_XTYPE, X_CRUSH}, {P_XDRV, 60}, {P_XMIX, 70},
-        {P_DMIX, 40}, {P_DTIME, 70}, {P_DFB, 70}, {P_DMOD, 80}, {P_RSIZE, 55}, {P_RMIX, 75}, {P_ORDER, O_DXR}, LFO(1, 80, 50, LW_STEP, T_TONEALL), LFO(2, 90, 15, LW_DRIFT, T_PIT2), LFO(3, 50, 30, LW_STEP, T_DTIME), END}},
+        {P_DMIX, 40}, {P_DTIME, 70}, {P_DFB, 70}, {P_DMOD, 80}, {P_RSIZE, 55}, {P_RMIX, 75}, {P_ORDER, O_DXR}, LFO(1, 80, 50, LW_STEP, T_TONEALL), LFO(2, 90, 15, LW_DRIFT, T_PIT2), LFO(3, 50, 30, LW_STEP, T_DTIME),
+        {P_TREC, 35}, {P_TWOB, 20}, {P_TAGE, 35}, {P_TWEAR, 20}, END}},          /* (on an old cassette) */
     {"GLACIER", {                                        /* F, a sub and a fifth, cold wind across a vast space */
         V4(P_PIT1, PIT(41, 0), PIT(36, 0), PIT(53, 1), PIT(43, -1)), V4(P_WAV1, W_SINE, W_TRI, W_SINE, W_TRI),
         V4(P_LVL1, 80, 71, 59, 42), V4(P_TONE1, 75, 80, 85, 90),
@@ -109,7 +110,8 @@ static const ny_preset_t NY_PRESETS[] = {
         V4(P_PIT1, PIT(41, 0), PIT(48, 0), PIT(57, 0), PIT(64, 0)), V4(P_WAV1, W_FOLD, W_FOLD, W_TRI, W_SINE),
         V4(P_LVL1, 71, 59, 59, 53), V4(P_TONE1, 80, 85, 90, 95), V4(P_FM1, 8, 8, 0, 0),
         {P_NTYPE, N_PINK}, {P_NLVL, 9}, {P_NTONE, 90},
-        {P_DMIX, 30}, {P_DTIME, 88}, {P_DFB, 50}, {P_DMOD, 85}, {P_RSIZE, 90}, {P_RMOD, 90}, {P_RMIX, 88}, LFO(1, 40, 30, LW_SINE, T_DTIME), LFO(2, 70, 8, LW_SINE, T_PITALL), LFO(3, 30, 25, LW_TRI, T_TONEALL), {P_DET1, 45}, {P_DET2, 45}, END}},
+        {P_DMIX, 30}, {P_DTIME, 88}, {P_DFB, 50}, {P_DMOD, 85}, {P_RSIZE, 90}, {P_RMOD, 90}, {P_RMIX, 88}, LFO(1, 40, 30, LW_SINE, T_DTIME), LFO(2, 70, 8, LW_SINE, T_PITALL), LFO(3, 30, 25, LW_TRI, T_TONEALL), {P_DET1, 45}, {P_DET2, 45},
+        {P_TREC, 25}, {P_TWOB, 25}, {P_TAGE, 15}, END}},                         /* (a little tape wobble) */
     {"VOID", {                                           /* almost nothing: C sub and a semitone, a black space */
         V4(P_PIT1, PIT(36, 0), PIT(37, 0), PIT(43, 0), PIT(48, 1)), V4(P_WAV1, W_SINE, W_TRI, W_SINE, W_TRI),
         V4(P_LVL1, 50, 89, 98, 98), V4(P_TONE1, 75, 80, 85, 80),

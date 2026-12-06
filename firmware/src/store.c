@@ -13,7 +13,8 @@
  *
  * USER PRESETS AND SCENES (0xF0000 / 0xF1000): 10 user presets and the 3 scenes in one record, written to the two
  * sectors in turn (magic, sequence, np, which slots are used, the values, a checksum): at start-up the valid record
- * with the higher sequence wins; a save writes the other sector, so a power cut loses that save only. */
+ * with the higher sequence wins; a save writes the other sector, so a power cut loses that save only. Each user
+ * preset also keeps the music box's idea (after the record, see pr_pack); choosing it brings that idea back. */
 #define ST_SECT 0x000F3000u
 #define ST_END 0xE00u
 #define ST_REC 256u
@@ -253,8 +254,26 @@ typedef struct {
     uint32_t magic, seq;
     uint16_t np, used;                         /* parameters per slot; bit k: slot k holds a sound */
     int16_t v[PR_SLOTS][P_COUNT];
+    uint8_t mn[PR_USER];                       /* each user preset's music box idea: how many notes (0: none) */
+    uint32_t mw[PR_USER][PH_MAXN];             /* ... packed (pr_pack) */
 } pr_rec_t;
-typedef char pr_fits[12u + PR_SLOTS * P_COUNT * 2u + 4u <= 0xE00u ? 1 : -1];
+/* After the record's sum (where 1.x stops reading): 'N' 'M', for each user preset its count and its notes, 4 bytes a
+ * note (note 7 bits, velocity 4, start 12 in 10 ms, length 9 in 40 ms), a sum. Scenes share the idea playing. */
+#define PR_MEL_MAX (2u + PR_USER * (1u + PH_MAXN * 4u) + 4u)
+typedef char pr_fits[12u + PR_SLOTS * P_COUNT * 2u + 4u + PR_MEL_MAX <= 0xE00u ? 1 : -1];
+static uint32_t pr_pack(const ph_note_t *e)
+{
+    uint32_t t = e->t > 4095u ? 4095u : e->t, d = ((uint32_t)e->d + 2u) / 4u;
+    return (uint32_t)(e->note & 0x7Fu) | (uint32_t)(e->vel >> 3) << 7 | t << 11 | (d > 511u ? 511u : d) << 23;
+}
+static void pr_unpack(uint32_t w, ph_note_t *e)
+{
+    uint32_t d = (w >> 23) * 4u;
+    e->note = (uint8_t)(w & 0x7Fu);
+    e->vel = (uint8_t)(((w >> 7) & 15u) * 8u + 7u);
+    e->t = (uint16_t)((w >> 11) & 4095u);
+    e->d = (uint16_t)(d ? d : 1u);
+}
 
 static pr_rec_t pr __attribute__((aligned(4)));
 static uint32_t pr_sector;                     /* where the current record is (0: none yet) */
@@ -287,6 +306,30 @@ static int pr_load_from(uint32_t off, uint32_t *seq)   /* a record at off, of an
         return 0;
     *seq = (uint32_t)buf[4] | (uint32_t)buf[5] << 8 | (uint32_t)buf[6] << 16 | (uint32_t)buf[7] << 24;
     pr.used = (uint16_t)(buf[10] | buf[11] << 8);
+    {                                          /* the ideas (none in an older record) */
+        uint32_t m = bytes + 4u, p = m + 2u, ok = m + 2u < sizeof buf && buf[m] == 'N' && buf[m + 1u] == 'M', j;
+        for (k = 0; k < PR_USER; k++)
+            pr.mn[k] = 0;
+        for (k = 0; ok && k < PR_USER; k++) {
+            uint32_t c = buf[p++];
+            if (c > PH_MAXN || p + c * 4u + 4u > sizeof buf) {
+                ok = 0;
+                break;
+            }
+            pr.mn[k] = (uint8_t)c;
+            for (j = 0; j < c; j++, p += 4u)
+                pr.mw[k][j] = (uint32_t)buf[p] | (uint32_t)buf[p + 1u] << 8 | (uint32_t)buf[p + 2u] << 16 |
+                              (uint32_t)buf[p + 3u] << 24;
+        }
+        if (ok) {
+            uint32_t s2 = (uint32_t)buf[p] | (uint32_t)buf[p + 1u] << 8 | (uint32_t)buf[p + 2u] << 16 |
+                          (uint32_t)buf[p + 3u] << 24;
+            ok = s2 == pr_sum(buf + m, p - m);
+        }
+        if (!ok)
+            for (k = 0; k < PR_USER; k++)
+                pr.mn[k] = 0;
+    }
     for (k = 0; k < PR_SLOTS; k++) {
         const uint8_t *v = buf + 12u + k * np * 2u;
         for (i = 0; i < P_COUNT; i++) {
@@ -325,11 +368,16 @@ static int pr_save(uint32_t k)
         return -1;
     for (i = 0; i < P_COUNT; i++)
         pr.v[k][i] = ny.p[i];
+    if (k < PR_USER) {                         /* a user preset keeps the music box's idea too */
+        pr.mn[k] = ny_phr.n > PH_MAXN ? PH_MAXN : ny_phr.n;
+        for (i = 0; i < pr.mn[k]; i++)
+            pr.mw[k][i] = pr_pack(&ny_phr.e[i]);
+    }
     pr.used |= (uint16_t)(1u << k);
     pr.seq++;
     pr.np = P_COUNT;
     {                                          /* the record, byte by byte: the sum right after the values */
-        static uint8_t out[12u + PR_SLOTS * P_COUNT * 2u + 4u] __attribute__((aligned(4)));
+        static uint8_t out[12u + PR_SLOTS * P_COUNT * 2u + 4u + PR_MEL_MAX] __attribute__((aligned(4)));
         uint32_t n = 0, j, sum;
         for (j = 0; j < 4u; j++) out[n++] = (uint8_t)(pr.magic >> (8u * j));
         for (j = 0; j < 4u; j++) out[n++] = (uint8_t)(pr.seq >> (8u * j));
@@ -342,6 +390,19 @@ static int pr_save(uint32_t k)
             }
         sum = pr_sum(out, n);
         for (j = 0; j < 4u; j++) out[n++] = (uint8_t)(sum >> (8u * j));
+        {                                      /* the ideas */
+            uint32_t m = n, q;
+            out[n++] = 'N';
+            out[n++] = 'M';
+            for (j = 0; j < PR_USER; j++) {
+                out[n++] = pr.mn[j];
+                for (i = 0; i < pr.mn[j]; i++)
+                    for (q = 0; q < 4u; q++)
+                        out[n++] = (uint8_t)(pr.mw[j][i] >> (8u * q));
+            }
+            sum = pr_sum(out + m, n - m);
+            for (j = 0; j < 4u; j++) out[n++] = (uint8_t)(sum >> (8u * j));
+        }
         audio_quiet();                         /* the erase stops everything for ~20 ms: faded out first */
         f = irq_save();
         audio_silence();
@@ -356,6 +417,24 @@ static int pr_save(uint32_t k)
     return rc;
 }
 static uint32_t pr_used(uint32_t k) { return (pr.used >> k) & 1u; }
+/* a user preset chosen: its music box idea becomes the one playing (none kept with it: the one playing stays). The
+ * audio reads the idea at each pass: swapped with the interrupts held off for the copy. */
+static void pr_melody_recall(uint32_t k)
+{
+    ph_note_t e[PH_MAXN];
+    uint32_t i, n, f;
+    if (k >= PR_USER || !pr_used(k) || !pr.mn[k])
+        return;
+    n = pr.mn[k];
+    for (i = 0; i < n; i++)
+        pr_unpack(pr.mw[k][i], &e[i]);
+    f = irq_save();
+    for (i = 0; i < n; i++)
+        ny_phr.e[i] = e[i];
+    ny_phr.n = (uint8_t)n;
+    irq_restore(f);
+    ny_phr_changed = 1;                        /* (and kept as the one playing over a power-off) */
+}
 static const int16_t *pr_slot(uint32_t k) { return pr.v[k]; }
 
 /* SAVE held at power-on, confirmed: the user presets, the scenes and the kept sound erased (the boot log stays);
