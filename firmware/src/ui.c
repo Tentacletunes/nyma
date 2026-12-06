@@ -1794,14 +1794,17 @@ static void draw_algo_box(int32_t y1)
     } else {
         return;
     }
-    w = gfx_text_w(&F_LABEL, "<  ") + gfx_text_w(&F_LABEL, t) + 10;
-    if (w < gfx_text_w(&F_LABEL, "ALGORITHM") + 10)
-        w = gfx_text_w(&F_LABEL, "ALGORITHM") + 10;
-    gfx_fill(x0, yb, w, 30, C_BG);
-    gfx_fill(x0, yb, w, 1, C_RULE); gfx_fill(x0, yb + 29, w, 1, C_RULE);
-    gfx_fill(x0, yb, 1, 30, C_RULE); gfx_fill(x0 + w - 1, yb, 1, 30, C_RULE);
-    gfx_text(x0 + 5, yb + 2, &F_LABEL, "ALGORITHM", C_DIM);      /* (its name, as on the panel) */
-    gfx_text(gfx_text(x0 + 5, yb + 15, &F_LABEL, "<  ", C_ACC), yb + 15, &F_LABEL, t, C_INK);
+    {
+        int32_t tx = x0 + 18, k, tw = gfx_text_w(&F_LABEL, t), lw = gfx_text_w(&F_LABEL, "ALGORITHM");
+        w = (tw > lw ? tw : lw) + 18 + 7;
+        gfx_fill(x0, yb, w, 30, C_BG);
+        gfx_fill(x0, yb, w, 1, C_RULE); gfx_fill(x0, yb + 29, w, 1, C_RULE);
+        gfx_fill(x0, yb, 1, 30, C_RULE); gfx_fill(x0 + w - 1, yb, 1, 30, C_RULE);
+        for (k = 0; k < 6; k++)                    /* an arrow to the knob (just left of the screen) */
+            gfx_fill(x0 + 6 + k, yb + 15 - k, 1, 2 * k + 1, C_ACC);
+        gfx_text(tx, yb + 2, &F_LABEL, "ALGORITHM", C_DIM);      /* (its name, as on the panel) */
+        gfx_text(tx, yb + 15, &F_LABEL, t, C_INK);               /* what it does here */
+    }
 }
 
 /* the mood, and what goes over it: the preset's name (PRESETS turned), the key pressed */
