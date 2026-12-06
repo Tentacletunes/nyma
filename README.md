@@ -82,7 +82,7 @@ scenes, the last sound; press SAVE again to erase, any other button keeps everyt
 | NOISE | type | level | tone | motion (gusts) |
 | DRONE SWELL | time | depth (the drone starts dark and opens over TIME) | drone fade in (PLAY) | drone fade out |
 | LFO 1–3 | rate (0.02 – 20 Hz) | depth | wave | target |
-| MUSIC BOX | instrument (the mood's 1 / 2 / 3) | fit | variation (also the crank) | chance |
+| MUSIC BOX | instrument (the mood's 1 / 2 / 3; BLANK: any of all 10) | fit | variation (also the crank) | chance |
 | AUTO PAD | off / the mood's pad 1 / 2 / 3 | chance | swell (how slowly it comes and goes) | tone |
 | REVERB | size (0.8 s … 60 s, FREEZE) | tone | mod | mix |
 | DELAY | time (20 ms … 1.4 s) | feedback | mod (wow, flutter) | mix |

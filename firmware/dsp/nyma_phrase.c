@@ -110,7 +110,15 @@ static const uint16_t NY_KITG[21][2] = {
     {187, 218},   /* BLANK */
 };
 static uint32_t ph_mood(void) { return (uint32_t)ny_clamp(ny.p[P_MOOD], 0, 20); }
-static const ny_instr_t *ph_instr(int32_t k) { return &NY_INSTR[NY_KIT[ph_mood()][0][ny_clamp(k, 0, 2)]]; }
+#define PH_MOOD_BLANK 20u                       /* BLANK (and the user presets made from it): every instrument to pick */
+#define PH_NINSTR (int32_t)(sizeof NY_INSTR / sizeof NY_INSTR[0])
+static int32_t ph_instr_max(void) { return ph_mood() == PH_MOOD_BLANK ? PH_NINSTR - 1 : 2; }
+static uint32_t ph_instr_lib(int32_t k)         /* INSTRUMENT -> the library: the mood's kit, or (BLANK) the library itself */
+{
+    k = ny_clamp(k, 0, ph_instr_max());
+    return ph_mood() == PH_MOOD_BLANK ? (uint32_t)k : NY_KIT[ph_mood()][0][k];
+}
+static const ny_instr_t *ph_instr(int32_t k) { return &NY_INSTR[ph_instr_lib(k)]; }
 static const ny_pad_t *ph_pad(int32_t k) { return &NY_PADS[NY_KIT[ph_mood()][1][ny_clamp(k, 0, 2)]]; }
 
 /* ---------------------------------------------------------------- the tape (the idea) --- */

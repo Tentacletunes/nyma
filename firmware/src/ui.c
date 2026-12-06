@@ -190,7 +190,8 @@ static void cc_out(int32_t pi)                 /* CC OUT: a knob turned sends it
     int32_t cc = param_cc(pi), v;
     if (!ny.p[P_CCOUT] || cc < 0)
         return;
-    v = (ny.p[pi] - p->min) * 127 / (p->max - p->min);
+    v = (ny_clamp(ny.p[pi], p->min, pi == P_INSTR ? ph_instr_max() : p->max) - p->min) * 127 /
+        ((pi == P_INSTR ? ph_instr_max() : p->max) - p->min);
     midi_out_event(0x0Bu | 0xB0u << 8 | (uint32_t)cc << 16 | (uint32_t)v << 24);
 }
 
@@ -317,7 +318,8 @@ static void preset_step(int32_t d)             /* PRESETS: the next in the list 
 static void param_set(int32_t pi, int32_t v)
 {
     const ny_param_t *p = &NY_P[pi];
-    v = v < p->min ? p->min : v > p->max ? p->max : v;
+    int32_t mx = pi == P_INSTR ? ph_instr_max() : p->max;   /* (INSTRUMENT: the mood's 3, BLANK all of them) */
+    v = v < p->min ? p->min : v > mx ? mx : v;
     mo.done[pi >> 5] |= 1u << (pi & 31);           /* (out of a running MORPH) */
     if (v != ny.p[pi]) {
         ny.p[pi] = (int16_t)v;
@@ -633,13 +635,15 @@ static void key_up(uint32_t k)
 /* a CC (0..127) onto parameter pi's whole range */
 static void cc_set(int32_t pi, uint32_t v)
 {
-    const ny_param_t *p = &NY_P[pi];
-    int32_t was;
+    const ny_param_t *p;
+    int32_t was, mx;
     if (pi < 0)
         return;
+    p = &NY_P[pi];
+    mx = pi == P_INSTR ? ph_instr_max() : p->max;   /* (the whole CC range over what can be picked) */
     was = ny.p[P_CCOUT];                           /* (a CC in is not echoed out) */
     ny.p[P_CCOUT] = 0;
-    param_set(pi, p->min + ((int32_t)v * (p->max - p->min) + 63) / 127);
+    param_set(pi, p->min + ((int32_t)v * (mx - p->min) + 63) / 127);
     ny.p[P_CCOUT] = (int16_t)was;
 }
 
@@ -2033,16 +2037,17 @@ static void instr_icon(uint32_t idx, int32_t cx, int32_t cy, uint16_t c, uint16_
     }
 }
 
-/* MUSIC BOX INSTRUMENT: its name, its picture, which of the three (dots) */
+/* MUSIC BOX INSTRUMENT: its name, its picture, which of the three (BLANK: of all ten) (dots) */
 static void draw_instr_edit(void)
 {
-    uint32_t sel = (uint32_t)ny_clamp(ny.p[P_INSTR], 0, 2), lib = NY_KIT[ph_mood()][0][sel], k;
+    int32_t n = ph_instr_max() + 1;
+    uint32_t sel = (uint32_t)ny_clamp(ny.p[P_INSTR], 0, n - 1), lib = ph_instr_lib((int32_t)sel), k;
     const char *nm = NY_INSTR[lib].name;
     const ny_font_t *f = gfx_text_w(&F_BIG, nm) <= 224 ? &F_BIG : &F_MID;
     text_mid(f == &F_BIG ? 50 : 58, f, nm, C_INK);
     instr_icon(lib, 120, 152, C_INK, C_ACC);
-    for (k = 0; k < 3u; k++) {
-        int32_t on = k == sel, x = 120 + ((int32_t)k - 1) * 16, s = on ? 6 : 4;
+    for (k = 0; k < (uint32_t)n; k++) {          /* which one: of the mood's 3 (BLANK: of all 10) */
+        int32_t on = k == sel, x = 120 + (int32_t)k * 16 - (n - 1) * 8, s = on ? 6 : 4;
         gfx_fill(x - s / 2, 220 - s / 2, s, s, on ? C_ACC : C_RULE);
     }
 }

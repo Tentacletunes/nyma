@@ -18,6 +18,7 @@
 - The FX pages show what each effect does in place of the mood: the reverb's tail (shimmer sparks, FREEZE), the
   echoes (a light running along them at the delay time), the wave through the drive (the real curve), the chain in its
   order with each mix, the grains' shape.
+- In BLANK (and user presets made from it) INSTRUMENT picks from all 10 instruments, not a mood's 3.
 - The music box's INSTRUMENT screen: its name and a picture of it (e-piano, kalimba, glass, bell, marimba, flute,
   soft lead, music box, harp, choir), three dots for which of the mood's three.
 - Turning a knob explains it: a line saying what it does, and for the music box, the auto pad, the mix and the
