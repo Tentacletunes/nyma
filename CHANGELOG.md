@@ -48,6 +48,7 @@
   sound dip out and back in; the MASTER TAPE fills before it fades in. The sound is saved (3 s after a change) in small
   pieces between the audio's buffers, so the save no longer hiccups the output; the memory is only tidied (erased)
   when even the reverb's tail is silent.
+- GRAINS LEVEL starts at 50 % (was 70).
 - Each mood its kit: 3 instruments (of 10) and 3 pads (of 8), balanced against its drone.
 - SWELL is now DRONE SWELL (it shapes the drone's start with PLAY, not the pad).
 - New pages MIX, MUSIC BOX, AUTO PAD, MASTER TAPE; MIDI CCs 91–98, 36–38, 115–118; the REC light breathes in

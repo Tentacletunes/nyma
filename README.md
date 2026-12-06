@@ -18,7 +18,14 @@
 
 ## About
 
-**Version 2.0.** Four free-running drone voices (level, tone, free pitch, seven waves, sub-octave, detune, cross FM
+**Version 2.0: an ambient machine.** Press **REC**, play a few notes, any notes, press **REC** again. NYMA keeps your
+idea in a hand-cranked **music box** and turns it into an endless piece: it fits the notes to the drone, plays them
+on one of the mood's three instruments, a little different every time (the hand on the crank a little uneven too),
+with silences, and an **auto pad** plays the melody's chords, coming and going on its own. A touch of **MASTER TAPE**
+records everything onto a cassette at the very end. Drone + pad + melody + noise: a composition, from a few seconds
+of playing.
+
+**The drone.** Four free-running drone voices (level, tone, free pitch, seven waves, sub-octave, detune, cross FM
 in a ring) and a noise source (white, pink, brown, wind, crackle, digital). **PLAY** starts and stops the whole
 drone, fading in and out. The keys do not play notes: each of the 27 is a **granular layer** of the drone that
 fades in while you hold it (or latch it). A big modulated **reverb** (with FREEZE and SHIMMER), a modulated
@@ -28,13 +35,6 @@ fades in while you hold it (or latch it). A big modulated **reverb** (with FREEZ
 **20 mood presets**, each with its own animated scene that breathes with the sound, **BLANK** to start from zero, 10 user presets, **MORPH**
 between sounds, three **scenes** to glide between, and **AUTO**: an endless player that wanders through the presets
 by itself. The sound is kept over a power-off. MIDI in and out over USB and the TRS jack, clock sync.
-
-**The music box** (new in 2.0): press **REC**, play a few notes, any notes, press **REC** again. NYMA keeps your
-idea in a hand-cranked music box and turns it into an endless piece: it fits the notes to the drone, plays them on one
-of the mood's three instruments, a little different every time (the hand on the crank a little uneven too), with
-silences, and an auto pad that follows the melody. Drone + pad + melody + noise: a composition, from a few seconds of
-playing. And if you like, the **MASTER TAPE** at the very end records everything onto a cassette (off until you turn
-it up).
 
 ## Controls
 
