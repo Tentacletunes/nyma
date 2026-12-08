@@ -261,7 +261,8 @@ typedef struct {
  * note (note 7 bits, velocity 4, start 13 in 20 ms: 163 s, length 8 in 50 ms: 12.7 s), a sum. ('N' 'M': the first
  * 2.0 builds' layout, start 12 in 10 ms, length 9 in 40 ms, read too.) Scenes share the idea playing. */
 #define PR_MEL_MAX (2u + PR_USER * (1u + PH_MAXN * 4u) + 4u)
-typedef char pr_fits[12u + PR_SLOTS * P_COUNT * 2u + 4u + PR_MEL_MAX <= 0xE00u ? 1 : -1];
+#define PR_BASE (12u + PR_SLOTS * P_COUNT * 2u + 4u + 2u + PR_USER + 4u)   /* the record and the ideas' frame */
+typedef char pr_fits[PR_BASE + PR_USER * 4u * 16u <= 0xE00u ? 1 : -1];   /* (room for 16 notes each, at least) */
 static uint8_t pr_mel_v1;                       /* (the ideas loaded are in the 'N' 'M' layout) */
 static uint32_t pr_pack(const ph_note_t *e)
 {
@@ -279,6 +280,22 @@ static void pr_unpack(uint32_t w, ph_note_t *e)
 }
 
 static pr_rec_t pr __attribute__((aligned(4)));
+/* the ideas trimmed (the longest loses its last notes first) when all of them would not fit in the sector's 0xE00 */
+static void pr_mel_fit(void)
+{
+    for (;;) {
+        uint32_t k, tot = PR_BASE, big = 0;
+        for (k = 0; k < PR_USER; k++) {
+            tot += pr.mn[k] * 4u;
+            if (pr.mn[k] > pr.mn[big])
+                big = k;
+        }
+        if (tot <= 0xE00u || !pr.mn[big])
+            return;
+        pr.mn[big]--;
+    }
+}
+
 static uint32_t pr_sector;                     /* where the current record is (0: none yet) */
 
 static uint32_t pr_sum(const uint8_t *b, uint32_t bytes)
@@ -394,6 +411,7 @@ static int pr_save(uint32_t k)
     pr.np = P_COUNT;
     {                                          /* the record, byte by byte: the sum right after the values */
         static uint8_t out[12u + PR_SLOTS * P_COUNT * 2u + 4u + PR_MEL_MAX] __attribute__((aligned(4)));
+        pr_mel_fit();
         uint32_t n = 0, j, sum;
         for (j = 0; j < 4u; j++) out[n++] = (uint8_t)(pr.magic >> (8u * j));
         for (j = 0; j < 4u; j++) out[n++] = (uint8_t)(pr.seq >> (8u * j));

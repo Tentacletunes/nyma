@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.1
+
+- TEXTURE (HOME, after NOISE): a new layer of little random sounds for the drone: CHIMES, BELLS, GLASS, DROPS, RAIN,
+  FIRE, VINYL, BAMBOO, CREAKS, CHIRPS. Chimes, bells, glass and drops are tuned to the drone's scale. LEVEL (0: off),
+  DENSITY, TONE. Only while the drone plays; through the effects. Its page shows the sounds as they ring.
+- The mixer has a fifth fader for it, on ALGORITHM.
+- MIDI: CC 33 texture type, 34 density, 35 tone, 39 its level.
+- User presets keep it. (To make room: when all ten user presets hold long melodies, the longest keep at least 16
+  of their notes.)
+
 ## 2.0.1
 
 - Keys in HOLD: a double tap latches a layer (it stays on after you let go), a tap lets it go; the GRAINS page

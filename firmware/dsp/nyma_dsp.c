@@ -182,6 +182,7 @@ static uint32_t ny_synced(void) { return ny.p[P_SYNC] && ny.spq; }
 #include "nyma_grain.c"
 static int32_t ny_base_pitch(uint32_t k);
 #include "nyma_phrase.c"
+#include "nyma_texture.c"
 
 /* ---------------------------------------------------------------- engine --- */
 static void dsp_init(void)
@@ -204,6 +205,7 @@ static void dsp_init(void)
     fx_init();
     grain_init();
     phrase_init();
+    tx_init();
     ny.gkeys = 0;
 }
 
@@ -526,6 +528,9 @@ static void dsp_render(int32_t *out, uint32_t n)        /* n == NY_BLOCK; out: L
         ny_sum_l[i] = ny_clamp(ny_sum_l[i] + ny_grain_l[i], -65535, 65535);
         ny_sum_r[i] = ny_clamp(ny_sum_r[i] + ny_grain_r[i], -65535, 65535);
     }
+
+    /* ---- TEXTURE: chimes, drops, fire ... (into the effects too; not into the grains) ---- */
+    texture_run(ny_sum_l, ny_sum_r, n);
 
     /* ---- the effects (after the fade: their tails ring on when PLAY stops), the soft clip, MASTER ---- */
     fx_chain(ny_sum_l, ny_sum_r, n);

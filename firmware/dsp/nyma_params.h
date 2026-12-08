@@ -36,6 +36,7 @@ enum {
     P_PAD, P_PCHANCE, P_PSWELL, P_PTONE,     /* AUTO PAD (ENV): off / the mood's pad 1..3, how often, its swell, tone */
     P_MDRONE, P_MBOX, P_MPAD,                /* MIX (ENV): the drone, the music box, the pad (and NOISE's level) */
     P_TREC, P_TWOB, P_TAGE, P_TWEAR,         /* MASTER TAPE (FX): everything onto a cassette at the end; all 0: off */
+    P_TXTYPE, P_TXLVL, P_TXDENS, P_TXTONE,   /* TEXTURE (HOME): chimes, drops, fire ... (nyma_texture.c); LEVEL 0: off */
     P_COUNT
 };
 
@@ -76,6 +77,7 @@ enum {                       /* how a value reads on the screen */
     FMT_MIN,                 /* minutes */
     FMT_INSTR,               /* the mood's instrument 1..3, by name */
     FMT_PAD,                 /* OFF, the mood's pad 1..3, by name */
+    FMT_TXTYPE,              /* TEXTURE's types, by name */
 };
 
 typedef struct {
@@ -185,6 +187,10 @@ static const ny_param_t NY_P[P_COUNT] = {
     [P_TWOB] = {"MASTER WOBBLE", "WOBBLE", 0, 100, 0, FMT_PCT, 0},
     [P_TAGE] = {"MASTER AGE", "AGE", 0, 100, 0, FMT_PCT, 0},
     [P_TWEAR] = {"MASTER WEAR", "WEAR", 0, 100, 0, FMT_PCT, 0},
+    [P_TXTYPE] = {"TEXTURE TYPE", "TYPE", 0, 9, 0, FMT_TXTYPE, 1},
+    [P_TXLVL] = {"TEXTURE LEVEL", "LEVEL", 0, 100, 0, FMT_PCT, 0},
+    [P_TXDENS] = {"TEXTURE DENSITY", "DENSITY", 0, 100, 40, FMT_PCT, 0},
+    [P_TXTONE] = {"TEXTURE TONE", "TONE", 0, 100, 50, FMT_PCT, 0},
 };
 
 /* CHORD: voices 2, 3, 4 over voice 1, in 1/64 semitone (64 = a semitone), from plain to weird to dissonant */
@@ -225,6 +231,8 @@ static const char *const NY_LDEST_BRIEF[T_COUNT] = {"PIT ALL", "PIT V1", "PIT V2
     "LVL ALL", "LVL V1", "LVL V2", "LVL V3", "LVL V4", "TN ALL", "TN V1", "TN V2", "TN V3", "TN V4",
     "FM", "NOISE", "N TONE", "REV", "DLY T", "DLY", "DRIVE"};
 
+static const char *const NY_TX_NAME[10] = {"CHIMES", "BELLS", "GLASS", "DROPS", "RAIN", "FIRE", "VINYL", "BAMBOO",
+                                           "CREAKS", "CHIRPS"};
 static const char *const NY_XTYPE_NAME[X_COUNT] = {"SOFT", "HARD", "FOLD", "FUZZ", "CRUSH", "DECIMATE"};
 static const char *const NY_XTYPE_BRIEF[X_COUNT] = {"SOFT", "HARD", "FOLD", "FUZZ", "CRUSH", "DECIM"};
 /* the chain: each order's three effects, first to last */

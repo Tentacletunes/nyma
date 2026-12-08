@@ -45,7 +45,7 @@ of VARIATION, how often CHANCE plays, the reverb's tail, the echoes ...).
 
 | Button | Pages |
 |---|---|
-| **HOME** (held: straight to MUSIC BOX) | the drone: LEVEL · TONE · PITCH · WAVE · SUB · DETUNE · CROSS FM · NOISE · the music box: MUSIC BOX · AUTO PAD (their own pages: the box and the notes it is playing, the pad's voices; with nothing recorded they say how) · the mixer: MIX (faders) · MASTER TAPE (the cassette) |
+| **HOME** (held: straight to MUSIC BOX) | the drone: LEVEL · TONE · PITCH · WAVE · SUB · DETUNE · CROSS FM · NOISE · TEXTURE · the music box: MUSIC BOX · AUTO PAD (their own pages: the box and the notes it is playing, the pad's voices; with nothing recorded they say how) · the mixer: MIX (faders) · MASTER TAPE (the cassette) |
 | **FX** | REVERB · DELAY · DRIVE · FX CHAIN · GRAINS (each drawn as what it does: the reverb's tail, the echoes, the wave through the drive, the chain, the grains' shape) |
 | **LFO** | LFO 1 · LFO 2 · LFO 3 (they move the drone, and the effects' mixes; the screen says DRONE) |
 | **ENV** | DRONE SWELL (the drone's swell, fade in, fade out) |
@@ -80,6 +80,7 @@ scenes, the last sound; press SAVE again to erase, any other button keeps everyt
 | DETUNE | a second, detuned oscillator per voice (up to 25 cents) | | | |
 | CROSS FM | voice 2 → 1 | 3 → 2 | 4 → 3 | 1 → 4 |
 | NOISE | type | level | tone | motion (gusts) |
+| TEXTURE | type (CHIMES, BELLS, GLASS, DROPS, RAIN, FIRE, VINYL, BAMBOO, CREAKS, CHIRPS) | level | density | tone (the register; chimes, bells, glass, drops follow the drone's scale) |
 | DRONE SWELL | time | depth (the drone starts dark and opens over TIME) | drone fade in (PLAY) | drone fade out |
 | LFO 1–3 | rate (0.02 – 20 Hz) | depth | wave | target |
 | MUSIC BOX | instrument (the mood's 1 / 2 / 3; BLANK: any of all 10) | fit | variation (also the crank) | chance |
@@ -89,7 +90,7 @@ scenes, the last sound; press SAVE again to erase, any other button keeps everyt
 | DRIVE | type (soft, hard, fold, fuzz, crush, decimate) | drive | tone | mix |
 | FX CHAIN | order (any of 6) | mix of the 1st | 2nd | 3rd effect |
 | GRAINS | level | fade in | fade out | keys: HOLD / LATCH |
-| MIX | drone | music box (the melody) | auto pad | noise |
+| MIX | drone | music box (the melody) | auto pad | noise (ALGORITHM: texture) |
 | MASTER TAPE | rec level | wobble | age | wear (all 0: off) |
 | SETUP | morph time | tuning (free, semitones, just) | MIDI clock sync | CC out |
 | AUTO | on / off | time a preset (1–15 min) | key effects | random chords |
@@ -143,8 +144,13 @@ What NYMA does with it:
   moves to the nearest note of it, with a soft dip (no gliding), steady; one chord a pass, two for long ones. CHANCE: how often it plays, on its own (0: never, 100: always, under the
   melody and through its rests too); SWELL: how slowly it comes and goes (0.4 – 14 s); TONE.
 - The melody and the pad play through the global effects (reverb, delay, drive), like the drone.
-- **MIX**: the drone's four voices, the music box, the auto pad, the noise; its page is a mixer, a fader for each
-  with its icon (lit while that part sounds).
+- **TEXTURE** (HOME, after NOISE): a layer of little random sounds around the drone, while it plays: wind chimes,
+  bells, glass, water drops, rain, a fire crackling, vinyl crackle, bamboo, creaking wood, far-away birds. The chimes,
+  bells, glass and drops are tuned to the drone (its chord's scale); the rest stay noise. LEVEL (0: off, the
+  default), DENSITY (how many, the chimes come in gusts of wind), TONE (lower or higher). Through the effects, not
+  into the grains. Its page shows each sound as it rings.
+- **MIX**: the drone's four voices, the music box, the auto pad, the noise, the texture (on ALGORITHM); its page is a
+  mixer, a fader for each with its icon (lit while that part sounds).
 - **MASTER TAPE** (FX), an extra: everything (drone, grains, melody, pad, effects) onto a cassette at the very end;
   its page shows the cassette, turning when it is on, and a little one sits in the top bar. REC LEVEL: how hard it hits the tape (warm saturation, the level stays the same), WOBBLE, AGE, WEAR (dropouts
   and failures). All four at 0 (the default): off, nothing changes.
@@ -178,7 +184,8 @@ USB-MIDI and TRS MIDI IN (type A), any channel.
 | CC 48–51 | DRONE SWELL time, depth, fade in, fade out |
 | CC 14 · 80–83 · 9 | transpose · voice mutes 1–4 · grains level |
 | CC 91–94 · 95–98 | MUSIC BOX instrument, fit, variation, chance · AUTO PAD pad, chance, swell, tone |
-| CC 36–38 | MIX drone, music box, pad |
+| CC 36–38 · 39 | MIX drone, music box, pad · texture |
+| CC 33 · 34–35 | TEXTURE type · density, tone |
 | CC 115–118 | MASTER TAPE rec level, wobble, age, wear |
 | CC 114 · 119 | REC: a tap (play mode / done) · erase the music box (on a rise through 64: a button or a pedal) |
 | CC 120, 123 | all off |

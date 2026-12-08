@@ -303,6 +303,16 @@ int main(int argc, char **argv)
         set(P_TREC, 100); set(P_TWOB, 100); set(P_TAGE, 100); set(P_TWEAR, 100); run(f, 12.0); wav_close(f); report("28 master tape full");
     }
 
+    /* 29: TEXTURE: each type 6 s over ARCTIC SPRING, at its limits (level, density, tone 100) */
+    {
+        snprintf(p, sizeof p, "%s/29_texture.wav", dir); f = wav_open(p);
+        dsp_init(); ny_preset_apply(0); ny.drone = 1; measure = 0; run(NULL, 0.5); measure = 1;
+        for (k = 0; k < 10; k++) { set(P_TXTYPE, k); set(P_TXLVL, 70); set(P_TXDENS, 60); set(P_TXTONE, 50); run(f, 6.0); }
+        report("29 texture, 10 types");
+        for (k = 0; k < 10; k++) { set(P_TXTYPE, k); set(P_TXLVL, 100); set(P_TXDENS, 100); set(P_TXTONE, k & 1 ? 100 : 0); run(f, 3.0); }
+        wav_close(f); report("29 texture at its limits");
+    }
+
     /* 7: fuzz: random parameters every 50 ms for 60 s, PLAY toggled now and then */
     start();
     srand(1);

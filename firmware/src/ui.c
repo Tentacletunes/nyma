@@ -39,6 +39,7 @@
 
 /* ------------------------------------------------------------- pages --- */
 enum { PG_LEVEL, PG_TONE, PG_PITCH, PG_WAVE, PG_SUB, PG_DET, PG_FM, PG_NOISE,   /* HOME: the drone's voice pages, */
+       PG_TEXTURE,                                                             /* the texture, */
        PG_MELODY, PG_PAD,                                                      /* the music box, */
        PG_MIX, PG_MTAPE,                                                       /* the mixer */
        PG_REVERB, PG_DELAY, PG_DRIVE, PG_CHAIN, PG_GRAINS,                     /* FX */
@@ -47,14 +48,14 @@ enum { PG_LEVEL, PG_TONE, PG_PITCH, PG_WAVE, PG_SUB, PG_DET, PG_FM, PG_NOISE,   
        PG_SETUP, PG_AUTO,                                                      /* EDIT */
        PG_REC,                                                                 /* (REC's play mode: on no button) */
        PG_COUNT };
-#define PG_NVOICE PG_MELODY
+#define PG_NVOICE PG_NOISE
 /* the buttons, each its pages: HOME, FX, LFO, ENV, EDIT (each button does what it says) */
 enum { GP_VOICE, GP_FX, GP_LFO, GP_ENV, GP_SETUP, GP_N };
 static const uint8_t GP_FIRST[GP_N + 1] = {0, PG_REVERB, PG_LFO1, PG_SWELL, PG_SETUP, PG_REC};
 /* the section a page belongs to, named on its bottom bar ("MUSIC BOX 9/12"; not when the page's own name says it) */
 static const char *pg_section(uint32_t p)
 {
-    return p < PG_MELODY ? "DRONE" : p < PG_MIX ? "MUSIC BOX" : p < PG_REVERB ? "MIXER" : p < PG_LFO1 ? "FX" :
+    return p == PG_TEXTURE ? "TEXTURE" : p < PG_MELODY ? "DRONE" : p < PG_MIX ? "MUSIC BOX" : p < PG_REVERB ? "MIXER" : p < PG_LFO1 ? "FX" :
            p < PG_SETUP ? "DRONE" : "SETUP";        /* (the LFOs and the swell move the drone) */
 }
 static uint32_t pg_group(uint32_t p)
@@ -79,6 +80,7 @@ static const page_t PAGES[PG_COUNT] = {
     [PG_DET] = {"DETUNE", {P_DET1, P_DET2, P_DET3, P_DET4}, 1, -1},
     [PG_FM] = {"CROSS FM", {P_FM1, P_FM2, P_FM3, P_FM4}, 1, -1},
     [PG_NOISE] = {"NOISE", {P_NTYPE, P_NLVL, P_NTONE, P_NMOT}, 0, -1},
+    [PG_TEXTURE] = {"TEXTURE", {P_TXTYPE, P_TXLVL, P_TXDENS, P_TXTONE}, 0, -1},
     [PG_REVERB] = {"REVERB", {P_RSIZE, P_RTONE, P_RMOD, P_RMIX}, 0, P_RSHIM},
     [PG_DELAY] = {"DELAY", {P_DTIME, P_DFB, P_DMOD, P_DMIX}, 0, -1},
     [PG_DRIVE] = {"DRIVE", {P_XTYPE, P_XDRV, P_XTONE, P_XMIX}, 0, -1},
@@ -89,7 +91,7 @@ static const page_t PAGES[PG_COUNT] = {
     [PG_LFO2] = {"LFO 2", {P_L2RATE, P_L2DEPTH, P_L2WAVE, P_L2DEST}, 0, -1},
     [PG_LFO3] = {"LFO 3", {P_L3RATE, P_L3DEPTH, P_L3WAVE, P_L3DEST}, 0, -1},
     [PG_SWELL] = {"DRONE SWELL", {P_SWTIME, P_SWDEPTH, P_FADEIN, P_FADEOUT}, 0, -1},
-    [PG_MIX] = {"MIX", {P_MDRONE, P_MBOX, P_MPAD, P_NLVL}, 0, -1},
+    [PG_MIX] = {"MIX", {P_MDRONE, P_MBOX, P_MPAD, P_NLVL}, 0, P_TXLVL},   /* (ALGORITHM: the fifth fader, TEXTURE) */
     [PG_MELODY] = {"MUSIC BOX", {P_INSTR, P_FIT, P_VAR, P_MCHANCE}, 0, -1},
     [PG_PAD] = {"AUTO PAD", {P_PAD, P_PSWELL, P_PTONE, P_PCHANCE}, 0, -1},   /* (CHANCE on K4, as on MUSIC BOX) */
     [PG_SETUP] = {"SETUP", {P_MORPH, P_SNAP, P_SYNC, P_CCOUT}, 0, -1},
@@ -181,7 +183,8 @@ static const uint8_t CCMAP[][3] = {      /* first CC, first parameter, how many 
     {20, P_LVL1, 12}, {102, P_WAV1, 4}, {106, P_NTYPE, 4}, {110, P_FM1, 4}, {70, P_XTYPE, 4}, {75, P_DTIME, 4},
     {85, P_RSIZE, 4}, {89, P_ORDER, 1}, {90, P_RSHIM, 1}, {40, P_SUB1, 4}, {44, P_DET1, 4}, {48, P_SWTIME, 4},
     {52, P_L1RATE, 12}, {14, P_TRANS, 1}, {80, P_MUTE1, 4}, {9, P_GLVL, 1},
-    {91, P_INSTR, 4}, {95, P_PAD, 4}, {36, P_MDRONE, 3}, {115, P_TREC, 4}};
+    {91, P_INSTR, 4}, {95, P_PAD, 4}, {36, P_MDRONE, 3}, {115, P_TREC, 4},
+    {33, P_TXTYPE, 1}, {34, P_TXDENS, 2}, {39, P_TXLVL, 1}};
 static int32_t cc_param(uint32_t cc)
 {
     uint32_t i;
@@ -352,7 +355,7 @@ static void param_set(int32_t pi, int32_t v)
 static void show(int32_t pi)                   /* the value full screen for 1.6 s */
 {
     if (ui.page == PG_MIX && !ui.rehearse && !ui.perf &&
-        (pi == P_MDRONE || pi == P_MBOX || pi == P_MPAD || pi == P_NLVL)) {   /* MIX: the mixer stays, its fader moves */
+        (pi == P_MDRONE || pi == P_MBOX || pi == P_MPAD || pi == P_NLVL || pi == P_TXLVL)) {   /* MIX: the mixer stays, its fader moves */
         ui.mix_pi = pi;                            /* (and that channel is lit, its name and value below) */
         ui.mix_ms = fm1_ms + 1600u;
         ui.edit_ms = 0;
@@ -1051,6 +1054,7 @@ static void value_text_v(int32_t pi, int32_t v, char *num, char *unit, uint32_t 
     case FMT_LDEST: put_s(num, brief ? NY_LDEST_BRIEF[v] : NY_LDEST_NAME[v]); break;
     case FMT_INSTR: put_s(num, brief ? ph_instr(v)->brief : ph_instr(v)->name); break;
     case FMT_PAD: put_s(num, !v ? "OFF" : brief ? ph_pad(v - 1)->brief : ph_pad(v - 1)->name); break;
+    case FMT_TXTYPE: put_s(num, NY_TX_NAME[v < 0 ? 0 : v > 9 ? 9 : v]); break;
     case FMT_XTYPE: put_s(num, brief ? NY_XTYPE_BRIEF[v] : NY_XTYPE_NAME[v]); break;
     case FMT_ORDER: {                              /* "DRV > DLY > REV"; brief "4/6" */
         uint32_t k;
@@ -1102,7 +1106,7 @@ static const char *tiny_label(uint32_t pg, uint32_t i)
 {
     static const char *const V[4] = {"V1", "V2", "V3", "V4"};
     static const char *const T[PG_COUNT][4] = {
-        [PG_NOISE] = {"TYPE", "LEVEL", "TONE", "MOTION"}, [PG_REVERB] = {"SIZE", "TONE", "MOD", "MIX"},
+        [PG_NOISE] = {"TYPE", "LEVEL", "TONE", "MOTION"}, [PG_TEXTURE] = {"TYPE", "LEVEL", "DENSITY", "TONE"}, [PG_REVERB] = {"SIZE", "TONE", "MOD", "MIX"},
         [PG_DELAY] = {"TIME", "FDBK", "MOD", "MIX"}, [PG_DRIVE] = {"TYPE", "DRIVE", "TONE", "MIX"},
         [PG_GRAINS] = {"LEVEL", "IN", "OUT", "KEYS"}, [PG_LFO1] = {"RATE", "DEPTH", "WAVE", "TARGET"},
         [PG_LFO2] = {"RATE", "DEPTH", "WAVE", "TARGET"}, [PG_LFO3] = {"RATE", "DEPTH", "WAVE", "TARGET"},
@@ -1576,6 +1580,16 @@ static void mix_icon(uint32_t i, int32_t cx, int32_t iy, uint16_t c, uint32_t a,
         gfx_aline(cx + 2, iy + 7, cx + 2, iy - 14, c, a);
         gfx_aline(cx + 3, iy + 7, cx + 3, iy - 14, c, a);
         break;
+    case 4: {                                /* the texture: three hanging chimes, swaying while it sounds */
+        int32_t sw = live ? (NY_SINE[(t / 4u) & 1023u] * 2) >> 15 : 0;
+        gfx_aline(cx - 12, iy - 12, cx + 12, iy - 12, c, a);
+        for (k = -1; k <= 1; k++) {
+            int32_t x = cx + k * 8 + sw * (k + 2) / 2, len = 18 - (k + 1) * 4;
+            gfx_aline(cx + k * 8, iy - 12, x, iy - 9, c, a / 2u);
+            gfx_fill(x - 1, iy - 9, 3, len, c);
+        }
+        break;
+    }
     default: {                               /* the noise: a scribble, restless while it sounds */
         uint32_t r = 0x2545F491u + (live ? t / 90u : 0u) * 2654435761u;
         int32_t px = cx - 13, py = iy;
@@ -1590,6 +1604,51 @@ static void mix_icon(uint32_t i, int32_t cx, int32_t iy, uint16_t c, uint32_t a,
         break;
     }
     }
+}
+
+/* TEXTURE: its sounds as they happen: each a glint where it sits (left / right, high / low), fading as it rings; the
+ * bed (fire, rain, a record) as embers, streaks, dust */
+static void draw_texture_page(int32_t y0, int32_t y1)
+{
+    int32_t on = ny.p[P_TXLVL] > 0, k, ty = ny.p[P_TXTYPE], top = y0 + 34, bot = y1 - 54;
+    uint32_t t = fm1_ms;
+    gfx_fill(0, y0, 240, y1 - y0, C_BG);
+    text_mid(y0 + 8, &F_WIDE, NY_TX_NAME[ny_clamp(ty, 0, 9)], on ? C_INK : C_DIM);
+    if (!on) {
+        text_mid((top + bot) / 2, &F_LABEL, "LEVEL 0: TURN K2 UP", C_DIM);
+        return;
+    }
+    for (k = 0; k < (int32_t)TX_V; k++) {          /* the voices */
+        const tx_v_t *v = &tx.v[k];
+        int32_t x, y, a, s;
+        if (!v->on)
+            continue;
+        x = 20 + (v->gr - 16384) * 200 / 16384;
+        y = v->note ? bot - ny_clamp(v->note - 48, 0, 60) * (bot - top) / 60 : bot - (int32_t)(v->f % 97) * (bot - top) / 97;
+        a = (v->amp[0] + v->amp[1]) >> 11;       /* (0 .. ~30) */
+        if (v->kind == TK_CREAK || v->kind == TK_CHIRP)
+            a = 12;
+        if (a < 1)
+            continue;
+        s = 1 + (a > 24 ? 4 : a / 6);
+        gfx_fill(x - s / 2, y - s / 2, s, s, a > 6 ? C_ACC : C_DIM);
+        if (a > 10)
+            gfx_ellipse(x, y, s + 4, s + 4, 0, 32, C_ACC, (uint32_t)(a > 20 ? 8 : 4));
+    }
+    if (tx.bed && (ty == 4 || ty == 5 || ty == 6)) {   /* the bed */
+        int32_t n = (tx.bed >> 11) * (10 + ny.p[P_TXDENS]) / 60;
+        for (k = 0; k < n; k++) {
+            uint32_t h = fx_hash((uint32_t)k * 2654435761u + (t / (ty == 4 ? 40u : 120u)) * 977u);
+            int32_t x = 16 + (int32_t)(h % 208u), y = top + (int32_t)((h >> 9) % (uint32_t)(bot - top));
+            if (ty == 4)                              /* rain: streaks */
+                gfx_aline(x, y, x - 2, y + 7, C_DIM, 10u);
+            else if (ty == 5)                         /* fire: embers rising from below */
+                gfx_fill(x, bot - (int32_t)((h >> 9) % (uint32_t)((bot - top) / 2)), 2, 2, (h >> 20) & 1u ? C_ACC : C_DIM);
+            else
+                gfx_pix(x, y, C_DIM, 12u);           /* a record: dust */
+        }
+    }
+    text_mid(y1 - 40, &F_LABEL, !ny.drone ? "PRESS PLAY TO HEAR IT" : "", C_DIM);
 }
 
 /* ---- the MUSIC BOX section's pages: what the music box and the pad are doing (the mood is the drone's) ---- */
@@ -1715,17 +1774,19 @@ static void draw_pad_page(int32_t y0, int32_t y1)
  * the pad a chord, the noise a scribble) and a fader: the line filled up to its level, the cap on it. */
 static void draw_mixer(int32_t y0, int32_t y1)
 {
-    static const int8_t PIDX[4] = {P_MDRONE, P_MBOX, P_MPAD, P_NLVL};
+    static const int8_t PIDX[5] = {P_MDRONE, P_MBOX, P_MPAD, P_NLVL, P_TXLVL};
     uint32_t i;
     int32_t ft = y0 + 58, fb = y1 - 14, k;
-    for (i = 0; i < 4u; i++) {
+    for (i = 0; i < 5u; i++) {                   /* (the fifth, TEXTURE, on ALGORITHM) */
         const ny_param_t *pp = &NY_P[PIDX[i]];
-        int32_t cx = 30 + (int32_t)i * 56, v = ny.p[PIDX[i]], span = pp->max - pp->min;
+        int32_t cx = 24 + (int32_t)i * 48, v = ny.p[PIDX[i]], span = pp->max - pp->min;
         int32_t lv = span ? (v - pp->min) * (fb - ft) / span : 0, yc = fb - lv, iy = y0 + 32;
-        int32_t live = v > pp->min && (i == 0u ? ny.drone : i == 1u ? ph.playing : i == 2u ? ph.pad_env > 0 : ny.drone);
+        int32_t live = v > pp->min && (i == 1u ? ph.playing : i == 2u ? ph.pad_env > 0 : ny.drone);
         uint16_t c = live ? C_INK : C_DIM;
         uint32_t a = live ? 15u : 9u;
         mix_icon(i, cx, iy, c, a, live);
+        if (i == 4u)                             /* (the fifth: on the ALGORITHM knob) */
+            text_at(cx, y1 - 13, "ALGO", C_DIM);
         for (k = 0; k <= 4; k++)                 /* the scale: a tick every quarter */
             gfx_fill(cx - 11, fb - k * (fb - ft) / 4, k == 0 || k == 4 ? 5 : 3, 1, C_RULE);
         gfx_fill(cx - 1, ft, 2, fb - ft + 1, C_RULE);   /* the fader's line */
@@ -1815,7 +1876,9 @@ static void draw_algo_box(int32_t y1)
 {
     const page_t *pg = &PAGES[ui.page];
     char v[24], u[8], t[40];
-    int32_t w, x0 = 4, yb = y1 - 48;              /* (30 px high, 18 px over the bottom bar) */
+    int32_t w, x0 = 4, yb = y1 - 48;
+    if (ui.page == PG_MIX)                         /* (the mixer: its fifth fader is the ALGORITHM's) */
+        return;              /* (30 px high, 18 px over the bottom bar) */
     if (pg->alg >= 0) {
         value_text(pg->alg, v, u, 1);
         put_s(put_s(put_s(put_s(t, NY_P[pg->alg].brief), "  "), v), u[0] == ' ' ? u + 1 : u);
@@ -1870,6 +1933,8 @@ static void draw_mood(int32_t y0, int32_t y1)
         }
     } else if (ui.page == PG_MELODY && !ui.perf) { /* MUSIC BOX: the box and what it plays (the mood is the drone's) */
         draw_box_page(y0, y1);
+    } else if (ui.page == PG_TEXTURE && !ui.perf) {   /* TEXTURE: its sounds as they happen */
+        draw_texture_page(y0, y1);
     } else if (ui.page == PG_PAD && !ui.perf) {    /* AUTO PAD: its voices */
         draw_pad_page(y0, y1);
     } else if (pg_group(ui.page) == GP_FX && !ui.perf) {   /* FX: what each effect does */
@@ -2031,6 +2096,8 @@ static const char *const HELP[P_COUNT] = {
     [P_AKEYS] = "HOW OFTEN IT ADDS A KEY LAYER", [P_ACHORD] = "NOW AND THEN A NEW CHORD",
     [P_PAD] = "PADS PLAYING THE MUSIC BOX'S CHORDS", [P_PTONE] = "DARKER  <  THE PAD  >  BRIGHTER",
     [P_MDRONE] = "HOW LOUD THE DRONE IS", [P_MBOX] = "HOW LOUD THE MUSIC BOX IS", [P_MPAD] = "HOW LOUD THE AUTO PAD IS",
+    [P_TXLVL] = "HOW LOUD THE TEXTURE IS (0: OFF)", [P_TXDENS] = "HOW MANY: RARE  <  >  BUSY",
+    [P_TXTONE] = "LOWER, DARKER  <  >  HIGHER, BRIGHTER", [P_TXTYPE] = "LITTLE SOUNDS AROUND THE DRONE",
     [P_TREC] = "HOW HOT IT GOES ONTO THE TAPE: WARMTH", [P_TWOB] = "THE TAPE'S PITCH WAVERS",
     [P_TAGE] = "AN OLD CASSETTE: DARKER, HISS", [P_TWEAR] = "A WORN TAPE: DROPOUTS, SAGS",
 };
@@ -2040,7 +2107,7 @@ static int32_t explain_pic(int32_t pi)
 {
     switch (pi) {
     case P_FIT: case P_VAR: case P_MCHANCE: case P_PAD: case P_PCHANCE: case P_PSWELL: case P_PTONE:
-    case P_MDRONE: case P_MBOX: case P_MPAD: case P_NLVL:
+    case P_MDRONE: case P_MBOX: case P_MPAD: case P_NLVL: case P_TXLVL:
     case P_RSIZE: case P_RTONE: case P_RMOD: case P_RMIX: case P_RSHIM:
     case P_DTIME: case P_DFB: case P_DMOD: case P_DMIX:
     case P_XTYPE: case P_XDRV: case P_XTONE: case P_XMIX:
@@ -2186,10 +2253,10 @@ static void ex_tone(int32_t y0, int32_t y1, int32_t v)
 /* a MIX level: the four channels as lines, this one lit */
 static void ex_mix(int32_t y0, int32_t pi)
 {
-    static const int8_t PIDX[4] = {P_MDRONE, P_MBOX, P_MPAD, P_NLVL};
+    static const int8_t PIDX[5] = {P_MDRONE, P_MBOX, P_MPAD, P_NLVL, P_TXLVL};
     int32_t k;
-    for (k = 0; k < 4; k++) {
-        int32_t y = y0 + 12 + k * 24, on = PIDX[k] == pi, v = ny.p[PIDX[k]];
+    for (k = 0; k < 5; k++) {
+        int32_t y = y0 + 10 + k * 20, on = PIDX[k] == pi, v = ny.p[PIDX[k]];
         mix_icon((uint32_t)k, 34, y, on ? C_INK : C_DIM, on ? 15u : 7u, 0);
         gfx_fill(60, y, 160, 1, C_RULE);
         gfx_fill(60, y - 1, v * 160 / 100, 3, on ? C_ACC : C_DIM);
@@ -2207,7 +2274,7 @@ static void explain_draw(int32_t pi, int32_t y0, int32_t y1)
     case P_PAD: ex_pad(y0, y1); break;
     case P_PSWELL: ex_swell(y0, y1); break;
     case P_PTONE: ex_tone(y0, y1, ny.p[P_PTONE]); break;
-    case P_MDRONE: case P_MBOX: case P_MPAD: case P_NLVL: ex_mix(y0, pi); break;
+    case P_MDRONE: case P_MBOX: case P_MPAD: case P_NLVL: case P_TXLVL: ex_mix(y0, pi); break;
     case P_RSIZE: case P_RTONE: case P_RMOD: case P_RMIX: case P_RSHIM: fx_draw_reverb(y0 - 6, y1 + 6); break;
     case P_DTIME: case P_DFB: case P_DMOD: case P_DMIX: fx_draw_delay(y0 - 6, y1 + 6); break;
     case P_XTYPE: case P_XDRV: case P_XTONE: case P_XMIX: fx_draw_drive(y0 - 6, y1 + 6); break;
@@ -2239,6 +2306,14 @@ static void explain_text(int32_t pi, char *t)
         put_s(put_u(put_s(t, pi == P_MCHANCE ? "PLAYS ABOUT " : "THE PAD IN ABOUT "), (uint32_t)((p + 5) / 10)),
               pi == P_MCHANCE ? " IN 10 PASSES" : " OF 10 PASSES");
         return;
+    }
+    case P_TXTYPE: {
+        static const char *const D[10] = {"WIND CHIMES, TUNED TO THE DRONE", "SMALL BELLS NOW AND THEN",
+                                          "ICE AND GLASS, CLINKING", "WATER DROPS IN A CAVE", "RAIN, AND A FEW DROPS",
+                                          "A FIRE: A ROAR, CRACKLES, POPS", "A RECORD'S CRACKLE AND HISS",
+                                          "HOLLOW WOODEN CHIMES", "OLD WOOD CREAKING", "LITTLE BIRDS, FAR AWAY"};
+        h = D[ny_clamp(v, 0, 9)];
+        break;
     }
     case P_PSWELL: {
         uint32_t ms = 400u + (uint32_t)(v * v) * 14u / 10u;
