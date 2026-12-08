@@ -12,9 +12,9 @@
   a small bird singing phrases that rise to its note and flutter; wood that sticks and slips 70 .. 340 times a
   second, wandering, for seconds.
 - Its ALGORITHM: OCTAVE, like a sample played slower or faster (the pitch, the rhythm, the rings): -2, -1, 0, +1.
-- The mixer: its level as a fader in the ALGORITHM box (K1-K4 stay the four faders above their columns).
+- The mixer: its level on ALGORITHM (TEXTURE LEVEL in the box; K1-K4 stay the four faders above their columns).
 - ALGORITHM is a level where you are: on LEVEL the drone's, on MUSIC BOX the music box's, on AUTO PAD the pad's
-  (a little fader in the box; turned, the small mixer full screen). The MUSIC BOX and AUTO PAD pages made room.
+  (the box names it: DRONE LEVEL, MUSIC BOX LEVEL, PAD LEVEL; turned, the small mixer full screen). The MUSIC BOX and AUTO PAD pages made room.
 - TEXTURE's page: a scene for each type, moved by what it plays: chimes and bamboo swinging and lit when struck,
   bells ringing, ice glinting, ripples where drops land, rain falling, flames and embers, the record turning with its
   dust coming round to the needle, a beam bending as it creaks, a bird singing.
