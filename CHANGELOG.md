@@ -13,6 +13,10 @@
   second, wandering, for seconds.
 - Its ALGORITHM: OCTAVE, like a sample played slower or faster (the pitch, the rhythm, the rings): -2, -1, 0, +1.
 - The mixer has a fifth fader for it, on ALGORITHM.
+- TEXTURE's page: a scene for each type, moved by what it plays: chimes and bamboo swinging and lit when struck,
+  bells ringing, ice glinting, ripples where drops land, rain falling, flames and embers, the record turning with its
+  dust coming round to the needle, a beam bending as it creaks, a bird singing.
+- NOISE is its own section (not the drone's), with its own picture: grain, a slow wave, wind streams, sparks, blocks.
 - MIDI: CC 33 texture type, 34 density, 35 tone, 39 its level, 79 its octave.
 - User presets keep it. (To make room: when all ten user presets hold long melodies, the longest keep at least 16
   of their notes.)

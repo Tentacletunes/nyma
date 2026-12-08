@@ -236,6 +236,7 @@ static const char *const NY_LDEST_BRIEF[T_COUNT] = {"PIT ALL", "PIT V1", "PIT V2
 
 static const char *const NY_TX_NAME[10] = {"CHIMES", "BELLS", "GLASS", "DROPS", "RAIN", "FIRE", "VINYL", "BAMBOO",
                                            "CREAKS", "CHIRPS"};
+static const char *const NY_TX_BRIEF[10] = {"CHIMES", "BELLS", "GLASS", "DROPS", "RAIN", "FIRE", "VINYL", "BAMB", "CREAKS", "CHIRPS"};
 static const char *const NY_XTYPE_NAME[X_COUNT] = {"SOFT", "HARD", "FOLD", "FUZZ", "CRUSH", "DECIMATE"};
 static const char *const NY_XTYPE_BRIEF[X_COUNT] = {"SOFT", "HARD", "FOLD", "FUZZ", "CRUSH", "DECIM"};
 /* the chain: each order's three effects, first to last */

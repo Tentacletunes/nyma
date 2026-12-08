@@ -45,7 +45,7 @@ of VARIATION, how often CHANCE plays, the reverb's tail, the echoes ...).
 
 | Button | Pages |
 |---|---|
-| **HOME** (held: straight to MUSIC BOX) | the drone: LEVEL · TONE · PITCH · WAVE · SUB · DETUNE · CROSS FM · NOISE · TEXTURE · the music box: MUSIC BOX · AUTO PAD (their own pages: the box and the notes it is playing, the pad's voices; with nothing recorded they say how) · the mixer: MIX (faders) · MASTER TAPE (the cassette) |
+| **HOME** (held: straight to MUSIC BOX) | the drone: LEVEL · TONE · PITCH · WAVE · SUB · DETUNE · CROSS FM · then NOISE and TEXTURE (each its own section and picture) · the music box: MUSIC BOX · AUTO PAD (their own pages: the box and the notes it is playing, the pad's voices; with nothing recorded they say how) · the mixer: MIX (faders) · MASTER TAPE (the cassette) |
 | **FX** | REVERB · DELAY · DRIVE · FX CHAIN · GRAINS (each drawn as what it does: the reverb's tail, the echoes, the wave through the drive, the chain, the grains' shape) |
 | **LFO** | LFO 1 · LFO 2 · LFO 3 (they move the drone, and the effects' mixes; the screen says DRONE) |
 | **ENV** | DRONE SWELL (the drone's swell, fade in, fade out) |

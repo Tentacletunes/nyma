@@ -55,7 +55,7 @@ static const uint8_t GP_FIRST[GP_N + 1] = {0, PG_REVERB, PG_LFO1, PG_SWELL, PG_S
 /* the section a page belongs to, named on its bottom bar ("MUSIC BOX 9/12"; not when the page's own name says it) */
 static const char *pg_section(uint32_t p)
 {
-    return p == PG_TEXTURE ? "TEXTURE" : p < PG_MELODY ? "DRONE" : p < PG_MIX ? "MUSIC BOX" : p < PG_REVERB ? "MIXER" : p < PG_LFO1 ? "FX" :
+    return p == PG_TEXTURE ? "TEXTURE" : p == PG_NOISE ? "NOISE" : p < PG_MELODY ? "DRONE" : p < PG_MIX ? "MUSIC BOX" : p < PG_REVERB ? "MIXER" : p < PG_LFO1 ? "FX" :
            p < PG_SETUP ? "DRONE" : "SETUP";        /* (the LFOs and the swell move the drone) */
 }
 static uint32_t pg_group(uint32_t p)
@@ -1062,7 +1062,7 @@ static void value_text_v(int32_t pi, int32_t v, char *num, char *unit, uint32_t 
     case FMT_LDEST: put_s(num, brief ? NY_LDEST_BRIEF[v] : NY_LDEST_NAME[v]); break;
     case FMT_INSTR: put_s(num, brief ? ph_instr(v)->brief : ph_instr(v)->name); break;
     case FMT_PAD: put_s(num, !v ? "OFF" : brief ? ph_pad(v - 1)->brief : ph_pad(v - 1)->name); break;
-    case FMT_TXTYPE: put_s(num, NY_TX_NAME[v < 0 ? 0 : v > 9 ? 9 : v]); break;
+    case FMT_TXTYPE: put_s(num, (brief ? NY_TX_BRIEF : NY_TX_NAME)[v < 0 ? 0 : v > 9 ? 9 : v]); break;
     case FMT_XTYPE: put_s(num, brief ? NY_XTYPE_BRIEF[v] : NY_XTYPE_NAME[v]); break;
     case FMT_ORDER: {                              /* "DRV > DLY > REV"; brief "4/6" */
         uint32_t k;
@@ -1614,49 +1614,381 @@ static void mix_icon(uint32_t i, int32_t cx, int32_t iy, uint16_t c, uint32_t a,
     }
 }
 
-/* TEXTURE: its sounds as they happen: each a glint where it sits (left / right, high / low), fading as it rings; the
- * bed (fire, rain, a record) as embers, streaks, dust */
+/* TEXTURE: a scene for each type, moved by what it plays (the events it logs, its voices, its bed) */
+static int32_t sx_sin(uint32_t ph) { return NY_SINE[(ph >> 22) & 1023u]; }       /* Q15, ph: a turn in 2^32 */
+static int32_t sx_cos(uint32_t ph) { return NY_SINE[((ph >> 22) + 256u) & 1023u]; }
+static uint32_t tx_ev_age(uint32_t k) { return tx.now - txe.t[k]; }               /* blocks (~0.73 ms) */
+/* how much event k still shows, 0..15, over `life` blocks (0: gone or not there) */
+static uint32_t tx_ev_glow(uint32_t k, uint32_t life)
+{
+    uint32_t age = tx_ev_age(k);
+    if (txe.n < TX_EV && k >= txe.n)
+        return 0;
+    return age < life ? 15u - age * 15u / life : 0u;
+}
+/* a tube hanging from (x, y), length l, its foot moved dx (the swing); lit 0..15 */
+static void sx_tube(int32_t x, int32_t y, int32_t l, int32_t dx, int32_t w, uint32_t lit, int32_t nodes)
+{
+    int32_t k;
+    uint16_t c = lit > 2u ? C_ACC : C_DIM;
+    uint32_t a = lit > 2u ? 6u + lit * 9u / 15u : 7u;
+    gfx_aline(x, y - 10, x + dx / 4, y, C_RULE, 10u);                 /* its string */
+    gfx_aline(x - w + dx / 4, y, x - w + dx, y + l, c, a);
+    gfx_aline(x + w + dx / 4, y, x + w + dx, y + l, c, a);
+    gfx_aline(x - w + dx / 4, y, x + w + dx / 4, y, c, a);
+    gfx_aline(x - w + dx, y + l, x + w + dx, y + l, c, a);
+    for (k = 1; k < nodes; k++) {                                     /* (bamboo: its nodes) */
+        int32_t yy = y + l * k / nodes, xx = x + dx / 4 + (dx - dx / 4) * k / nodes;
+        gfx_aline(xx - w, yy, xx + w, yy, c, a / 2u + 2u);
+    }
+}
+
 static void draw_texture_page(int32_t y0, int32_t y1)
 {
-    int32_t on = ny.p[P_TXLVL] > 0, k, ty = ny.p[P_TXTYPE], top = y0 + 34, bot = y1 - 54;
-    uint32_t t = fm1_ms;
+    int32_t on = ny.p[P_TXLVL] > 0, ty = ny_clamp(ny.p[P_TXTYPE], 0, 9), top = y0 + 34, bot = y1 - 52;   /* (over the ALGORITHM box) */
+    int32_t k, mid = (top + bot) / 2;
+    uint32_t t = fm1_ms, e, i;
     gfx_fill(0, y0, 240, y1 - y0, C_BG);
-    text_mid(y0 + 8, &F_WIDE, NY_TX_NAME[ny_clamp(ty, 0, 9)], on ? C_INK : C_DIM);
+    text_mid(y0 + 8, &F_WIDE, NY_TX_NAME[ty], on ? C_INK : C_DIM);
+    if (!on) {
+        text_mid(mid, &F_LABEL, "LEVEL 0: TURN K2 UP", C_DIM);
+        return;
+    }
+    switch (ty) {
+    case 0: case 7: {                            /* CHIMES / BAMBOO: tubes on a bar, swung by the wind, lit when hit */
+        int32_t nt = ty ? 5 : 6, gap = ty ? 34 : 28, x0 = 120 - gap * (nt - 1) / 2, bar = top + 10;
+        uint32_t lit[6] = {0};
+        int32_t kick[6] = {0};
+        for (e = 0; e < TX_EV; e++) {
+            uint32_t g = tx_ev_glow(e, ty ? 1400u : 2600u);
+            int32_t j = txe.x[e] * nt / 256;
+            if (g > lit[j])
+                lit[j] = g;
+            if (g)
+                kick[j] += (int32_t)g * (txe.a[e] + 40) / 60;
+        }
+        gfx_fill(x0 - 18, bar - 10, gap * (nt - 1) + 36, 2, C_DIM);
+        for (k = 0; k < nt; k++) {
+            int32_t l = ty ? 58 - (k * 13 % 24) : 70 - k * 8, w = ty ? 6 : 3;
+            int32_t sw = (sx_sin((uint32_t)(t * (2100u + (uint32_t)k * 170u)) * 1000u) * (2 + (tx.gust >> 12))) >> 15;
+            int32_t dx = sw + ((kick[k] * sx_sin((uint32_t)t * 9000000u)) >> 15) / 4;
+            sx_tube(x0 + k * gap, bar, l, dx, w, lit[k], ty ? 3 : 0);
+            if (lit[k] > 8u)                     /* (it rings: a faint halo, widening) */
+                gfx_ellipse(x0 + k * gap + dx / 2, bar + l / 2, w + 4 + (int32_t)(16u - lit[k]),
+                            l / 2 + 2 + (int32_t)(16u - lit[k]) / 2, 0, 32, C_ACC, (lit[k] - 8u) / 2u);
+        }
+        if (!ty) {                               /* the clapper and its sail */
+            int32_t cx = 120 + ((sx_sin((uint32_t)t * 1700000u) * (4 + (tx.gust >> 11))) >> 15);
+            gfx_aline(120, bar - 8, cx, bar + 40, C_RULE, 10u);
+            gfx_ellipse(cx, bar + 40, 5, 5, 0, 32, C_DIM, 10u);
+            gfx_aline(cx, bar + 45, cx + (cx - 120), bar + 70, C_RULE, 9u);
+            gfx_fill(cx + (cx - 120) - 4, bar + 70, 8, 6, C_RULE);
+        }
+        break;
+    }
+    case 1: {                                    /* BELLS: three bells that swing and ring */
+        static const int32_t BX[3] = {64, 120, 176};
+        uint32_t lit[3] = {0};
+        for (e = 0; e < TX_EV; e++) {
+            uint32_t g = tx_ev_glow(e, 3000u);
+            int32_t j = txe.x[e] * 3 / 256;
+            if (g > lit[j])
+                lit[j] = g;
+        }
+        gfx_fill(24, top + 2, 192, 2, C_DIM);
+        for (k = 0; k < 3; k++) {
+            int32_t sw = (sx_sin((uint32_t)t * 3000000u + (uint32_t)k * 900000000u) * (int32_t)lit[k]) >> 15;
+            int32_t cx = BX[k] + sw / 2, cy = top + 32, r = 18 - k * 2;
+            uint16_t c = lit[k] > 2u ? C_ACC : C_DIM;
+            uint32_t a = lit[k] > 2u ? 7u + lit[k] / 2u : 7u;
+            gfx_aline(BX[k], top + 4, cx, cy - r, C_RULE, 10u);
+            gfx_ellipse(cx, cy, r, r, 0, 16, c, a);                          /* its dome */
+            gfx_aline(cx - r, cy, cx - r - 5 - sw / 3, cy + 18, c, a);       /* its flare */
+            gfx_aline(cx + r, cy, cx + r + 5 - sw / 3, cy + 18, c, a);
+            gfx_ellipse(cx - sw / 3, cy + 18, r + 5, 3, 0, 32, c, a);        /* its lip */
+            gfx_ellipse(cx - sw, cy + 24, 3, 3, 0, 32, c, a);                /* the clapper */
+            for (i = 1; i <= 2 && lit[k] > 5u; i++)                          /* its sound, spreading */
+                gfx_ellipse(cx, cy + 8, r + (int32_t)(16u - lit[k]) * 2 + 8 * (int32_t)i, r / 2 + (int32_t)(16u - lit[k]) + 5 * (int32_t)i,
+                            0, 32, C_ACC, (lit[k] - 4u) / (2u * i));
+        }
+        break;
+    }
+    case 2: {                                    /* GLASS: ice crystals drifting; each clink a star */
+        for (k = 0; k < 22; k++) {
+            uint32_t h = fx_hash((uint32_t)k * 2654435761u);
+            int32_t x = 12 + (int32_t)(h % 216u) + ((sx_sin((uint32_t)t * 400000u + h) * 6) >> 15);
+            int32_t y = top + (int32_t)(((h >> 9) + t / 90u) % (uint32_t)(bot - top)), s = 2 + (int32_t)(h >> 28) % 3;
+            gfx_aline(x - s, y, x + s, y, C_DIM, 5u);
+            gfx_aline(x - s / 2, y - s, x + s / 2, y + s, C_DIM, 5u);
+            gfx_aline(x + s / 2, y - s, x - s / 2, y + s, C_DIM, 5u);
+        }
+        for (e = 0; e < TX_EV; e++) {
+            uint32_t g = tx_ev_glow(e, 1400u);
+            int32_t x = 20 + txe.x[e] * 200 / 256, y = bot - 10 - (ny_clamp(txe.y[e] - 150, 0, 100) * (bot - top - 30)) / 100;
+            int32_t s = (int32_t)g * (6 + txe.a[e] / 24) / 15 + 2;
+            if (!g)
+                continue;
+            gfx_aline(x - s, y, x + s, y, C_ACC, g);
+            gfx_aline(x, y - s, x, y + s, C_ACC, g);
+            gfx_aline(x - s / 2, y - s / 2, x + s / 2, y + s / 2, C_INK, g / 2u);
+            gfx_aline(x + s / 2, y - s / 2, x - s / 2, y + s / 2, C_INK, g / 2u);
+        }
+        break;
+    }
+    case 3: case 4: {                            /* DROPS / RAIN: water, ripples where they land (rain: falling too) */
+        int32_t sea = ty == 3 ? bot - 12 : bot - 6;
+        for (k = 0; k < 24; k++) {               /* the water's surface */
+            int32_t xa = k * 10, xb = xa + 10;
+            int32_t ya = sea + ((sx_sin((uint32_t)(xa * 30000000 + (int32_t)t * 900000)) * 2) >> 15);
+            int32_t yb = sea + ((sx_sin((uint32_t)(xb * 30000000 + (int32_t)t * 900000)) * 2) >> 15);
+            gfx_aline(xa, ya, xb, yb, C_DIM, 9u);
+        }
+        if (ty == 4) {                           /* the rain falling */
+            int32_t nr = (10 + ny.p[P_TXDENS]) * (tx.bed >> 10) / 32;
+            for (k = 0; k < nr; k++) {
+                uint32_t h = fx_hash((uint32_t)k * 2654435761u), sp = 3u + (h >> 29);
+                int32_t x = (int32_t)(h % 250u) - 5, y = top - 10 + (int32_t)(((h >> 7) + t / sp) % (uint32_t)(sea - top + 10));
+                gfx_aline(x, y, x - 2, y + 9, k & 3 ? C_DIM : C_INK, k & 3 ? 6u : 9u);
+            }
+        } else {                                 /* drips forming above */
+            for (k = 0; k < 3; k++) {
+                uint32_t h = fx_hash((uint32_t)k * 977u + (t / 2400u) * 31u), ph = (t + (uint32_t)k * 800u) % 2400u;
+                int32_t x = 50 + k * 70 + (int32_t)(h % 20u), y = top + (int32_t)(ph < 1900u ? ph / 300u : (ph - 1900u) * (uint32_t)(sea - top) / 500u);
+                gfx_ellipse(x, y, 2, 3, 0, 32, C_DIM, 10u);
+            }
+        }
+        for (e = 0; e < TX_EV; e++) {
+            uint32_t life = ty == 3 ? 2200u : 900u, g = tx_ev_glow(e, life), age = tx_ev_age(e);
+            int32_t x = 12 + txe.x[e] * 216 / 256, r = 3 + (int32_t)(age * (ty == 3 ? 40u : 18u) / life);
+            if (!g)
+                continue;
+            if (ty == 4)
+                x = 6 + (int32_t)(fx_hash(txe.t[e]) % 228u);
+            gfx_ellipse(x, sea, r, r / 4 + 1, 0, 32, C_ACC, g);              /* the ripples */
+            if (ty == 3 && r > 12)
+                gfx_ellipse(x, sea, r - 10, (r - 10) / 4 + 1, 0, 32, C_ACC, g / 2u);
+            if (ty == 3 && age < 260u) {         /* the splash */
+                int32_t hgt = (int32_t)(260u - age) / 14;
+                gfx_aline(x, sea - 1, x - 3, sea - hgt, C_INK, 10u);
+                gfx_aline(x, sea - 1, x + 3, sea - hgt, C_INK, 10u);
+                gfx_fill(x - 1, sea - hgt - 4, 2, 2, C_INK);
+            }
+        }
+        break;
+    }
+    case 5: {                                    /* FIRE: flames that lap and swell, embers flying from its crackles */
+        int32_t base = bot - 6, hgt = 20 + (tx.flick >> 11) + ((tx.lap < 0 ? -tx.lap : tx.lap) >> 5);
+        gfx_line(70, base + 8, 170, base - 2, 4, C_RULE);                   /* the logs */
+        gfx_line(70, base - 2, 170, base + 8, 4, C_RULE);
+        for (k = 0; k < 7; k++) {                /* the tongues: an outer one (amber), an inner (light) */
+            int32_t cx = 84 + k * 12, j, h = hgt * (k == 3 ? 10 : 14 - (k > 3 ? k - 3 : 3 - k) * 2) / 10;
+            for (j = 0; j < 2; j++) {
+                int32_t hh = j ? h * 6 / 10 : h, w = j ? 4 : 8, px = cx - w, py = base, s;
+                for (s = 1; s <= 6; s++) {
+                    int32_t yy = base - hh * s / 6, ww = w * (6 - s) / 5;
+                    int32_t wob = (sx_sin((uint32_t)t * (5000000u + (uint32_t)k * 700000u) - (uint32_t)s * 600000000u) * (s * 2)) >> 15;
+                    gfx_aline(px, py, cx - ww + wob, yy, j ? C_INK : C_ACC, j ? 8u : 12u);
+                    px = cx - ww + wob;
+                    py = yy;
+                }
+                px = cx + w;
+                py = base;
+                for (s = 1; s <= 6; s++) {
+                    int32_t yy = base - hh * s / 6, ww = w * (6 - s) / 5;
+                    int32_t wob = (sx_sin((uint32_t)t * (5000000u + (uint32_t)k * 700000u) - (uint32_t)s * 600000000u) * (s * 2)) >> 15;
+                    gfx_aline(px, py, cx + ww + wob, yy, j ? C_INK : C_ACC, j ? 8u : 12u);
+                    px = cx + ww + wob;
+                    py = yy;
+                }
+            }
+        }
+        for (e = 0; e < TX_EV; e++) {            /* embers */
+            uint32_t g = tx_ev_glow(e, 2600u), age = tx_ev_age(e);
+            int32_t x = 90 + txe.x[e] * 60 / 256 + ((sx_sin((uint32_t)age * 4000000u + txe.t[e] * 77u) * 10) >> 15) + (int32_t)(txe.y[e] - 128) / 4;
+            int32_t y = base - 20 - (int32_t)age / 20;
+            if (g && y > top)
+                gfx_fill(x, y, 2, 2, g > 8u ? C_INK : C_ACC);
+        }
+        break;
+    }
+    case 6: {                                    /* VINYL: the record turning, its dust coming round to the needle */
+        int32_t cx = 110, cy = mid, r;
+        uint32_t ang = tx.rot;
+        gfx_ellipse(cx, cy, 42, 42, 0, 32, C_DIM, 12u);
+        for (r = 38; r > 14; r -= 4)
+            gfx_ellipse(cx, cy, r, r, 0, 32, C_RULE, 9u);
+        gfx_ellipse(cx, cy, 12, 12, 0, 32, C_ACC, 11u);                    /* the label, its mark turning */
+        gfx_aline(cx, cy, cx + ((sx_cos(-ang) * 11) >> 15), cy - ((sx_sin(-ang) * 11) >> 15), C_ACC, 12u);
+        gfx_fill(cx - 1, cy - 1, 3, 3, C_INK);
+        for (k = 0; k < 2; k++) {                /* the sheen */
+            uint32_t a2 = 0x30000000u + (uint32_t)k * 0x80000000u;
+            gfx_aline(cx + ((sx_cos(a2) * 16) >> 15), cy - ((sx_sin(a2) * 16) >> 15), cx + ((sx_cos(a2) * 40) >> 15), cy - ((sx_sin(a2) * 40) >> 15), C_INK, 3u);
+        }
+        for (i = 0; i < tx.dn; i++) {            /* the dust: where on the turn, the needle at the right */
+            uint32_t d = tx.dpos[i] - ang, h = fx_hash(i * 2654435761u + tx.dpos[i]);
+            int32_t rr = 17 + (int32_t)(h % 22u), x = cx + ((sx_cos(d) * rr) >> 15), y = cy - ((sx_sin(d) * rr) >> 15);
+            int32_t near = d < 0x08000000u || d > 0xF8000000u, s = tx.damp[i] > 6000 ? 2 : 1;
+            gfx_fill(x, y, near ? s + 2 : s, near ? s + 2 : s, near ? C_ACC : C_INK);
+        }
+        gfx_line(196, top + 2, 196, top + 14, 5, C_DIM);                    /* the tonearm */
+        gfx_line(196, top + 14, cx + 32, cy - 4, 2, C_DIM);
+        gfx_fill(cx + 28, cy - 7, 8, 6, C_INK);
+        for (e = 0; e < TX_EV; e++) {            /* each tick: a spark at the needle */
+            uint32_t g = tx_ev_glow(e, 260u);
+            if (g)
+                gfx_ellipse(cx + 32, cy - 2, 3 + (int32_t)(15u - g), 3 + (int32_t)(15u - g), 0, 32, C_ACC, g);
+        }
+        break;
+    }
+    case 8: {                                    /* CREAKS: a beam under strain, bending as it creaks */
+        int32_t s = 0, j, jit = 0;
+        for (i = 0; i < TX_V; i++) {
+            const tx_v_t *v = &tx.v[i];
+            if (v->on && v->kind == TK_CREAK) {
+                int32_t ph2 = v->age * 512 / (v->life ? v->life : 1);
+                s += (NY_SINE[(uint32_t)ny_clamp(ph2, 0, 511)] * (v->amp[0] >> 8)) >> 15;
+                jit = 1;
+            }
+        }
+        s = ny_clamp(s / 6, 0, 20);
+        gfx_fill(8, top + 4, 10, bot - top - 8, C_RULE);                    /* the posts */
+        gfx_fill(222, top + 4, 10, bot - top - 8, C_RULE);
+        for (j = 0; j < 4; j++) {                /* the beam's edges and its grain, sagging by s */
+            int32_t px = 18, py = mid - 12 + j * 8, xx;
+            for (xx = 30; xx <= 222; xx += 12) {
+                int32_t u = (xx - 18) * (222 - xx) / 2600, yy = mid - 12 + j * 8 + s * u / 4;
+                if (jit)
+                    yy += (int32_t)(fx_hash((uint32_t)xx * 31u + t / 40u) % 3u) - 1;
+                gfx_aline(px, py, xx, yy, j == 0 || j == 3 ? C_ACC : C_DIM, j == 0 || j == 3 ? 12u : 5u);
+                px = xx;
+                py = yy;
+            }
+        }
+        for (e = 0; e < TX_EV; e++) {            /* dust shaken loose */
+            uint32_t g = tx_ev_glow(e, 3000u), age = tx_ev_age(e);
+            for (k = 0; k < 6 && g; k++) {
+                int32_t x = 40 + (int32_t)(fx_hash(txe.t[e] + (uint32_t)k) % 160u), y = mid + 16 + s + (int32_t)(age / 30u) + k * 3;
+                if (y < bot)
+                    gfx_pix(x, y, C_DIM, g);
+            }
+        }
+        break;
+    }
+    default: {                                   /* CHIRPS: a little bird on a branch, its song in the air */
+        int32_t bx = 104, by = mid + 2, sing = 0, bob;
+        for (i = 0; i < TX_V; i++)
+            if (tx.v[i].on && tx.v[i].kind == TK_CHIRP)
+                sing = 1;
+        bob = sing ? ((sx_sin((uint32_t)t * 30000000u) * 2) >> 15) : 0;
+        gfx_line(0, by + 22, 200, by + 6, 3, C_RULE);                        /* the branch, a twig, leaves */
+        gfx_aline(150, by + 10, 186, by - 14, C_RULE, 12u);
+        gfx_ellipse(190, by - 16, 7, 3, 0, 32, C_DIM, 8u);
+        gfx_ellipse(40, by + 26, 8, 3, 0, 32, C_DIM, 8u);
+        gfx_ellipse(bx, by + bob, 15, 10, 0, 32, C_INK, 12u);               /* the bird: body, head, eye, tail, legs */
+        gfx_ellipse(bx + 14, by - 10 + bob, 7, 7, 0, 32, C_INK, 12u);
+        gfx_fill(bx + 16, by - 12 + bob, 2, 2, C_ACC);
+        gfx_aline(bx - 14, by + bob, bx - 28, by - 6 + bob, C_INK, 11u);
+        gfx_aline(bx - 14, by + 3 + bob, bx - 28, by + 1 + bob, C_INK, 11u);
+        gfx_aline(bx - 2, by + 10, bx - 4, by + 17, C_DIM, 10u);
+        gfx_aline(bx + 4, by + 10, bx + 4, by + 16, C_DIM, 10u);
+        gfx_aline(bx + 21, by - 11 + bob, bx + 29, by - (sing ? 15 : 10) + bob, C_ACC, 13u);   /* the beak, open when singing */
+        gfx_aline(bx + 21, by - 9 + bob, bx + 29, by - (sing ? 5 : 9) + bob, C_ACC, 13u);
+        gfx_ellipse(bx - 2, by + 1 + bob, 8, 4, 16, 32, C_DIM, 8u);          /* (a wing) */
+        for (e = 0; e < TX_EV; e++) {            /* each phrase: a little wave, floating up and away */
+            uint32_t g = tx_ev_glow(e, 2400u), age = tx_ev_age(e);
+            int32_t x = bx + 34 + (int32_t)age / 30, y = by - 16 - (int32_t)age / 40, j, px = x, py = y;
+            for (j = 1; j <= 5 && g; j++) {
+                int32_t xx = x + j * 4, yy = y - j * 2 + ((j & 1) ? -3 : 3);
+                gfx_aline(px, py, xx, yy, C_ACC, g);
+                px = xx;
+                py = yy;
+            }
+        }
+        break;
+    }
+    }
+    if (!ny.drone)                               /* (right of the ALGORITHM box) */
+        gfx_text(232 - gfx_text_w(&F_LABEL, "PRESS PLAY"), y1 - 36, &F_LABEL, "PRESS PLAY", C_DIM);
+}
+
+/* NOISE: its own picture, alive with what it plays: grain for WHITE / PINK, a slow wave for BROWN, streams for WIND,
+ * sparks for CRACKLE, blocks for DIGITAL; TONE: how high it reaches, MOTION: it wanders */
+static void draw_noise_page(int32_t y0, int32_t y1)
+{
+    int32_t on = ny.p[P_NLVL] > 0, nt = ny_clamp(ny.p[P_NTYPE], 0, N_COUNT - 1), top = y0 + 36, bot = y1 - 8, k;
+    int32_t lev = ny_clamp(st.nlev >> 6, 0, 15), reach = (bot - top) * (24 + ny.p[P_NTONE]) / 151, m = st.mot_b;
+    uint32_t t = fm1_ms, fr = t / 40u;
+    gfx_fill(0, y0, 240, y1 - y0, C_BG);
+    text_mid(y0 + 8, &F_WIDE, NY_NOISE_NAME[nt], on ? C_INK : C_DIM);
     if (!on) {
         text_mid((top + bot) / 2, &F_LABEL, "LEVEL 0: TURN K2 UP", C_DIM);
         return;
     }
-    for (k = 0; k < (int32_t)TX_V; k++) {          /* the voices */
-        const tx_v_t *v = &tx.v[k];
-        int32_t x, y, a, s;
-        if (!v->on)
-            continue;
-        x = 20 + (v->gr - 16384) * 200 / 16384;
-        y = v->note ? bot - ny_clamp(v->note - 48, 0, 60) * (bot - top) / 60 : bot - (int32_t)(v->f % 97) * (bot - top) / 97;
-        a = (v->amp[0] + v->amp[1]) >> 11;       /* (0 .. ~30) */
-        if (v->kind == TK_CREAK || v->kind == TK_CHIRP)
-            a = 12;
-        if (a < 1)
-            continue;
-        s = 1 + (a > 24 ? 4 : a / 6);
-        gfx_fill(x - s / 2, y - s / 2, s, s, a > 6 ? C_ACC : C_DIM);
-        if (a > 10)
-            gfx_ellipse(x, y, s + 4, s + 4, 0, 32, C_ACC, (uint32_t)(a > 20 ? 8 : 4));
-    }
-    if (tx.bed && (ty == 4 || ty == 5 || ty == 6)) {   /* the bed */
-        int32_t n = (tx.bed >> 11) * (10 + ny.p[P_TXDENS]) / 60;
-        for (k = 0; k < n; k++) {
-            uint32_t h = fx_hash((uint32_t)k * 2654435761u + (t / (ty == 4 ? 40u : 120u)) * 977u);
-            int32_t x = 16 + (int32_t)(h % 208u), y = top + (int32_t)((h >> 9) % (uint32_t)(bot - top));
-            if (ty == 4)                              /* rain: streaks */
-                gfx_aline(x, y, x - 2, y + 7, C_DIM, 10u);
-            else if (ty == 5)                         /* fire: embers rising from below */
-                gfx_fill(x, bot - (int32_t)((h >> 9) % (uint32_t)((bot - top) / 2)), 2, 2, (h >> 20) & 1u ? C_ACC : C_DIM);
-            else
-                gfx_pix(x, y, C_DIM, 12u);           /* a record: dust */
+    if (lev < 2)
+        lev = 2;                                 /* (stopped: a faint picture) */
+    switch (nt) {
+    case N_WHITE: case N_PINK:                   /* grain: everywhere (white), more of it low (pink) */
+        for (k = 0; k < 40 + lev * 18; k++) {
+            uint32_t h = fx_hash((uint32_t)k * 2654435761u + fr * 7919u);
+            int32_t x = (int32_t)(h % 240u), d = (int32_t)((h >> 8) % (uint32_t)reach);
+            if (nt == N_PINK)
+                d = d * (int32_t)((h >> 20) % (uint32_t)reach) / reach;
+            gfx_pix(x, bot - d, (h >> 30) ? C_INK : C_ACC, (uint32_t)(4 + lev / 2));
         }
+        break;
+    case N_BROWN: {                              /* a slow, heavy wave */
+        int32_t j;
+        for (j = 0; j < 3; j++) {
+            int32_t px = 0, py = bot - reach / 2, x;
+            for (x = 0; x <= 240; x += 8) {
+                int32_t y = bot - reach / 2 + ((sx_sin((uint32_t)x * 9000000u + t * (300000u + (uint32_t)j * 90000u) + (uint32_t)j * 1400000000u) * (reach / 3)) >> 15)
+                           + ((sx_sin((uint32_t)x * 23000000u - t * 500000u) * (reach / 8)) >> 15);
+                if (x)
+                    gfx_aline(px, py, x, y, j ? C_DIM : C_ACC, (uint32_t)(4 + lev / 2 + (j ? 0 : 3)));
+                px = x;
+                py = y;
+            }
+        }
+        break;
     }
-    text_mid(y1 - 40, &F_LABEL, !ny.drone ? "PRESS PLAY TO HEAR IT" : "", C_DIM);
+    case N_WIND: {                               /* streams, gusting with MOTION */
+        int32_t j, spd = 900000 + ((m + 32768) >> 4) * 40;
+        for (j = 0; j < 9; j++) {
+            int32_t yb = bot - reach * (j + 1) / 10, px = 0, py = yb, x;
+            for (x = 0; x <= 240; x += 8) {
+                int32_t y = yb + ((sx_sin((uint32_t)x * 16000000u - t * (uint32_t)spd + (uint32_t)j * 700000000u) * (4 + ny.p[P_NMOT] / 12)) >> 15);
+                if (x && ((x / 8 + (int32_t)(t / 60u) + j * 5) % 14 < 9))
+                    gfx_aline(px, py, x, y, j & 1 ? C_DIM : C_ACC, (uint32_t)(3 + lev / 2));
+                px = x;
+                py = y;
+            }
+        }
+        break;
+    }
+    case N_CRACKLE:                              /* sparks, here and gone */
+        for (k = 0; k < 6 + lev; k++) {
+            uint32_t h = fx_hash((uint32_t)k * 2654435761u + (t / 70u) * 7919u);
+            int32_t x = 10 + (int32_t)(h % 220u), y = bot - (int32_t)((h >> 8) % (uint32_t)reach), s = 1 + (int32_t)(h >> 29);
+            gfx_aline(x - s, y, x + s, y, C_ACC, 12u);
+            gfx_aline(x, y - s, x, y + s, C_ACC, 12u);
+            gfx_pix(x, y, C_INK, 15u);
+        }
+        break;
+    default: {                                   /* DIGITAL: a register's bits as blocks; TONE: how fast they change */
+        int32_t sz = 12, x, y;
+        uint32_t step = 400u / (uint32_t)(1 + ny.p[P_NTONE] / 8);
+        for (y = bot - sz; y > bot - reach - sz; y -= sz + 2)
+            for (x = 6; x < 234 - sz; x += sz + 2) {
+                uint32_t h = fx_hash((uint32_t)(x * 131 + y * 7) + (t / (step + 1u)) * 2654435761u);
+                if ((h & 15u) < (uint32_t)(3 + lev / 3))
+                    gfx_fill(x, y, sz, sz, (h >> 8) & 1u ? C_ACC : C_RULE);
+            }
+        break;
+    }
+    }
+    gfx_fill(0, bot, 240, 1, C_RULE);
+    if (!ny.drone)
+        text_mid(y1 - 22, &F_LABEL, "PRESS PLAY TO HEAR IT", C_DIM);
 }
 
 /* ---- the MUSIC BOX section's pages: what the music box and the pad are doing (the mood is the drone's) ---- */
@@ -1943,6 +2275,8 @@ static void draw_mood(int32_t y0, int32_t y1)
         draw_box_page(y0, y1);
     } else if (ui.page == PG_TEXTURE && !ui.perf) {   /* TEXTURE: its sounds as they happen */
         draw_texture_page(y0, y1);
+    } else if (ui.page == PG_NOISE && !ui.perf) {  /* NOISE: its own picture (it is not the drone's) */
+        draw_noise_page(y0, y1);
     } else if (ui.page == PG_PAD && !ui.perf) {    /* AUTO PAD: its voices */
         draw_pad_page(y0, y1);
     } else if (pg_group(ui.page) == GP_FX && !ui.perf) {   /* FX: what each effect does */

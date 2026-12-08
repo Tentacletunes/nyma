@@ -49,6 +49,7 @@ static struct {
     uint32_t nph, lfsr;          /* DIGITAL: the register's clock and the register */
     int32_t nlp, nbp, nf_cur;    /* the noise's filter */
     int32_t ng;                  /* noise level at the end of the last block, Q15 */
+    int32_t nlev;                /* (the screen: how loud the noise was, the last block) */
     uint32_t mot_ph;             /* MOTION: a slow random wander, smoothed twice */
     int32_t mot_tgt, mot_a, mot_b;
     int32_t swell;               /* SWELL: 0 closed .. 32767 open (rises while PLAY is on) */
@@ -457,6 +458,7 @@ static void dsp_render(int32_t *out, uint32_t n)        /* n == NY_BLOCK; out: L
     }
 
     /* ---- the noise, the mix, PLAY, the soft clip, MASTER ---- */
+    st.nlev = 0;
     for (i = 0; i < n; i++) {
         uint32_t r = ny_rand();
         int32_t nz = (int32_t)r >> 16, L, R, x, g, a, hp, j;
@@ -503,6 +505,7 @@ static void dsp_render(int32_t *out, uint32_t n)        /* n == NY_BLOCK; out: L
             }
             g = ng0 + (((ng1 - ng0) * (int32_t)i) >> 5);
             nz = ((nz >> 1) * (g >> 1)) >> 13;   /* (g <= 98301: the product stays below 2^31) */
+            st.nlev += (nz < 0 ? -nz : nz) >> 5;
         } else {
             nz = 0;
         }

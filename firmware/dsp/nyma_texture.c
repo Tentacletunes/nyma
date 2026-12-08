@@ -38,6 +38,9 @@ static struct {
     uint32_t gust_next;
     uint32_t burst_left, burst_next;             /* a gust's run of hits */
     int32_t bird;                                /* CHIRPS: the run's note (0: a new bird) */
+    tx_v_t *evv;                                 /* (the screen: the voice an event took, its loudness, the bed's last) */
+    int32_t evl;
+    uint32_t evb;
     int32_t bed;                                 /* the steady bed's level (follows PLAY), Q15 */
     int32_t roar_lp, roar_lp2, roar_lp3, flick, flick_t;   /* FIRE: the roar, its slow flicker */
     int32_t lap, henv;                           /* FIRE: the flames' lapping, the hiss's gusts */
@@ -54,6 +57,18 @@ static struct {
 } tx;
 static int32_t ny_tx_l[NY_BLOCK], ny_tx_r[NY_BLOCK], ny_tx_m[NY_BLOCK];
 static struct { uint32_t fn, fp, fany; int32_t pl, pr, xl, xr; } txr;   /* (OCTAVE: the resampling) */
+/* for the screen: what happened lately (where L .. R, how high, how loud: 0 .. 255; when, in tx.now) */
+#define TX_EV 16u
+static struct { uint32_t n, t[TX_EV]; uint8_t x[TX_EV], y[TX_EV], a[TX_EV]; } txe;
+static void tx_event(int32_t x, int32_t y, int32_t a)
+{
+    uint32_t k = txe.n & (TX_EV - 1u);
+    txe.t[k] = tx.now;
+    txe.x[k] = (uint8_t)ny_clamp(x, 0, 255);
+    txe.y[k] = (uint8_t)ny_clamp(y, 0, 255);
+    txe.a[k] = (uint8_t)ny_clamp(a, 0, 255);
+    txe.n++;
+}
 
 static uint32_t tx_rand(void)
 {
@@ -119,6 +134,7 @@ static tx_v_t *tx_modal(int32_t note, const int16_t *ratio, const int16_t *ampk,
         v->amp[k] = ny_clamp((ampk[k] * loud >> 15) * (k ? br : 70) / 70, 0, 32767);
         v->dec[k] = tx_dec(ms[k] * (int32_t)(80 + tx_rnd(41u)) / 100);
     }
+    tx.evv = v;
     return v;
 }
 
@@ -139,10 +155,11 @@ static void tx_tick(int32_t f_hz, int32_t loud)  /* VINYL: one impulse into a wi
     tx_burst(f_hz, 1, 2, ny_clamp(loud, 0, 32767))->note = 1;
 }
 
-static void tx_trigger(uint32_t type, int32_t g)  /* one event of the type (g: the wind, Q15) */
+static void tx_trigger1(uint32_t type, int32_t g)   /* one event of the type (g: the wind, Q15) */
 {
     int32_t loud = 12000 + (int32_t)tx_rnd(14000u);
     loud = loud * (16384 + (g >> 1)) >> 15;
+    tx.evl = loud;
     switch (type) {
     case TX_CHIMES: {                            /* metal tubes: free bar partials, long rings */
         static const int16_t R[3] = {256, 706, 1382}, A[3] = {26000, 11000, 5000}, M[3] = {3200, 1500, 600};
@@ -200,6 +217,7 @@ static void tx_trigger(uint32_t type, int32_t g)  /* one event of the type (g: t
         v->life = (int32_t)MS2B(1500u + tx_rnd(2500u));
         v->age = 0;
         v->amp[0] = loud;
+        tx.evv = v;
         break;
     }
     default: {                                   /* CHIRPS (tuned against a recording of a small bird): a phrase */
@@ -217,9 +235,17 @@ static void tx_trigger(uint32_t type, int32_t g)  /* one event of the type (g: t
         v->age = 0;
         v->amp[0] = loud * 2 / 3;
         v->dec[0] = 32767;
+        tx.evv = v;
         break;
     }
     }
+}
+static void tx_trigger(uint32_t type, int32_t g)
+{
+    tx.evv = 0;
+    tx_trigger1(type, g);
+    if (tx.evv)                                  /* (for the screen) */
+        tx_event(tx.evv->gr >> 7, tx.evv->note * 2, tx.evl >> 7);
 }
 
 /* how often, events a second at DENSITY 50 (x (DENSITY / 50)^2), by type; a run: how many come together */
@@ -303,6 +329,10 @@ static void tx_bed(uint32_t type, uint32_t n, int32_t b0, int32_t b1, int32_t gk
             x[1] = (a * pn) >> 15;
             if (type == TX_FIRE)                 /* (each crackle its own pitch, 1.5 .. 6 kHz, TONE: higher) */
                 tx.sf = 3500 + (((nz[1] & 0x7FFF) * 9000) >> 15) + ny.p[P_TXTONE] * 25;
+            if (tx.now != tx.evb && (type == TX_FIRE ? (a > 5000 || a < -5000) : !(tx.now & 15u))) {
+                tx.evb = tx.now;                 /* (for the screen: the bigger crackles, some of the rain) */
+                tx_event(pn >> 7, (nz[1] & 0x7FFF) >> 7, (a < 0 ? -a : a) >> 7);
+            }
         }
         if (type == TX_FIRE) {                   /* (tuned against a recording of a real fire) */
             int32_t roar, e, lap;
@@ -357,6 +387,8 @@ static void tx_bed(uint32_t type, uint32_t n, int32_t b0, int32_t b1, int32_t gk
                     a = (a * (24000 + (nz[1] & 0x1FFF))) >> 15;
                     t[0] += (a * (32767 - pn)) >> 15;
                     t[1] += (a * pn) >> 15;
+                    if (a > 2500)
+                        tx_event(pn >> 7, (int32_t)(tx.dpos[tx.di] >> 24), a >> 7);
                 }
                 tx.di++;
             }
