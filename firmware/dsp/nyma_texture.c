@@ -24,6 +24,7 @@ typedef struct {
     int32_t gl, gr;                              /* pan, Q15 */
     int32_t glide, glide_n;                      /* MODAL: the pitch rises (Q16 a block, for glide_n blocks) */
     int32_t f, lp, bp, damp;                     /* BURST / CREAK: the resonator (SVF, Q14 coefficients) */
+    int32_t f2, lp2, bp2;                        /* CREAK: its low body (a second, wider SVF) */
     uint32_t pph, pinc;                          /* CREAK: its pulses' phase and rate */
     int32_t pinc_d, age, life;                   /* CREAK: the rate's slide; blocks lived, its length */
     uint32_t cinc_end;                           /* CHIRP: where its sweep goes */
@@ -36,6 +37,7 @@ static struct {
     int32_t gust, gust_t;                        /* the wind, Q15 */
     uint32_t gust_next;
     uint32_t burst_left, burst_next;             /* a gust's run of hits */
+    int32_t bird;                                /* CHIRPS: the run's note (0: a new bird) */
     int32_t bed;                                 /* the steady bed's level (follows PLAY), Q15 */
     int32_t roar_lp, roar_lp2, roar_lp3, flick, flick_t;   /* FIRE: the roar, its slow flicker */
     int32_t lap, henv;                           /* FIRE: the flames' lapping, the hiss's gusts */
@@ -156,11 +158,15 @@ static void tx_trigger(uint32_t type, int32_t g)  /* one event of the type (g: t
         tx_modal(tx_note(88, 12), R, A, M, loud * 3 / 4);
         break;
     }
-    case TX_DROPS: case TX_RAIN: {               /* a water drop: a sine whose pitch rises (the bubble) */
-        static const int16_t R[3] = {256, 0, 0}, A[3] = {30000, 0, 0}, M[3] = {160, 0, 0};
-        tx_v_t *v = tx_modal(tx_note(type == TX_RAIN ? 84 : 74, 14), R, A, M, type == TX_RAIN ? loud / 3 : loud);
-        v->glide = 65536 + 1200 + (int32_t)tx_rnd(900u);   /* ~+1.7 % a block: an octave in ~40 ms */
-        v->glide_n = (int32_t)MS2B(25u + tx_rnd(30u));
+    case TX_DROPS: {                             /* a water drop (tuned against a recording of drips): */
+        static const int16_t R[3] = {256, 0, 0}, A[3] = {30000, 0, 0}, M[3] = {18, 0, 0};
+        int32_t q = (int32_t)tx_rnd(32768u), dl = (loud * (1200 + (((q * q) >> 15) * 31) / 32)) >> 15;   /* (~25 dB apart) */
+        tx_v_t *v = tx_modal(tx_note(tx_rnd(16u) ? 80 : 88, 6), R, A, M, dl);   /* the bubble: an almost pure tone, */
+        v->glide = 65536 + 1500 + (int32_t)tx_rnd(600u);   /* rising ~30 % in its first few ms, */
+        v->glide_n = (int32_t)MS2B(5u + tx_rnd(5u));
+        v->dec[0] = tx_dec(9 + (int32_t)tx_rnd(8u));    /* gone in ~30 ms */
+        if (tx_rnd(2u))                          /* (and now and then the splash: a tiny bright click) */
+            tx_tick(5000 + (int32_t)tx_rnd(2000u), dl / 2);
         break;
     }
     case TX_FIRE:                                /* a pop or a crackle: a short burst in a high band */
@@ -178,28 +184,35 @@ static void tx_trigger(uint32_t type, int32_t g)  /* one event of the type (g: t
         tx_modal(tx_note(58, 14), R, A, M, loud);
         break;
     }
-    case TX_CREAKS: {                            /* wood under strain: pulses slowing or speeding through a body */
-        tx_v_t *v = tx_voice();
-        v->kind = TK_CREAK;
+    case TX_CREAKS: {                            /* wood under strain (tuned against a recording of a creak): */
+        tx_v_t *v = tx_voice();                  /* stick and slip, 70 .. 340 times a second, wandering, */
+        v->kind = TK_CREAK;                      /* through the wood's ring (1.7 .. 3.6 kHz) and a low body */
         v->note = 0;
-        v->f = ny_clamp((300 + (int32_t)tx_rnd(600u) + ny.p[P_TXTONE] * 6) * 2 * 3217 / 1000 * 16384 / 22059, 40, 20000);
-        v->damp = 1400;                          /* (a narrow body) */
-        v->pinc = (uint32_t)(15 + tx_rnd(30u)) * (4294967295u / NY_FS);
-        v->pinc_d = (int32_t)(tx_rnd(2u) ? 1 : -1) * (int32_t)(4294967295u / NY_FS / 60u);
-        v->life = (int32_t)MS2B(400u + tx_rnd(900u));
+        v->f = ny_clamp((1700 + (int32_t)tx_rnd(1100u) + ny.p[P_TXTONE] * 8) * 51472 / 22059, 40, 15000);
+        v->f2 = ny_clamp((250 + (int32_t)tx_rnd(300u)) * 51472 / 22059, 40, 15000);
+        v->damp = 5000;
+        v->lp2 = v->bp2 = 0;
+        v->pinc = (90u + tx_rnd(160u)) * 97352u;
+        v->pinc_d = 0;
+        v->ph[0] = tx_rand();                    /* (its swell: 0.4 .. 1.2 times a second) */
+        v->inc[0] = (4u + tx_rnd(8u)) * 311524u;
+        v->life = (int32_t)MS2B(1500u + tx_rnd(2500u));
         v->age = 0;
         v->amp[0] = loud;
         break;
     }
-    default: {                                   /* CHIRPS: a quick sweep */
+    default: {                                   /* CHIRPS (tuned against a recording of a small bird): a phrase */
         tx_v_t *v = tx_voice();
-        int32_t n = tx_note(96, 10);
+        if (!tx.bird)                            /* (one bird sings the whole run, on one note of the drone's scale) */
+            tx.bird = tx_note(105, 4);
         v->kind = TK_CHIRP;
-        v->note = n;
-        v->inc[0] = tx_minc(n);
-        v->cinc_end = tx_minc(n + (tx_rnd(3u) ? -7 - (int32_t)tx_rnd(8u) : 5 + (int32_t)tx_rnd(5u)));
+        v->note = tx.bird;
+        v->cinc_end = tx_minc(tx.bird);
+        v->inc[0] = tx_mul(v->cinc_end, 166 + (int32_t)tx_rnd(20u));   /* from ~2/3 of it, gliding up (~100 ms) */
         v->ph[0] = 0;
-        v->life = (int32_t)MS2B(50u + tx_rnd(90u));
+        v->pph = tx_rand();                      /* (its flutter: 28 .. 40 pulses a second) */
+        v->pinc = (28u + tx_rnd(12u)) * 3115244u;
+        v->life = (int32_t)MS2B(230u + tx_rnd(110u));
         v->age = 0;
         v->amp[0] = loud * 2 / 3;
         v->dec[0] = 32767;
@@ -209,9 +222,9 @@ static void tx_trigger(uint32_t type, int32_t g)  /* one event of the type (g: t
 }
 
 /* how often, events a second at DENSITY 50 (x (DENSITY / 50)^2), by type; a run: how many come together */
-static const uint16_t TX_RATE10[TX_COUNT] = {14, 5, 18, 10, 0, 0, 0, 16, 2, 3};   /* x 0.1 a second */
-static const uint8_t TX_RUN[TX_COUNT] = {4, 1, 4, 2, 1, 3, 3, 5, 1, 4};
-static const uint16_t TX_GAIN[TX_COUNT] = {53, 124, 95, 274, 477, 223, 1000, 226, 643, 477};   /* Q8: each about as loud */
+static const uint16_t TX_RATE10[TX_COUNT] = {14, 5, 18, 20, 0, 0, 0, 16, 2, 3};   /* x 0.1 a second */
+static const uint8_t TX_RUN[TX_COUNT] = {4, 1, 4, 5, 1, 3, 3, 5, 1, 7};
+static const uint16_t TX_GAIN[TX_COUNT] = {53, 124, 95, 840, 477, 223, 1000, 226, 278, 615};   /* Q8: each about as loud */
 
 static void tx_init(void)
 {
@@ -410,11 +423,14 @@ static void texture_run(int32_t *l, int32_t *r, uint32_t n)
         if (tx.burst_left && (int32_t)(tx.now - tx.burst_next) >= 0) {
             tx.burst_left--;
             tx_trigger(type, tx.gust);
-            tx.burst_next = tx.now + MS2B(60u + tx_rnd(windy ? 400u : 150u));
+            tx.burst_next = tx.now + (type == TX_DROPS ? MS2B(30u + tx_rnd(90u)) : type == TX_CHIRPS ? MS2B(560u + tx_rnd(180u)) :
+                                       MS2B(60u + tx_rnd(windy ? 400u : 150u)));
         } else if (!tx.burst_left && (tx_rand() & 0xFFFFu) < p) {
+            tx.bird = 0;
             tx_trigger(type, tx.gust);
             tx.burst_left = TX_RUN[type] > 1 ? tx_rnd(TX_RUN[type]) : 0u;
-            tx.burst_next = tx.now + MS2B(60u + tx_rnd(windy ? 400u : 150u));
+            tx.burst_next = tx.now + (type == TX_DROPS ? MS2B(30u + tx_rnd(90u)) : type == TX_CHIRPS ? MS2B(560u + tx_rnd(180u)) :
+                                       MS2B(60u + tx_rnd(windy ? 400u : 150u)));
         }
     }
     /* the voices */
@@ -483,39 +499,66 @@ static void texture_run(int32_t *l, int32_t *r, uint32_t n)
                 v->on = 0;                       /* (400 ms at most, whatever happens) */
             break;
         case TK_CREAK: {
-            int32_t env, ph2 = v->age * 512 / (v->life ? v->life : 1);   /* a half sine over its life */
+            int32_t env, ph2 = v->age * 512 / (v->life ? v->life : 1);   /* a half sine over its life, swelling */
             env = (NY_SINE[(uint32_t)ny_clamp(ph2, 0, 511) & 1023u] * v->amp[0]) >> 15;
+            env = (env * (20000 + ((NY_SINE[v->ph[0] >> 22] * 12767) >> 15))) >> 15;
+            v->ph[0] += v->inc[0];
             v->age++;
-            v->pinc = (uint32_t)ny_clamp((int32_t)v->pinc + v->pinc_d, (int32_t)(4294967295u / NY_FS * 8u),
-                                         (int32_t)(4294967295u / NY_FS * 90u));
+            v->pinc_d += ((int32_t)tx_rnd(2001u) - 1000) * 24;   /* the rate wanders */
+            v->pinc_d -= v->pinc_d >> 5;
+            {
+                int32_t pi = (int32_t)v->pinc + v->pinc_d;
+                if (pi < 70 * 97352 || pi > 340 * 97352)
+                    v->pinc_d = -v->pinc_d / 2;
+                v->pinc = (uint32_t)ny_clamp(pi, 70 * 97352, 340 * 97352);
+            }
             for (i = 0; i < n; i++) {
                 uint32_t q = v->pph;
-                int32_t x = 0, h;
+                int32_t x = 0, h, y;
                 v->pph += v->pinc;
-                if (v->pph < q)                  /* a slip: a click into the body */
-                    x = env * 12;
+                if (v->pph < q) {                /* a slip: a click into the wood, never quite even */
+                    x = env * (6 + (int32_t)tx_rnd(9u));
+                    v->pph = tx_rand() >> 4;
+                }
                 v->lp += (v->f * v->bp) >> 14;
-                h = ny_clamp(x - v->lp - ((v->damp * v->bp) >> 14), -65535, 65535);
+                h = ny_clamp(x - v->lp - ((v->damp * v->bp) >> 14), -131071, 131071);
                 v->bp = ny_clamp(v->bp + ((v->f * h) >> 14), -65535, 65535);
-                ny_tx_l[i] += (v->bp * v->gl) >> 15;
-                ny_tx_r[i] += (v->bp * v->gr) >> 15;
+                v->lp2 += (v->f2 * v->bp2) >> 14;
+                h = ny_clamp(x - v->lp2 - ((16000 * v->bp2) >> 14), -131071, 131071);
+                v->bp2 = ny_clamp(v->bp2 + ((v->f2 * h) >> 14), -65535, 65535);
+                y = ny_clamp(v->bp + v->bp2 * 2, -65535, 65535);
+                ny_tx_l[i] += (y * v->gl) >> 15;
+                ny_tx_r[i] += (y * v->gr) >> 15;
             }
             if (v->age > v->life + (int32_t)MS2B(200u))
                 v->on = 0;
             break;
         }
-        default: {                               /* CHIRP: up or down, a quick rise and fall */
-            int32_t e0, e1, ph2;
-            ph2 = v->age * 512 / (v->life ? v->life : 1);
-            e0 = (NY_SINE[(uint32_t)ny_clamp(ph2, 0, 511) & 1023u] * v->amp[0]) >> 15;
+        default: {                               /* CHIRP: up to its note, swells, flutters, fades slowly */
+            int32_t e0, e1, k2;
+            for (k2 = 0; k2 < 2; k2++) {
+                int32_t x = (v->age + k2) * 1024 / (v->life ? v->life : 1), e, tr;
+                if (x < 410)
+                    e = x * 32767 / 410;
+                else {
+                    e = ny_clamp(1024 - x, 0, 614) * 32767 / 614;
+                    e = (e * e) >> 15;
+                }
+                tr = 13000 + ((NY_SINE[((v->pph + (uint32_t)k2 * v->pinc) >> 22) & 511u] * 19767) >> 15);
+                e = (((e * tr) >> 15) * v->amp[0]) >> 15;
+                if (k2)
+                    e1 = e;
+                else
+                    e0 = e;
+            }
             v->age++;
-            ph2 = v->age * 512 / (v->life ? v->life : 1);
-            e1 = (NY_SINE[(uint32_t)ny_clamp(ph2, 0, 511) & 1023u] * v->amp[0]) >> 15;
-            v->inc[0] = (uint32_t)((int32_t)v->inc[0] + (((int32_t)v->cinc_end - (int32_t)v->inc[0]) >> 4));
+            v->pph += v->pinc;
+            v->inc[0] = (uint32_t)((int32_t)v->inc[0] + (((int32_t)v->cinc_end - (int32_t)v->inc[0]) >> 6));
             for (i = 0; i < n; i++) {
                 int32_t s;
                 v->ph[0] += v->inc[0];
-                s = (NY_SINE[v->ph[0] >> 22] * (e0 + (((e1 - e0) * (int32_t)i) >> 5))) >> 15;
+                s = NY_SINE[v->ph[0] >> 22] + NY_SINE[(v->ph[0] << 1) >> 22] / 5;   /* (and a faint overtone) */
+                s = (s * (e0 + (((e1 - e0) * (int32_t)i) >> 5))) >> 15;
                 ny_tx_l[i] += (s * v->gl) >> 15;
                 ny_tx_r[i] += (s * v->gr) >> 15;
             }

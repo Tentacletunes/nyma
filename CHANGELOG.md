@@ -8,6 +8,9 @@
 - FIRE, RAIN and VINYL made to sound like the real thing (matched against recordings): a fire's roar that laps
   and swells, its hiss and crackles; rain as countless drops, near and far; an old record's dust that comes round
   with each turn (33 1/3), its rumble and hiss.
+- DROPS, CHIRPS and CREAKS too: drips that bend up and die in ~30 ms, in little clusters (a splash now and then);
+  a small bird singing phrases that rise to its note and flutter; wood that sticks and slips 70 .. 340 times a
+  second, wandering, for seconds.
 - The mixer has a fifth fader for it, on ALGORITHM.
 - MIDI: CC 33 texture type, 34 density, 35 tone, 39 its level.
 - User presets keep it. (To make room: when all ten user presets hold long melodies, the longest keep at least 16
