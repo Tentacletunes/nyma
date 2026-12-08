@@ -4,13 +4,15 @@
  *
  * TYPE, LEVEL (0: off), DENSITY (how many: rare .. busy), TONE (darker and lower .. brighter and higher).
  *
- * Eight voices, each one of: MODAL (up to three sine partials, each decaying on its own; a drop's pitch rises),
- * BURST (a noise burst through a resonant band-pass: a crackle, a pop, a tick), CREAK (a pulse train slowing and
- * speeding through a resonance: stick and slip), CHIRP (a sine sweeping fast). FIRE, RAIN and VINYL also have a
- * steady bed (a low roar, a hiss of tiny drops, a faint hiss). Chimes, glass and bamboo come in gusts: a slow random
- * wind sets how often and how hard they ring. Events start only while PLAY is on; what rings rings out. */
+ * Six voices, each one of: MODAL (up to three sine partials, each decaying on its own; a drop's pitch rises),
+ * BURST (a noise burst through a resonant band-pass), CREAK (a pulse train slowing and speeding through a
+ * resonance: stick and slip), CHIRP (a sine sweeping fast). FIRE, RAIN and VINYL are beds made sample by sample,
+ * each side its own (tx_bed), matched against recordings of the real thing. Chimes, glass and bamboo come in
+ * gusts: a slow random wind sets how often and how hard they ring. Events start only while PLAY is on; what rings
+ * rings out. */
 
 #define TX_V 6u
+#define TX_DUST 40u
 enum { TX_CHIMES, TX_BELLS, TX_GLASS, TX_DROPS, TX_RAIN, TX_FIRE, TX_VINYL, TX_BAMBOO, TX_CREAKS, TX_CHIRPS, TX_COUNT };
 enum { TK_MODAL, TK_BURST, TK_CREAK, TK_CHIRP };
 
@@ -35,8 +37,15 @@ static struct {
     uint32_t gust_next;
     uint32_t burst_left, burst_next;             /* a gust's run of hits */
     int32_t bed;                                 /* the steady bed's level (follows PLAY), Q15 */
-    int32_t roar_lp, roar_lp2, flick, flick_t;   /* FIRE: the roar */
-    int32_t hs_lp, hs_bp;                        /* RAIN / VINYL: the bed's band */
+    int32_t roar_lp, roar_lp2, roar_lp3, flick, flick_t;   /* FIRE: the roar, its slow flicker */
+    int32_t lap, henv;                           /* FIRE: the flames' lapping, the hiss's gusts */
+    int32_t sl[2], sb[2], sf;                    /* FIRE / RAIN: a band per side (SVF), FIRE: its pitch (each crackle) */
+    int32_t hl[2], hl2[2], dk[2], xp[2], dc[2];  /* hiss lows, a dark path, the last impulse, the DC blockers */
+    int32_t clus, ck[2], rhp;                    /* FIRE: a cluster (blocks left), the crackles' tails, the roar's low cut */
+    uint32_t rot;                                /* VINYL: the record's turn (33 1/3) */
+    uint32_t dpos[TX_DUST];                      /* VINYL: the dust on the groove: where on the turn (sorted), */
+    int16_t damp[TX_DUST];                       /* how loud, */
+    uint8_t dpan[TX_DUST], dn, di, turned;       /* where L .. R; how many, the next one, a turn done */
     uint32_t now;
     ny_sm_t sg;                                  /* LEVEL, gliding */
     uint8_t type, btype;                         /* (btype: the bed playing, it fades before another) */
@@ -200,9 +209,9 @@ static void tx_trigger(uint32_t type, int32_t g)  /* one event of the type (g: t
 }
 
 /* how often, events a second at DENSITY 50 (x (DENSITY / 50)^2), by type; a run: how many come together */
-static const uint16_t TX_RATE10[TX_COUNT] = {14, 5, 18, 10, 30, 40, 250, 16, 2, 3};   /* x 0.1 a second */
+static const uint16_t TX_RATE10[TX_COUNT] = {14, 5, 18, 10, 0, 0, 0, 16, 2, 3};   /* x 0.1 a second */
 static const uint8_t TX_RUN[TX_COUNT] = {4, 1, 4, 2, 1, 3, 3, 5, 1, 4};
-static const uint16_t TX_GAIN[TX_COUNT] = {53, 124, 95, 274, 228, 315, 1000, 226, 643, 477};   /* Q8: each about as loud */
+static const uint16_t TX_GAIN[TX_COUNT] = {53, 124, 95, 274, 477, 223, 1000, 226, 643, 477};   /* Q8: each about as loud */
 
 static void tx_init(void)
 {
@@ -212,6 +221,155 @@ static void tx_init(void)
         z[i] = 0;
     tx.rng = 0x6C078965u;
     tx.gust = tx.gust_t = 16384;
+}
+
+/* ------------------------------------------------------------- the beds --- */
+/* FIRE: a low roar that laps and flickers, a hiss in gusts (the sap), crackles (alone and in clusters, each its
+ * own pitch). RAIN: a patter of countless drops (near ones bright, far ones dark), a soft wash. VINYL: dust (tiny
+ * ticks, most very small), a scratch that pops once a turn (33 1/3), a faint hiss and rumble. */
+#define TX_ROT_INC 54090u                        /* 0.5556 Hz: a turn of an LP */
+static void tx_bed(uint32_t type, uint32_t n, int32_t b0, int32_t b1, int32_t gk, int32_t dens)
+{
+    uint32_t i, pt;
+    int32_t c, swell = 20000 + (tx.gust >> 2);  /* (RAIN: it swells a little with the wind) */
+    if (type == TX_FIRE) {
+        tx.flick += (tx.flick_t - tx.flick) >> 9;   /* the fire swells and settles (every few seconds) */
+        if (!tx_rnd(4000u))
+            tx.flick_t = 5000 + (int32_t)tx_rnd(27000u);
+        if (tx.clus > 0)
+            tx.clus--;
+        else if (!tx_rnd(700u - (uint32_t)dens * 5u))
+            tx.clus = (int32_t)MS2B(40u + tx_rnd(260u));
+        pt = (4u + (uint32_t)(dens * dens) / 100u) * (tx.clus ? 5u : 1u);  /* (50: ~20 a second, 100: ~70) */
+    } else if (type == TX_RAIN)
+        pt = 1500u + (uint32_t)(dens * dens) * 9u / 5u;                   /* (50: ~4000 a second, 100: ~13000) */
+    else {                                       /* VINYL: random ticks, and the dust that comes round each turn */
+        uint32_t want = 3u + (uint32_t)dens * (TX_DUST - 3u) / 100u, k, j;
+        pt = 5u + (uint32_t)(dens * dens) / 30u;                          /* (50: ~60 a second, 100: ~220) */
+        if (tx.turned || !tx.dn) {               /* (once a turn: a speck goes, another comes; as many as DENSITY) */
+            tx.turned = 0;
+            if (tx.dn > want || (tx.dn && tx.dn == want && tx_rnd(2u)))
+                tx.dn--, k = tx_rnd(tx.dn + 1u), tx.dpos[k] = tx.dpos[tx.dn], tx.damp[k] = tx.damp[tx.dn], tx.dpan[k] = tx.dpan[tx.dn];
+            while (tx.dn < want) {
+                int32_t a = (int32_t)tx_rnd(32768u);
+                tx.dpos[tx.dn] = tx_rand();
+                tx.damp[tx.dn] = (int16_t)(1800 + ((((a * a) >> 15) * a) >> 15) * 2 / 3);   /* (most small, a few big) */
+                tx.dpan[tx.dn++] = (uint8_t)(24 + tx_rnd(208u));
+            }
+            for (k = 1; k < tx.dn; k++)          /* in order round the turn */
+                for (j = k; j > 0 && tx.dpos[j - 1] > tx.dpos[j]; j--) {
+                    uint32_t tp = tx.dpos[j]; int16_t ta = tx.damp[j]; uint8_t tq = tx.dpan[j];
+                    tx.dpos[j] = tx.dpos[j - 1], tx.damp[j] = tx.damp[j - 1], tx.dpan[j] = tx.dpan[j - 1];
+                    tx.dpos[j - 1] = tp, tx.damp[j - 1] = ta, tx.dpan[j - 1] = tq;
+                }
+            tx.di = 0;
+            while (tx.di < tx.dn && tx.dpos[tx.di] <= tx.rot)
+                tx.di++;
+        }
+    }
+    for (i = 0; i < n; i++) {
+        uint32_t r = tx_rand(), r2 = tx_rand();
+        int32_t nz[2], x[2] = {0, 0}, y[2] = {0, 0}, b = b0 + (((b1 - b0) * (int32_t)i) >> 5);
+        nz[0] = (int32_t)(int16_t)(r & 0xFFFFu);
+        nz[1] = (int32_t)r >> 16;
+        if ((r2 & 0xFFFFu) < pt) {               /* an event: most tiny, a few big (a^3), somewhere L .. R */
+            int32_t a = (int32_t)(r2 >> 17), pn = nz[0] & 0x7FFF;
+            a = (a * a) >> 15;
+            if (type != TX_RAIN)                 /* (rain: as many big as small) */
+                a = (a * (int32_t)(r2 >> 17)) >> 15;
+            else if (type == TX_RAIN)
+                a = (int32_t)(r2 >> 17);
+            if (r2 & 0x10000u)
+                a = -a;
+            if (type == TX_FIRE)                 /* (the fire: one place, narrower) */
+                pn = 8192 + (pn >> 1);
+            x[0] = (a * (32767 - pn)) >> 15;
+            x[1] = (a * pn) >> 15;
+            if (type == TX_FIRE)                 /* (each crackle its own pitch, 1.5 .. 6 kHz, TONE: higher) */
+                tx.sf = 3500 + (((nz[1] & 0x7FFF) * 9000) >> 15) + ny.p[P_TXTONE] * 25;
+        }
+        if (type == TX_FIRE) {                   /* (tuned against a recording of a real fire) */
+            int32_t roar, e, lap;
+            tx.roar_lp += (nz[0] - tx.roar_lp) >> 5;    /* the roar: ~55 .. 220 Hz */
+            tx.roar_lp2 += (tx.roar_lp - tx.roar_lp2) >> 5;
+            tx.roar_lp3 += (tx.roar_lp2 - tx.roar_lp3) >> 5;
+            tx.rhp += (tx.roar_lp3 - tx.rhp) >> 7;
+            tx.lap += (nz[1] - tx.lap) >> 9;     /* (the flames lapping: several times a second) */
+            lap = ny_clamp((tx.lap < 0 ? -tx.lap : tx.lap) * 70, 0, 32767);
+            lap = 4000 + ((lap * lap) >> 15);
+            roar = (((((tx.roar_lp3 - tx.rhp) * 10 * (tx.flick >> 1)) >> 14) * ny_clamp(lap, 0, 32767)) >> 15);
+            tx.henv += (nz[0] - tx.henv) >> 11;  /* (the hiss comes and goes) */
+            e = ny_clamp(tx.henv * 90, -32767, 32767);
+            e = 7000 + ((e * e) >> 16);          /* (always a little, more in gusts) */
+            for (c = 0; c < 2; c++) {
+                int32_t h, hp, ax = x[c] < 0 ? -x[c] : x[c];
+                tx.hl[c] += (nz[c] - tx.hl[c]) >> 2;
+                h = nz[c] - tx.hl[c];            /* (bright noise, ~1.8 kHz up) */
+                if (ax > tx.ck[c])               /* a crackle: a spike, a bright tail of ~2 ms */
+                    tx.ck[c] = ax;
+                tx.ck[c] = (tx.ck[c] * 32276) >> 15;
+                tx.sl[c] += (tx.sf * tx.sb[c]) >> 14;   /* and a little ring of its own pitch */
+                hp = ny_clamp(x[c] - tx.sl[c] - ((9000 * tx.sb[c]) >> 14), -131071, 131071);
+                tx.sb[c] = ny_clamp(tx.sb[c] + ((tx.sf * hp) >> 14), -65535, 65535);
+                y[c] = roar + ((h * e) >> 18) + x[c] * 2 + ((x[c] * ax) >> 13) + ((h * tx.ck[c]) >> 14) + (tx.sb[c] >> 1);   /* (big ones: more) */
+            }
+        } else if (type == TX_RAIN) {            /* (tuned against a recording of light rain) */
+            tx.roar_lp += (nz[0] - tx.roar_lp) >> 6;    /* far off: a low hush (on roofs, the ground) */
+            tx.roar_lp3 += (tx.roar_lp - tx.roar_lp3) >> 6;
+            for (c = 0; c < 2; c++) {
+                int32_t hp, near = (r >> (20 + c)) & 1u, w = (nz[0] * 3 + nz[c]) >> 2;
+                tx.sl[c] += (3600 * tx.sb[c]) >> 14;    /* near drops: ~1.5 kHz, wide */
+                hp = ny_clamp((near ? x[c] : 0) - tx.sl[c] - ((24000 * tx.sb[c]) >> 14), -131071, 131071);
+                tx.sb[c] = ny_clamp(tx.sb[c] + ((3600 * hp) >> 14), -65535, 65535);
+                tx.dk[c] += ((near ? 0 : x[c]) - tx.dk[c]) >> 3;   /* far ones: dark */
+                tx.hl[c] += (w - tx.hl[c]) >> 1;        /* the wash: countless drops at once, pink, darker up high */
+                tx.hl2[c] += (tx.hl[c] - tx.hl2[c]) >> 1;
+                tx.xp[c] += ((((tx.sb[c] + tx.dk[c] * 2 + (tx.hl2[c] >> 2)) * swell) >> 15) - tx.xp[c]) >> 1;
+                y[c] = tx.xp[c] + (tx.roar_lp3 * 2) / 3;
+            }
+        } else {                                 /* VINYL (tuned against a recording of an old record) */
+            uint32_t o = tx.rot;
+            int32_t t[2];
+            t[0] = x[0] >> 1;                    /* (the random ticks: smaller) */
+            t[1] = x[1] >> 1;
+            tx.rot += TX_ROT_INC;
+            if (tx.rot < o)                      /* (a turn: round again) */
+                tx.di = 0, tx.turned = 1;
+            while (tx.di < tx.dn && tx.rot >= tx.dpos[tx.di]) {   /* a speck of dust comes round */
+                int32_t a = tx.damp[tx.di], pn = tx.dpan[tx.di] << 7;
+                if ((nz[1] & 7) != 0) {          /* (now and then the needle skips it) */
+                    a = (a * (24000 + (nz[1] & 0x1FFF))) >> 15;
+                    t[0] += (a * (32767 - pn)) >> 15;
+                    t[1] += (a * pn) >> 15;
+                }
+                tx.di++;
+            }
+            tx.roar_lp += (nz[0] - tx.roar_lp) >> 6;    /* the rumble: ~30 .. 110 Hz, steep */
+            tx.roar_lp3 += (tx.roar_lp - tx.roar_lp3) >> 6;
+            tx.roar_lp2 += (tx.roar_lp3 - tx.roar_lp2) >> 8;
+            for (c = 0; c < 2; c++) {
+                int32_t v;
+                tx.sl[c] += (t[c] * 2 - tx.sl[c]) >> 1;   /* a tick: a click (< 5 kHz) */
+                tx.dk[c] += (t[c] - tx.dk[c]) >> 5;       /* and its thump (low) */
+                tx.hl[c] += (nz[c] - tx.hl[c]) >> 1;      /* the hiss: dull, faint */
+                tx.hl2[c] += ((nz[c] - tx.hl[c]) - tx.hl2[c]) >> 1;
+                v = tx.sl[c] + tx.dk[c] * 2 + ((tx.hl2[c] * 12) >> 9) + (tx.roar_lp3 - tx.roar_lp2) / 3;
+                tx.xp[c] += (v - tx.xp[c]) >> 1;         /* (an old record: dark, nothing much above 6 kHz) */
+                tx.sb[c] += (tx.xp[c] - tx.sb[c]) >> 1;
+                y[c] = tx.sb[c] * 7 / 4;
+            }
+        }
+        for (c = 0; c < 2; c++) {                /* no DC (~14 Hz), the bed's level */
+            int32_t v = ny_clamp(y[c], -65535, 65535);
+            tx.dc[c] += (v * 16 - tx.dc[c]) >> 9;
+            v -= tx.dc[c] >> 4;
+            v = (((ny_clamp(v, -65535, 65535) * (b >> 1)) >> 14) * gk) >> 8;
+            if (c)
+                ny_tx_r[i] += v;
+            else
+                ny_tx_l[i] += v;
+        }
+    }
 }
 
 static void texture_run(int32_t *l, int32_t *r, uint32_t n)
@@ -367,40 +525,11 @@ static void texture_run(int32_t *l, int32_t *r, uint32_t n)
         }
         }
     }
-    /* the steady bed: FIRE a low roar, flickering; RAIN a hiss of tiny drops; VINYL a faint hiss */
+    /* the steady bed (FIRE, RAIN, VINYL), each side its own */
     if (bed0 || bed1) {
         int32_t gk = TX_GAIN[tx.btype] * 256 / TX_GAIN[type];   /* (a fading bed keeps its own level) */
-        int32_t dn = 10 + dens, rk = dn * 410;   /* (busier: more of it; rk: dn / 160 in Q16) */
-        type = tx.btype;                         /* (from here on: the bed's own type) */
+        tx_bed(tx.btype, n, bed0, bed1, gk, dens);
         any = 1;
-        if (type == TX_FIRE) {
-            tx.flick += (tx.flick_t - tx.flick) >> 4;
-            if (!tx_rnd(24u))
-                tx.flick_t = 8000 + (int32_t)tx_rnd(24000u);
-        }
-        for (i = 0; i < n; i++) {
-            int32_t nz = tx_noise(), b = bed0 + (((bed1 - bed0) * (int32_t)i) >> 5), y, hp;
-            if (type == TX_FIRE) {               /* brown, darkened twice: a roar */
-                tx.roar_lp += (nz - tx.roar_lp) >> 5;
-                tx.roar_lp2 += (tx.roar_lp - tx.roar_lp2) >> 4;
-                y = (tx.roar_lp2 * 3 * (tx.flick >> 1)) >> 14;
-            } else if (type == TX_VINYL) {       /* surface noise: a soft high hiss and a low rumble */
-                tx.hs_lp += (nz - tx.hs_lp) >> 1;
-                tx.roar_lp += (nz - tx.roar_lp) >> 6;    /* (the rumble: ~15 .. 110 Hz) */
-                tx.roar_lp2 += (tx.roar_lp - tx.roar_lp2) >> 9;
-                y = (((nz - tx.hs_lp) * 3) >> 10) + (((tx.roar_lp - tx.roar_lp2) * 3) >> 6);   /* (far under the crackle) */
-            } else {                             /* a band of high hiss (RAIN: in grains) */
-                if (type == TX_RAIN && (tx_rand() & 1023u) < (uint32_t)dn * 3u)
-                    nz *= 4;
-                tx.hs_lp += (3600 * tx.hs_bp) >> 14;
-                hp = ny_clamp(nz - tx.hs_lp - ((20000 * tx.hs_bp) >> 14), -131071, 131071);
-                tx.hs_bp = ny_clamp(tx.hs_bp + ((3600 * hp) >> 14), -65535, 65535);
-                y = type == TX_RAIN ? (tx.hs_bp * (rk >> 4)) >> 12 : (tx.hs_bp * 2341) >> 15;
-            }
-            y = (((ny_clamp(y, -65535, 65535) * (b >> 1)) >> 14) * gk) >> 8;
-            ny_tx_l[i] += y;
-            ny_tx_r[i] += y;
-        }
     }
     if (!any && !g0 && !g1)
         return;
