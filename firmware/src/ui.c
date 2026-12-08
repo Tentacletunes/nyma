@@ -72,7 +72,7 @@ typedef struct {
     int8_t alg;                           /* else: the parameter on ALGORITHM (-1: none) */
 } page_t;
 static const page_t PAGES[PG_COUNT] = {
-    [PG_LEVEL] = {"LEVEL", {P_LVL1, P_LVL2, P_LVL3, P_LVL4}, 1, -1},
+    [PG_LEVEL] = {"LEVEL", {P_LVL1, P_LVL2, P_LVL3, P_LVL4}, 1, P_MDRONE},   /* (ALGORITHM: the drone's fader) */
     [PG_TONE] = {"TONE", {P_TONE1, P_TONE2, P_TONE3, P_TONE4}, 1, -1},
     [PG_PITCH] = {"PITCH", {P_PIT1, P_PIT2, P_PIT3, P_PIT4}, 1, P_CHORD},   /* (ALGORITHM: CHORD) */
     [PG_WAVE] = {"WAVE", {P_WAV1, P_WAV2, P_WAV3, P_WAV4}, 1, -1},
@@ -92,8 +92,8 @@ static const page_t PAGES[PG_COUNT] = {
     [PG_LFO3] = {"LFO 3", {P_L3RATE, P_L3DEPTH, P_L3WAVE, P_L3DEST}, 0, -1},
     [PG_SWELL] = {"DRONE SWELL", {P_SWTIME, P_SWDEPTH, P_FADEIN, P_FADEOUT}, 0, -1},
     [PG_MIX] = {"MIX", {P_MDRONE, P_MBOX, P_MPAD, P_NLVL}, 0, P_TXLVL},   /* (ALGORITHM: the fifth fader, TEXTURE) */
-    [PG_MELODY] = {"MUSIC BOX", {P_INSTR, P_FIT, P_VAR, P_MCHANCE}, 0, -1},
-    [PG_PAD] = {"AUTO PAD", {P_PAD, P_PSWELL, P_PTONE, P_PCHANCE}, 0, -1},   /* (CHANCE on K4, as on MUSIC BOX) */
+    [PG_MELODY] = {"MUSIC BOX", {P_INSTR, P_FIT, P_VAR, P_MCHANCE}, 0, P_MBOX},   /* (ALGORITHM: its fader) */
+    [PG_PAD] = {"AUTO PAD", {P_PAD, P_PSWELL, P_PTONE, P_PCHANCE}, 0, P_MPAD},   /* (CHANCE on K4, as on MUSIC BOX) */
     [PG_SETUP] = {"SETUP", {P_MORPH, P_SNAP, P_SYNC, P_CCOUT}, 0, -1},
     [PG_AUTO] = {"AUTO", {P_AUTO, P_ATIME, P_AKEYS, P_ACHORD}, 0, -1},
     [PG_REC] = {"MUSIC BOX", {P_INSTR, P_FIT, P_MBOX, P_MDRONE}, 0, -1},
@@ -1999,22 +1999,22 @@ static void draw_empty_help(int32_t y, const char *what)
     int32_t w = gfx_text_w(&F_LABEL, HOW);
     text_mid(y, &F_WIDE, "NOTHING RECORDED", C_INK);
     if ((fm1_ms / 500u) & 1u)                    /* (the REC light's blink) */
-        gfx_fill((240 - w) / 2 - 12, y + 30, 7, 7, C_ACC);
-    text_mid(y + 27, &F_LABEL, HOW, C_ACC);
-    text_mid(y + 44, &F_LABEL, what, C_DIM);
+        gfx_fill((240 - w) / 2 - 12, y + 25, 7, 7, C_ACC);
+    text_mid(y + 22, &F_LABEL, HOW, C_ACC);
+    text_mid(y + 35, &F_LABEL, what, C_DIM);
 }
 
 /* MUSIC BOX: the box (its crank turns as it plays, the instrument on its front), the pass playing now as notes (this
  * pass's own version: VARIATION shows), the ones played lit, a line where the crank is; what it is doing */
 static void draw_box_page(int32_t y0, int32_t y1)
 {
-    int32_t has = ny_phr.n > 0, k, rx0 = 18, rx1 = 222, ry0 = y0 + 104, ry1 = y0 + 142;
+    int32_t has = ny_phr.n > 0, k, rx0 = 18, rx1 = 222, ry0 = y0 + 76, ry1 = y0 + 102;   /* (over the ALGORITHM box) */
     const char *st;
     gfx_fill(0, y0, 240, y1 - y0, C_BG);
-    draw_musicbox(120, y0 + 50, 176, 84, ph.rev >> 22, ph_instr(ny.p[P_INSTR])->name, ph.playing ? C_INK : C_DIM,
+    draw_musicbox(120, y0 + 36, 140, 56, ph.rev >> 22, ph_instr(ny.p[P_INSTR])->name, ph.playing ? C_INK : C_DIM,
                   ph.playing ? 15u : 9u);
     if (!has) {
-        draw_empty_help(y0 + 102, "IT PLAYS YOUR IDEA ON AND ON");
+        draw_empty_help(y0 + 70, "IT PLAYS YOUR IDEA ON AND ON");
         return;
     }
     if (has && ph.pass_n) {                      /* the pass: notes on a little roll */
@@ -2063,14 +2063,14 @@ static void draw_box_page(int32_t y0, int32_t y1)
         }
     }
     st = !ny.drone ? "PRESS PLAY TO HEAR IT" : ph.playing ? "PLAYING" : "A PAUSE";
-    text_mid(y1 - 24, &F_LABEL, st, ph.playing ? C_ACC : C_DIM);
+    text_mid(y0 + 110, &F_LABEL, st, ph.playing ? C_ACC : C_DIM);
 }
 
 /* AUTO PAD: its four voices as lines at their notes (brighter as the pad swells, each dipping as it changes note),
  * their names; the pad's sound; what it is doing */
 static void draw_pad_page(int32_t y0, int32_t y1)
 {
-    int32_t on = ny.p[P_PAD] > 0, k, lo = 36, hi = 84, ya = y0 + 40, yb = y0 + 134;
+    int32_t on = ny.p[P_PAD] > 0, k, lo = 36, hi = 84, ya = y0 + 38, yb = y0 + 102;
     const char *st;
     gfx_fill(0, y0, 240, y1 - y0, C_BG);
     text_mid(y0 + 8, &F_WIDE, on ? ph_pad(ph.pad_sel > 0 ? ph.pad_sel - 1 : 0)->name : "OFF", on ? C_INK : C_DIM);
@@ -2107,7 +2107,7 @@ static void draw_pad_page(int32_t y0, int32_t y1)
     }
     st = !on ? "TURN K1 TO CHOOSE A PAD" :
          ph.pad_env && ph.pad_on ? "PLAYING THE MUSIC BOX'S CHORDS" : ph.pad_env ? "FADING" : "RESTING";
-    text_mid(y1 - 24, &F_LABEL, st, ph.pad_env ? C_ACC : C_DIM);
+    text_mid(y0 + 110, &F_LABEL, st, ph.pad_env ? C_ACC : C_DIM);
 }
 
 /* MIX: a mixer. Four channel strips over their knobs' columns, each with its icon (the drone a wave, the music box,
@@ -2215,9 +2215,14 @@ static void draw_algo_box(int32_t y1)
     const page_t *pg = &PAGES[ui.page];
     char v[24], u[8], t[40];
     int32_t w, x0 = 4, yb = y1 - 48;
-    if (ui.page == PG_MIX) {                       /* the mixer: TEXTURE's fader, lying down in the box */
-        int32_t v = ny.p[P_TXLVL], live = v > 0 && ny.drone, hot = ui.mix_pi == P_TXLVL && fm1_ms < ui.mix_ms;
-        int32_t tx = x0 + 18, fx0 = tx + 84, fw = 70, fc = fx0 + v * fw / 100, k;
+    if (ui.page == PG_MIX || pg->alg == P_MDRONE || pg->alg == P_MBOX || pg->alg == P_MPAD) {
+        /* a level (the mixer: TEXTURE's; LEVEL: the drone's; MUSIC BOX, AUTO PAD: theirs): a fader lying in the box */
+        int32_t pi = ui.page == PG_MIX ? P_TXLVL : pg->alg, v = ny.p[pi];
+        int32_t live = v > 0 && (pi == P_MBOX ? ph.playing : pi == P_MPAD ? ph.pad_env > 0 : ny.drone);
+        int32_t hot = (ui.page == PG_MIX ? ui.mix_pi == pi && fm1_ms < ui.mix_ms : 0);
+        int32_t tx = x0 + 18, fx0 = tx + 94, fw = 54, fc = fx0 + v * fw / 100, k;
+        uint16_t ci = live ? C_INK : C_DIM;
+        const char *nm = pi == P_TXLVL ? "TEXTURE" : pi == P_MBOX ? "MUSIC BOX" : pi == P_MPAD ? "PAD" : "DRONE";
         char num[8];
         w = 214;
         gfx_fill(x0, yb, w, 30, C_BG);
@@ -2226,9 +2231,25 @@ static void draw_algo_box(int32_t y1)
         for (k = 0; k < 6; k++)
             gfx_fill(x0 + 6 + k, yb + 15 - k, 1, 2 * k + 1, C_ACC);
         gfx_text(tx, yb + 2, &F_LABEL, "ALGORITHM", C_DIM);
-        for (k = 0; k < 3; k++)                    /* its icon: three little chimes */
-            gfx_fill(tx + k * 4, yb + 16, 2, 9 - k * 2, live ? C_INK : C_DIM);
-        gfx_text(tx + 16, yb + 15, &F_LABEL, "TEXTURE", live ? C_INK : C_DIM);
+        switch (pi) {                              /* its little icon */
+        case P_TXLVL:                              /* three chimes */
+            for (k = 0; k < 3; k++)
+                gfx_fill(tx + k * 4, yb + 16, 2, 9 - k * 2, ci);
+            break;
+        case P_MBOX:                               /* a box */
+            gfx_fill(tx, yb + 17, 10, 1, ci); gfx_fill(tx, yb + 24, 10, 1, ci);
+            gfx_fill(tx, yb + 17, 1, 8, ci); gfx_fill(tx + 9, yb + 17, 1, 8, ci);
+            break;
+        case P_MPAD:                               /* a chord: three notes */
+            for (k = 0; k < 3; k++)
+                gfx_fill(tx + 1, yb + 17 + k * 3, 9, 2, ci);
+            break;
+        default:                                   /* a wave */
+            gfx_aline(tx, yb + 21, tx + 3, yb + 16, ci, 15u); gfx_aline(tx + 3, yb + 16, tx + 6, yb + 26, ci, 15u);
+            gfx_aline(tx + 6, yb + 26, tx + 9, yb + 21, ci, 15u);
+            break;
+        }
+        gfx_text(tx + 16, yb + 15, &F_LABEL, nm, ci);
         gfx_fill(fx0, yb + 21, fw, 1, C_RULE);     /* the fader, filled to the level, its cap */
         if (v > 0)
             gfx_fill(fx0, yb + 20, fc - fx0, 3, live ? C_ACC : C_DIM);
