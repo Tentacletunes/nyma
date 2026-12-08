@@ -37,6 +37,7 @@ enum {
     P_MDRONE, P_MBOX, P_MPAD,                /* MIX (ENV): the drone, the music box, the pad (and NOISE's level) */
     P_TREC, P_TWOB, P_TAGE, P_TWEAR,         /* MASTER TAPE (FX): everything onto a cassette at the end; all 0: off */
     P_TXTYPE, P_TXLVL, P_TXDENS, P_TXTONE,   /* TEXTURE (HOME): chimes, drops, fire ... (nyma_texture.c); LEVEL 0: off */
+    P_TXOCT,                                 /* TEXTURE's octave (its ALGORITHM), as a sample: -2 (1/4 speed) .. +1 */
     P_COUNT
 };
 
@@ -78,6 +79,7 @@ enum {                       /* how a value reads on the screen */
     FMT_INSTR,               /* the mood's instrument 1..3, by name */
     FMT_PAD,                 /* OFF, the mood's pad 1..3, by name */
     FMT_TXTYPE,              /* TEXTURE's types, by name */
+    FMT_OCT,                 /* -2..2 -> "+1 OCT" */
 };
 
 typedef struct {
@@ -191,6 +193,7 @@ static const ny_param_t NY_P[P_COUNT] = {
     [P_TXLVL] = {"TEXTURE LEVEL", "LEVEL", 0, 100, 0, FMT_PCT, 0},
     [P_TXDENS] = {"TEXTURE DENSITY", "DENSITY", 0, 100, 40, FMT_PCT, 0},
     [P_TXTONE] = {"TEXTURE TONE", "TONE", 0, 100, 50, FMT_PCT, 0},
+    [P_TXOCT] = {"TEXTURE OCTAVE", "OCTAVE", -2, 1, 0, FMT_OCT, 1},
 };
 
 /* CHORD: voices 2, 3, 4 over voice 1, in 1/64 semitone (64 = a semitone), from plain to weird to dissonant */

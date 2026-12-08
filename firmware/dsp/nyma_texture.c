@@ -53,6 +53,7 @@ static struct {
     uint8_t type, btype;                         /* (btype: the bed playing, it fades before another) */
 } tx;
 static int32_t ny_tx_l[NY_BLOCK], ny_tx_r[NY_BLOCK], ny_tx_m[NY_BLOCK];
+static struct { uint32_t fn, fp, fany; int32_t pl, pr, xl, xr; } txr;   /* (OCTAVE: the resampling) */
 
 static uint32_t tx_rand(void)
 {
@@ -111,7 +112,7 @@ static tx_v_t *tx_modal(int32_t note, const int16_t *ratio, const int16_t *ampk,
     v->kind = TK_MODAL;
     v->note = note;
     for (k = 0; k < 3; k++) {
-        if (!ratio[k])
+        if (!ratio[k] || (base >> 8) > 1932735283u / (uint32_t)ratio[k])   /* (none over ~19.9 kHz: no aliasing) */
             continue;
         v->inc[k] = tx_mul(base, ratio[k]);
         v->ph[k] = tx_rand();
@@ -233,6 +234,8 @@ static void tx_init(void)
     for (i = 0; i < sizeof tx; i++)
         z[i] = 0;
     tx.rng = 0x6C078965u;
+    txr.fn = txr.fp = txr.fany = 0;
+    txr.pl = txr.pr = txr.xl = txr.xr = 0;
     tx.gust = tx.gust_t = 16384;
 }
 
@@ -385,14 +388,14 @@ static void tx_bed(uint32_t type, uint32_t n, int32_t b0, int32_t b1, int32_t gk
     }
 }
 
-static void texture_run(int32_t *l, int32_t *r, uint32_t n)
+/* one block of the texture at its own speed into ny_tx_l / _r; 0: nothing sounds */
+static uint32_t tx_gen(void)
 {
-    uint32_t type = (uint32_t)ny_clamp(ny.p[P_TXTYPE], 0, TX_COUNT - 1), i, k, any = 0;
-    int32_t lvl = ny.p[P_TXLVL], dens = ny.p[P_TXDENS], g0, g1, bed0 = tx.bed, bed1;
+    uint32_t n = NY_BLOCK, type = (uint32_t)ny_clamp(ny.p[P_TXTYPE], 0, TX_COUNT - 1), i, k, any = 0;
+    int32_t lvl = ny.p[P_TXLVL], dens = ny.p[P_TXDENS], bed0 = tx.bed, bed1;
     for (i = 0; i < n; i++)
         ny_tx_l[i] = ny_tx_r[i] = 0;
     tx.now++;
-    g1 = ny_sm(&tx.sg, lvl ? ny_level_q15(lvl) * TX_GAIN[type] >> 8 : 0, &g0);
     if (type != tx.type) {                       /* another type: what rings fades (its voices stay), the bed resets */
         tx.type = (uint8_t)type;
         tx.burst_left = 0;
@@ -573,6 +576,63 @@ static void texture_run(int32_t *l, int32_t *r, uint32_t n)
         int32_t gk = TX_GAIN[tx.btype] * 256 / TX_GAIN[type];   /* (a fading bed keeps its own level) */
         tx_bed(tx.btype, n, bed0, bed1, gk, dens);
         any = 1;
+    }
+    return any;
+}
+
+/* OCTAVE, as a sample played slower or faster: the texture made at 1/4, 1/2 or 2 x its speed and resampled -
+ * lower and slower (its rhythm, its rings, its crackle), or higher and quicker */
+static int32_t tx_fl[4 * NY_BLOCK], tx_fr[4 * NY_BLOCK], tx_al[NY_BLOCK], tx_ar[NY_BLOCK];
+static void texture_run(int32_t *l, int32_t *r, uint32_t n)
+{
+    uint32_t type = (uint32_t)ny_clamp(ny.p[P_TXTYPE], 0, TX_COUNT - 1), i, any;
+    int32_t lvl = ny.p[P_TXLVL], oct = ny_clamp(ny.p[P_TXOCT], -2, 1), g0, g1;
+    g1 = ny_sm(&tx.sg, lvl ? ny_level_q15(lvl) * TX_GAIN[type] >> 8 : 0, &g0);
+    if (oct >= 0) {
+        txr.fn = 0;
+        any = tx_gen();
+        if (oct) {                               /* twice as fast: two blocks, every other sample (1 2 1) */
+            for (i = 0; i < n; i++) {
+                tx_al[i] = ny_tx_l[i];
+                tx_ar[i] = ny_tx_r[i];
+            }
+            any |= tx_gen();
+            for (i = 0; i < n; i++) {
+                int32_t j = (int32_t)i * 2, *sl = j < (int32_t)n ? tx_al : ny_tx_l, *sr = j < (int32_t)n ? tx_ar : ny_tx_r;
+                int32_t a = j & (int32_t)(n - 1), cl = sl[a], cr = sr[a], nl = sl[a + 1], nr = sr[a + 1];
+                tx_fl[i] = (txr.xl + cl * 2 + nl) >> 2;
+                tx_fr[i] = (txr.xr + cr * 2 + nr) >> 2;
+                txr.xl = nl;
+                txr.xr = nr;
+            }
+            for (i = 0; i < n; i++) {
+                ny_tx_l[i] = tx_fl[i];
+                ny_tx_r[i] = tx_fr[i];
+            }
+        }
+    } else {                                     /* slower: one block, stretched 2 or 4 x (in a line between) */
+        uint32_t sh = (uint32_t)-oct, s = 1u << sh, m, f;
+        if (txr.fn < n) {
+            txr.fany = tx_gen();
+            for (m = 0; m < n; m++) {
+                int32_t pl = m ? ny_tx_l[m - 1] : txr.pl, pr = m ? ny_tx_r[m - 1] : txr.pr;
+                for (f = 0; f < s; f++) {
+                    tx_fl[m * s + f] = pl + (((ny_tx_l[m] - pl) * (int32_t)(f + 1)) >> sh);
+                    tx_fr[m * s + f] = pr + (((ny_tx_r[m] - pr) * (int32_t)(f + 1)) >> sh);
+                }
+            }
+            txr.pl = ny_tx_l[n - 1];
+            txr.pr = ny_tx_r[n - 1];
+            txr.fn = n * s;
+            txr.fp = 0;
+        }
+        for (i = 0; i < n; i++) {
+            ny_tx_l[i] = tx_fl[txr.fp + i];
+            ny_tx_r[i] = tx_fr[txr.fp + i];
+        }
+        txr.fp += n;
+        txr.fn -= n;
+        any = txr.fany;
     }
     if (!any && !g0 && !g1)
         return;

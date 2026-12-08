@@ -80,7 +80,7 @@ static const page_t PAGES[PG_COUNT] = {
     [PG_DET] = {"DETUNE", {P_DET1, P_DET2, P_DET3, P_DET4}, 1, -1},
     [PG_FM] = {"CROSS FM", {P_FM1, P_FM2, P_FM3, P_FM4}, 1, -1},
     [PG_NOISE] = {"NOISE", {P_NTYPE, P_NLVL, P_NTONE, P_NMOT}, 0, -1},
-    [PG_TEXTURE] = {"TEXTURE", {P_TXTYPE, P_TXLVL, P_TXDENS, P_TXTONE}, 0, -1},
+    [PG_TEXTURE] = {"TEXTURE", {P_TXTYPE, P_TXLVL, P_TXDENS, P_TXTONE}, 0, P_TXOCT},   /* (ALGORITHM: OCTAVE) */
     [PG_REVERB] = {"REVERB", {P_RSIZE, P_RTONE, P_RMOD, P_RMIX}, 0, P_RSHIM},
     [PG_DELAY] = {"DELAY", {P_DTIME, P_DFB, P_DMOD, P_DMIX}, 0, -1},
     [PG_DRIVE] = {"DRIVE", {P_XTYPE, P_XDRV, P_XTONE, P_XMIX}, 0, -1},
@@ -184,7 +184,7 @@ static const uint8_t CCMAP[][3] = {      /* first CC, first parameter, how many 
     {85, P_RSIZE, 4}, {89, P_ORDER, 1}, {90, P_RSHIM, 1}, {40, P_SUB1, 4}, {44, P_DET1, 4}, {48, P_SWTIME, 4},
     {52, P_L1RATE, 12}, {14, P_TRANS, 1}, {80, P_MUTE1, 4}, {9, P_GLVL, 1},
     {91, P_INSTR, 4}, {95, P_PAD, 4}, {36, P_MDRONE, 3}, {115, P_TREC, 4},
-    {33, P_TXTYPE, 1}, {34, P_TXDENS, 2}, {39, P_TXLVL, 1}};
+    {33, P_TXTYPE, 1}, {34, P_TXDENS, 2}, {39, P_TXLVL, 1}, {79, P_TXOCT, 1}};
 static int32_t cc_param(uint32_t cc)
 {
     uint32_t i;
@@ -1028,6 +1028,14 @@ static void value_text_v(int32_t pi, int32_t v, char *num, char *unit, uint32_t 
     }
     case FMT_FADE: put_fix(num, NY_GFADE10[v], 10u, NY_GFADE10[v] >= 100u ? 0u : 1u); put_s(unit, brief ? "s" : " s"); break;
     case FMT_LATCH: put_s(num, v ? "LATCH" : "HOLD"); break;
+    case FMT_OCT:
+        if (v > 0) *num++ = '+'; else if (v < 0) { *num++ = '-'; v = -v; }
+        num = put_u(num, (uint32_t)v);
+        if (brief)                               /* ("+1 OCT" in the small columns, the unit with the number) */
+            put_s(num, " OCT");
+        else
+            put_s(unit, " OCT");
+        break;
     case FMT_SEMI:
         if (v > 0) *num++ = '+'; else if (v < 0) { *num++ = '-'; v = -v; }
         put_u(num, (uint32_t)v);
@@ -2098,6 +2106,7 @@ static const char *const HELP[P_COUNT] = {
     [P_MDRONE] = "HOW LOUD THE DRONE IS", [P_MBOX] = "HOW LOUD THE MUSIC BOX IS", [P_MPAD] = "HOW LOUD THE AUTO PAD IS",
     [P_TXLVL] = "HOW LOUD THE TEXTURE IS (0: OFF)", [P_TXDENS] = "HOW MANY: RARE  <  >  BUSY",
     [P_TXTONE] = "LOWER, DARKER  <  >  HIGHER, BRIGHTER", [P_TXTYPE] = "LITTLE SOUNDS AROUND THE DRONE",
+    [P_TXOCT] = "SLOWER, LOWER  <  >  FASTER, HIGHER",
     [P_TREC] = "HOW HOT IT GOES ONTO THE TAPE: WARMTH", [P_TWOB] = "THE TAPE'S PITCH WAVERS",
     [P_TAGE] = "AN OLD CASSETTE: DARKER, HISS", [P_TWEAR] = "A WORN TAPE: DROPOUTS, SAGS",
 };
@@ -2309,9 +2318,9 @@ static void explain_text(int32_t pi, char *t)
     }
     case P_TXTYPE: {
         static const char *const D[10] = {"WIND CHIMES, TUNED TO THE DRONE", "SMALL BELLS NOW AND THEN",
-                                          "ICE AND GLASS, CLINKING", "WATER DROPS IN A CAVE", "RAIN, AND A FEW DROPS",
+                                          "ICE AND GLASS, CLINKING", "WATER DRIPPING, TUNED", "RAIN, NEAR AND FAR",
                                           "A FIRE: A ROAR, CRACKLES, POPS", "A RECORD'S CRACKLE AND HISS",
-                                          "HOLLOW WOODEN CHIMES", "OLD WOOD CREAKING", "LITTLE BIRDS, FAR AWAY"};
+                                          "HOLLOW WOODEN CHIMES", "OLD WOOD CREAKING", "A LITTLE BIRD SINGING"};
         h = D[ny_clamp(v, 0, 9)];
         break;
     }

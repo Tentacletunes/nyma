@@ -11,8 +11,9 @@
 - DROPS, CHIRPS and CREAKS too: drips that bend up and die in ~30 ms, in little clusters (a splash now and then);
   a small bird singing phrases that rise to its note and flutter; wood that sticks and slips 70 .. 340 times a
   second, wandering, for seconds.
+- Its ALGORITHM: OCTAVE, like a sample played slower or faster (the pitch, the rhythm, the rings): -2, -1, 0, +1.
 - The mixer has a fifth fader for it, on ALGORITHM.
-- MIDI: CC 33 texture type, 34 density, 35 tone, 39 its level.
+- MIDI: CC 33 texture type, 34 density, 35 tone, 39 its level, 79 its octave.
 - User presets keep it. (To make room: when all ten user presets hold long melodies, the longest keep at least 16
   of their notes.)
 

@@ -80,7 +80,7 @@ scenes, the last sound; press SAVE again to erase, any other button keeps everyt
 | DETUNE | a second, detuned oscillator per voice (up to 25 cents) | | | |
 | CROSS FM | voice 2 → 1 | 3 → 2 | 4 → 3 | 1 → 4 |
 | NOISE | type | level | tone | motion (gusts) |
-| TEXTURE | type (CHIMES, BELLS, GLASS, DROPS, RAIN, FIRE, VINYL, BAMBOO, CREAKS, CHIRPS) | level | density | tone (the register; chimes, bells, glass, drops follow the drone's scale) |
+| TEXTURE | type (CHIMES, BELLS, GLASS, DROPS, RAIN, FIRE, VINYL, BAMBOO, CREAKS, CHIRPS) | level | density | tone (the register; chimes, bells, glass, drops, chirps follow the drone's scale) · ALGORITHM: octave (−2 … +1, like a sample: slower and lower, faster and higher) |
 | DRONE SWELL | time | depth (the drone starts dark and opens over TIME) | drone fade in (PLAY) | drone fade out |
 | LFO 1–3 | rate (0.02 – 20 Hz) | depth | wave | target |
 | MUSIC BOX | instrument (the mood's 1 / 2 / 3; BLANK: any of all 10) | fit | variation (also the crank) | chance |
@@ -147,7 +147,8 @@ What NYMA does with it:
 - **TEXTURE** (HOME, after NOISE): a layer of little random sounds around the drone, while it plays: wind chimes,
   bells, glass, water drops, rain, a fire crackling, vinyl crackle, bamboo, creaking wood, far-away birds. The chimes,
   bells, glass and drops are tuned to the drone (its chord's scale); the rest stay noise. LEVEL (0: off, the
-  default), DENSITY (how many, the chimes come in gusts of wind), TONE (lower or higher). Through the effects, not
+  default), DENSITY (how many, the chimes come in gusts of wind), TONE (lower or higher); ALGORITHM: OCTAVE, like a
+  sample played slower or faster: one down is half speed (lower, slower, longer), two down a quarter, one up double. Through the effects, not
   into the grains. Its page shows each sound as it rings.
 - **MIX**: the drone's four voices, the music box, the auto pad, the noise, the texture (on ALGORITHM); its page is a
   mixer, a fader for each with its icon (lit while that part sounds).
@@ -185,7 +186,7 @@ USB-MIDI and TRS MIDI IN (type A), any channel.
 | CC 14 · 80–83 · 9 | transpose · voice mutes 1–4 · grains level |
 | CC 91–94 · 95–98 | MUSIC BOX instrument, fit, variation, chance · AUTO PAD pad, chance, swell, tone |
 | CC 36–38 · 39 | MIX drone, music box, pad · texture |
-| CC 33 · 34–35 | TEXTURE type · density, tone |
+| CC 33 · 34–35 · 79 | TEXTURE type · density, tone · octave |
 | CC 115–118 | MASTER TAPE rec level, wobble, age, wear |
 | CC 114 · 119 | REC: a tap (play mode / done) · erase the music box (on a rise through 64: a button or a pedal) |
 | CC 120, 123 | all off |
