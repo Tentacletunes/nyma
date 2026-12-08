@@ -2114,19 +2114,17 @@ static void draw_pad_page(int32_t y0, int32_t y1)
  * the pad a chord, the noise a scribble) and a fader: the line filled up to its level, the cap on it. */
 static void draw_mixer(int32_t y0, int32_t y1)
 {
-    static const int8_t PIDX[5] = {P_MDRONE, P_MBOX, P_MPAD, P_NLVL, P_TXLVL};
+    static const int8_t PIDX[4] = {P_MDRONE, P_MBOX, P_MPAD, P_NLVL};
     uint32_t i;
-    int32_t ft = y0 + 58, fb = y1 - 14, k;
-    for (i = 0; i < 5u; i++) {                   /* (the fifth, TEXTURE, on ALGORITHM) */
+    int32_t ft = y0 + 58, fb = y1 - 56, k;       /* (over the ALGORITHM box: TEXTURE's fader is in it) */
+    for (i = 0; i < 4u; i++) {
         const ny_param_t *pp = &NY_P[PIDX[i]];
-        int32_t cx = 24 + (int32_t)i * 48, v = ny.p[PIDX[i]], span = pp->max - pp->min;
+        int32_t cx = 32 + (int32_t)i * 56, v = ny.p[PIDX[i]], span = pp->max - pp->min;
         int32_t lv = span ? (v - pp->min) * (fb - ft) / span : 0, yc = fb - lv, iy = y0 + 32;
         int32_t live = v > pp->min && (i == 1u ? ph.playing : i == 2u ? ph.pad_env > 0 : ny.drone);
         uint16_t c = live ? C_INK : C_DIM;
         uint32_t a = live ? 15u : 9u;
         mix_icon(i, cx, iy, c, a, live);
-        if (i == 4u)                             /* (the fifth: on the ALGORITHM knob) */
-            text_at(cx, y1 - 13, "ALGO", C_DIM);
         for (k = 0; k <= 4; k++)                 /* the scale: a tick every quarter */
             gfx_fill(cx - 11, fb - k * (fb - ft) / 4, k == 0 || k == 4 ? 5 : 3, 1, C_RULE);
         gfx_fill(cx - 1, ft, 2, fb - ft + 1, C_RULE);   /* the fader's line */
@@ -2217,8 +2215,29 @@ static void draw_algo_box(int32_t y1)
     const page_t *pg = &PAGES[ui.page];
     char v[24], u[8], t[40];
     int32_t w, x0 = 4, yb = y1 - 48;
-    if (ui.page == PG_MIX)                         /* (the mixer: its fifth fader is the ALGORITHM's) */
-        return;              /* (30 px high, 18 px over the bottom bar) */
+    if (ui.page == PG_MIX) {                       /* the mixer: TEXTURE's fader, lying down in the box */
+        int32_t v = ny.p[P_TXLVL], live = v > 0 && ny.drone, hot = ui.mix_pi == P_TXLVL && fm1_ms < ui.mix_ms;
+        int32_t tx = x0 + 18, fx0 = tx + 84, fw = 70, fc = fx0 + v * fw / 100, k;
+        char num[8];
+        w = 214;
+        gfx_fill(x0, yb, w, 30, C_BG);
+        gfx_fill(x0, yb, w, 1, C_RULE); gfx_fill(x0, yb + 29, w, 1, C_RULE);
+        gfx_fill(x0, yb, 1, 30, C_RULE); gfx_fill(x0 + w - 1, yb, 1, 30, C_RULE);
+        for (k = 0; k < 6; k++)
+            gfx_fill(x0 + 6 + k, yb + 15 - k, 1, 2 * k + 1, C_ACC);
+        gfx_text(tx, yb + 2, &F_LABEL, "ALGORITHM", C_DIM);
+        for (k = 0; k < 3; k++)                    /* its icon: three little chimes */
+            gfx_fill(tx + k * 4, yb + 16, 2, 9 - k * 2, live ? C_INK : C_DIM);
+        gfx_text(tx + 16, yb + 15, &F_LABEL, "TEXTURE", live ? C_INK : C_DIM);
+        gfx_fill(fx0, yb + 21, fw, 1, C_RULE);     /* the fader, filled to the level, its cap */
+        if (v > 0)
+            gfx_fill(fx0, yb + 20, fc - fx0, 3, live ? C_ACC : C_DIM);
+        gfx_fill(fc - 2, yb + 15, 5, 13, hot ? C_ACC : C_INK);
+        gfx_fill(fc, yb + 17, 1, 9, C_BG);
+        put_s(put_u(num, (uint32_t)v), "%");
+        gfx_text(x0 + w - 6 - gfx_text_w(&F_LABEL, num), yb + 15, &F_LABEL, num, hot ? C_ACC : C_INK);
+        return;
+    }
     if (pg->alg >= 0) {
         value_text(pg->alg, v, u, 1);
         put_s(put_s(put_s(put_s(t, NY_P[pg->alg].brief), "  "), v), u[0] == ' ' ? u + 1 : u);

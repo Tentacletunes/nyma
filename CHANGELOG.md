@@ -12,7 +12,7 @@
   a small bird singing phrases that rise to its note and flutter; wood that sticks and slips 70 .. 340 times a
   second, wandering, for seconds.
 - Its ALGORITHM: OCTAVE, like a sample played slower or faster (the pitch, the rhythm, the rings): -2, -1, 0, +1.
-- The mixer has a fifth fader for it, on ALGORITHM.
+- The mixer: its level as a fader in the ALGORITHM box (K1-K4 stay the four faders above their columns).
 - TEXTURE's page: a scene for each type, moved by what it plays: chimes and bamboo swinging and lit when struck,
   bells ringing, ice glinting, ripples where drops land, rain falling, flames and embers, the record turning with its
   dust coming round to the needle, a beam bending as it creaks, a bird singing.
