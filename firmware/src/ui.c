@@ -2215,6 +2215,29 @@ static void draw_algo_box(int32_t y1)
     const page_t *pg = &PAGES[ui.page];
     char v[24], u[8], t[40];
     int32_t w, x0 = 4, yb = y1 - 48;
+    if (ui.page == PG_MIX) {                       /* the mixer: TEXTURE's fader, lying down in the box */
+        int32_t v = ny.p[P_TXLVL], live = v > 0 && ny.drone, hot = ui.mix_pi == P_TXLVL && fm1_ms < ui.mix_ms;
+        int32_t tx = x0 + 18, fx0 = tx + 84, fw = 62, fc = fx0 + v * fw / 100, k;
+        char num[8];
+        w = 214;
+        gfx_fill(x0, yb, w, 30, C_BG);
+        gfx_fill(x0, yb, w, 1, C_RULE); gfx_fill(x0, yb + 29, w, 1, C_RULE);
+        gfx_fill(x0, yb, 1, 30, C_RULE); gfx_fill(x0 + w - 1, yb, 1, 30, C_RULE);
+        for (k = 0; k < 6; k++)
+            gfx_fill(x0 + 6 + k, yb + 15 - k, 1, 2 * k + 1, C_ACC);
+        gfx_text(tx, yb + 2, &F_LABEL, "ALGORITHM", C_DIM);
+        for (k = 0; k < 3; k++)                    /* its icon: three little chimes */
+            gfx_fill(tx + k * 4, yb + 16, 2, 9 - k * 2, live ? C_INK : C_DIM);
+        gfx_text(tx + 16, yb + 15, &F_LABEL, "TEXTURE", live ? C_INK : C_DIM);
+        gfx_fill(fx0, yb + 21, fw, 1, C_RULE);     /* the fader, filled to the level, its cap */
+        if (v > 0)
+            gfx_fill(fx0, yb + 20, fc - fx0, 3, live ? C_ACC : C_DIM);
+        gfx_fill(fc - 2, yb + 15, 5, 13, hot ? C_ACC : C_INK);
+        gfx_fill(fc, yb + 17, 1, 9, C_BG);
+        put_s(put_u(num, (uint32_t)v), "%");
+        gfx_text(x0 + w - 6 - gfx_text_w(&F_LABEL, num), yb + 15, &F_LABEL, num, hot ? C_ACC : C_INK);
+        return;
+    }
     if (pg->alg >= 0) {
         const char *nm = pg->alg == P_MDRONE ? "DRONE LEVEL" : pg->alg == P_MBOX ? "MUSIC BOX LEVEL" :
                          pg->alg == P_MPAD ? "PAD LEVEL" : pg->alg == P_TXLVL ? "TEXTURE LEVEL" : NY_P[pg->alg].brief;

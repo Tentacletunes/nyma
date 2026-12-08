@@ -151,7 +151,7 @@ What NYMA does with it:
   sample played slower or faster: one down is half speed (lower, slower, longer), two down a quarter, one up double. Through the effects, not
   into the grains. Its page shows each sound as it rings.
 - **MIX**: the drone's four voices, the music box, the auto pad, the noise, the texture (on ALGORITHM); its page is a
-  mixer, a fader for each with its icon (lit while that part sounds); the texture's level is on ALGORITHM.
+  mixer, a fader for each with its icon (lit while that part sounds); the texture's fader lies in the ALGORITHM box.
 - **MASTER TAPE** (FX), an extra: everything (drone, grains, melody, pad, effects) onto a cassette at the very end;
   its page shows the cassette, turning when it is on, and a little one sits in the top bar. REC LEVEL: how hard it hits the tape (warm saturation, the level stays the same), WOBBLE, AGE, WEAR (dropouts
   and failures). All four at 0 (the default): off, nothing changes.
