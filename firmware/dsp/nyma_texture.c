@@ -39,7 +39,7 @@ static struct {
     int32_t hs_lp, hs_bp;                        /* RAIN / VINYL: the bed's band */
     uint32_t now;
     ny_sm_t sg;                                  /* LEVEL, gliding */
-    uint8_t type;
+    uint8_t type, btype;                         /* (btype: the bed playing, it fades before another) */
 } tx;
 static int32_t ny_tx_l[NY_BLOCK], ny_tx_r[NY_BLOCK], ny_tx_m[NY_BLOCK];
 
@@ -81,6 +81,7 @@ static tx_v_t *tx_voice(void)                    /* a free voice, else the quiet
     for (k = 0; k < 3u; k++)
         v->amp[k] = v->prev[k] = v->inc[k] = 0;
     v->glide_n = 0;
+    v->age = 0;
     v->lp = v->bp = 0;
     {
         int32_t p = (int32_t)tx_rnd(32768u);     /* somewhere between the speakers */
@@ -109,15 +110,21 @@ static tx_v_t *tx_modal(int32_t note, const int16_t *ratio, const int16_t *ampk,
     return v;
 }
 
-static void tx_burst(int32_t f_hz, int32_t q, int32_t ms, int32_t loud)
+static tx_v_t *tx_burst(int32_t f_hz, int32_t q, int32_t ms, int32_t loud)
 {
     tx_v_t *v = tx_voice();
     v->kind = TK_BURST;
     v->note = 0;
-    v->f = ny_clamp(f_hz * 2 * 3217 / 1000 * 16384 / 22059, 40, 29000);   /* 2 sin(pi f / fs), Q14 (approx) */
-    v->damp = ny_clamp(16384 / (q < 1 ? 1 : q), 400, 32000);
+    v->f = ny_clamp(f_hz * 51472 / 22059, 40, 15000);   /* 2 sin(pi f / fs) ~ pi f / (fs / 2), Q14; <= 6.7 kHz */
+    v->damp = ny_clamp(16384 / (q < 1 ? 1 : q), 400, 16384);   /* (both bounded: the filter stays stable) */
     v->amp[0] = loud;
     v->dec[0] = tx_dec(ms);
+    return v;
+}
+
+static void tx_tick(int32_t f_hz, int32_t loud)  /* VINYL: one impulse into a wide band, a crisp tick */
+{
+    tx_burst(f_hz, 1, 2, ny_clamp(loud, 0, 32767))->note = 1;
 }
 
 static void tx_trigger(uint32_t type, int32_t g)  /* one event of the type (g: the wind, Q15) */
@@ -148,11 +155,14 @@ static void tx_trigger(uint32_t type, int32_t g)  /* one event of the type (g: t
         break;
     }
     case TX_FIRE:                                /* a pop or a crackle: a short burst in a high band */
-        tx_burst(900 + (int32_t)tx_rnd(4000u) + ny.p[P_TXTONE] * 20, 3 + (int32_t)tx_rnd(5u), 4 + (int32_t)tx_rnd(20u),
+        tx_burst(1200 + (int32_t)tx_rnd(3500u) + ny.p[P_TXTONE] * 25, 3 + (int32_t)tx_rnd(5u), 4 + (int32_t)tx_rnd(20u),
                  loud);
         break;
-    case TX_VINYL:                               /* a click */
-        tx_burst(2500 + (int32_t)tx_rnd(5000u), 2, 2 + (int32_t)tx_rnd(4u), loud * 3 / 4);
+    case TX_VINYL:                               /* crackle: mostly tiny ticks, now and then a pop */
+        if (tx_rnd(8u))
+            tx_tick(2000 + (int32_t)tx_rnd(4000u) + ny.p[P_TXTONE] * 20, loud * (2 + (int32_t)tx_rnd(6u)) / 6);
+        else
+            tx_burst(500 + (int32_t)tx_rnd(600u) + ny.p[P_TXTONE] * 8, 1, 5 + (int32_t)tx_rnd(6u), ny_clamp(loud * 3 / 2, 0, 32767));
         break;
     case TX_BAMBOO: {                            /* hollow wood: low, short, two partials */
         static const int16_t R[3] = {256, 640, 0}, A[3] = {30000, 9000, 0}, M[3] = {140, 60, 0};
@@ -190,9 +200,9 @@ static void tx_trigger(uint32_t type, int32_t g)  /* one event of the type (g: t
 }
 
 /* how often, events a second at DENSITY 50 (x (DENSITY / 50)^2), by type; a run: how many come together */
-static const uint16_t TX_RATE10[TX_COUNT] = {14, 5, 18, 10, 30, 40, 50, 16, 2, 3};   /* x 0.1 a second */
-static const uint8_t TX_RUN[TX_COUNT] = {4, 1, 4, 2, 1, 3, 1, 5, 1, 4};
-static const uint16_t TX_GAIN[TX_COUNT] = {53, 124, 95, 274, 228, 315, 85, 226, 643, 477};   /* Q8: each about as loud */
+static const uint16_t TX_RATE10[TX_COUNT] = {14, 5, 18, 10, 30, 40, 250, 16, 2, 3};   /* x 0.1 a second */
+static const uint8_t TX_RUN[TX_COUNT] = {4, 1, 4, 2, 1, 3, 3, 5, 1, 4};
+static const uint16_t TX_GAIN[TX_COUNT] = {53, 124, 95, 274, 228, 315, 1000, 226, 643, 477};   /* Q8: each about as loud */
 
 static void tx_init(void)
 {
@@ -223,7 +233,11 @@ static void texture_run(int32_t *l, int32_t *r, uint32_t n)
     }
     tx.gust += (tx.gust_t - tx.gust) >> 9;
     /* the steady bed follows PLAY */
-    bed1 = ny.drone && lvl ? 32767 : 0;
+    if (type == TX_FIRE || type == TX_RAIN || type == TX_VINYL) {
+        if (!tx.bed || tx.btype == type)         /* (another bed: once the last one has faded) */
+            tx.btype = (uint8_t)type;
+    }
+    bed1 = ny.drone && lvl && tx.btype == type ? 32767 : 0;
     tx.bed += (bed1 - tx.bed) / 64;
     if (tx.bed - bed1 < 64 && bed1 - tx.bed < 64)
         tx.bed = bed1;
@@ -298,16 +312,17 @@ static void texture_run(int32_t *l, int32_t *r, uint32_t n)
             a0 = v->amp[0];
             v->amp[0] = (v->amp[0] * v->dec[0]) >> 15;
             a1 = v->amp[0];
-            for (i = 0; i < n; i++) {            /* noise x its decay, through the band */
-                int32_t x = (tx_noise() * (a0 + (((a1 - a0) * (int32_t)i) >> 5))) >> 15, hp;
+            for (i = 0; i < n; i++) {            /* noise x its decay, through the band (a tick: one impulse) */
+                int32_t x = v->note ? (!v->age && !i ? a0 * 2 : 0) : (tx_noise() * (a0 + (((a1 - a0) * (int32_t)i) >> 5))) >> 15, hp;
                 v->lp += (v->f * v->bp) >> 14;
                 hp = ny_clamp(x - v->lp - ((v->damp * v->bp) >> 14), -65535, 65535);
                 v->bp = ny_clamp(v->bp + ((v->f * hp) >> 14), -65535, 65535);
                 ny_tx_l[i] += (v->bp * v->gl) >> 15;
                 ny_tx_r[i] += (v->bp * v->gr) >> 15;
             }
-            if (a1 < 16 && v->bp < 64 && v->bp > -64)
-                v->on = 0;
+            v->age++;
+            if ((a1 < 16 && v->bp < 64 && v->bp > -64) || v->age > (int32_t)MS2B(400u))
+                v->on = 0;                       /* (400 ms at most, whatever happens) */
             break;
         case TK_CREAK: {
             int32_t env, ph2 = v->age * 512 / (v->life ? v->life : 1);   /* a half sine over its life */
@@ -353,8 +368,10 @@ static void texture_run(int32_t *l, int32_t *r, uint32_t n)
         }
     }
     /* the steady bed: FIRE a low roar, flickering; RAIN a hiss of tiny drops; VINYL a faint hiss */
-    if ((bed0 || bed1) && (type == TX_FIRE || type == TX_RAIN || type == TX_VINYL)) {
+    if (bed0 || bed1) {
+        int32_t gk = TX_GAIN[tx.btype] * 256 / TX_GAIN[type];   /* (a fading bed keeps its own level) */
         int32_t dn = 10 + dens, rk = dn * 410;   /* (busier: more of it; rk: dn / 160 in Q16) */
+        type = tx.btype;                         /* (from here on: the bed's own type) */
         any = 1;
         if (type == TX_FIRE) {
             tx.flick += (tx.flick_t - tx.flick) >> 4;
@@ -367,6 +384,11 @@ static void texture_run(int32_t *l, int32_t *r, uint32_t n)
                 tx.roar_lp += (nz - tx.roar_lp) >> 5;
                 tx.roar_lp2 += (tx.roar_lp - tx.roar_lp2) >> 4;
                 y = (tx.roar_lp2 * 3 * (tx.flick >> 1)) >> 14;
+            } else if (type == TX_VINYL) {       /* surface noise: a soft high hiss and a low rumble */
+                tx.hs_lp += (nz - tx.hs_lp) >> 1;
+                tx.roar_lp += (nz - tx.roar_lp) >> 6;    /* (the rumble: ~15 .. 110 Hz) */
+                tx.roar_lp2 += (tx.roar_lp - tx.roar_lp2) >> 9;
+                y = (((nz - tx.hs_lp) * 3) >> 10) + (((tx.roar_lp - tx.roar_lp2) * 3) >> 6);   /* (far under the crackle) */
             } else {                             /* a band of high hiss (RAIN: in grains) */
                 if (type == TX_RAIN && (tx_rand() & 1023u) < (uint32_t)dn * 3u)
                     nz *= 4;
@@ -375,7 +397,7 @@ static void texture_run(int32_t *l, int32_t *r, uint32_t n)
                 tx.hs_bp = ny_clamp(tx.hs_bp + ((3600 * hp) >> 14), -65535, 65535);
                 y = type == TX_RAIN ? (tx.hs_bp * (rk >> 4)) >> 12 : (tx.hs_bp * 2341) >> 15;
             }
-            y = (ny_clamp(y, -65535, 65535) * (b >> 1)) >> 14;
+            y = (((ny_clamp(y, -65535, 65535) * (b >> 1)) >> 14) * gk) >> 8;
             ny_tx_l[i] += y;
             ny_tx_r[i] += y;
         }
