@@ -90,7 +90,7 @@ scenes, the last sound; press SAVE again to erase, any other button keeps everyt
 | DRIVE | type (soft, hard, fold, fuzz, crush, decimate) | drive | tone | mix |
 | FX CHAIN | order (any of 6) | mix of the 1st | 2nd | 3rd effect |
 | GRAINS | level | fade in | fade out | keys: HOLD / LATCH |
-| MIX | drone | box (the music box and the pad) | noise | texture |
+| MIX | drone | noise | texture | box (the music box and the pad) |
 | MASTER TAPE | rec level | wobble | age | wear (all 0: off) |
 | SETUP | morph time | tuning (free, semitones, just) | MIDI clock sync | CC out |
 | AUTO | on / off | time a preset (1–15 min) | key effects | random chords |
@@ -150,8 +150,8 @@ What NYMA does with it:
   default), DENSITY (how many, the chimes come in gusts of wind), TONE (lower or higher); ALGORITHM: OCTAVE, like a
   sample played slower or faster: one down is half speed (lower, slower, longer), two down a quarter, one up double. Through the effects, not
   into the grains. Its page shows each sound as it rings.
-- **MIX**: four channels: the drone's four voices, BOX (the music box and the auto pad together; the pad's own
-  level, within it, on AUTO PAD's ALGORITHM), the noise, the texture. Its page is a mixer, a fader for each with its
+- **MIX**: four channels, in HOME's order: the drone's four voices, the noise, the texture, BOX (the music box
+  and the auto pad together; the pad's own level, within it, on AUTO PAD's ALGORITHM). Its page is a mixer, a fader for each with its
   icon (lit while that part sounds); a level turned anywhere shows the same mixer, small, that channel lit.
 - **MASTER TAPE** (FX), an extra: everything (drone, grains, melody, pad, effects) onto a cassette at the very end;
   its page shows the cassette, turning when it is on, and a little one sits in the top bar. REC LEVEL: how hard it hits the tape (warm saturation, the level stays the same), WOBBLE, AGE, WEAR (dropouts
