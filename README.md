@@ -54,7 +54,7 @@ of VARIATION, how often CHANCE plays, the reverb's tail, the echoes ...).
 | Control | Does |
 |---|---|
 | K1–K4 | the page's four values |
-| ALGORITHM | LEVEL: the drone's level (its fader) · the other voice pages: all four voices at once (WAVE: all to one wave) · PITCH: **CHORD** · MUSIC BOX, AUTO PAD, MIX: a level (the music box's, the pad's, the texture's) · TEXTURE: octave · REVERB: **SHIMMER** (a box at the screen's lower left, next to the knob, shows it) |
+| ALGORITHM | LEVEL: the drone's level (its fader) · the other voice pages: all four voices at once (WAVE: all to one wave) · PITCH: **CHORD** · MUSIC BOX: MUSIC's level · AUTO PAD: the pad's level · TEXTURE: octave · REVERB: **SHIMMER** (a box at the screen's lower left, next to the knob, shows it) |
 | SELECT knob | turn through all the pages |
 | PRESETS | the 20 moods, BLANK, then your user presets (they glide in over MORPH TIME) |
 | MASTER | output level |
@@ -90,7 +90,7 @@ scenes, the last sound; press SAVE again to erase, any other button keeps everyt
 | DRIVE | type (soft, hard, fold, fuzz, crush, decimate) | drive | tone | mix |
 | FX CHAIN | order (any of 6) | mix of the 1st | 2nd | 3rd effect |
 | GRAINS | level | fade in | fade out | keys: HOLD / LATCH |
-| MIX | drone | music box (the melody) | auto pad | noise (ALGORITHM: texture) |
+| MIX | drone | music (the music box and the pad) | noise | texture |
 | MASTER TAPE | rec level | wobble | age | wear (all 0: off) |
 | SETUP | morph time | tuning (free, semitones, just) | MIDI clock sync | CC out |
 | AUTO | on / off | time a preset (1–15 min) | key effects | random chords |
@@ -150,8 +150,9 @@ What NYMA does with it:
   default), DENSITY (how many, the chimes come in gusts of wind), TONE (lower or higher); ALGORITHM: OCTAVE, like a
   sample played slower or faster: one down is half speed (lower, slower, longer), two down a quarter, one up double. Through the effects, not
   into the grains. Its page shows each sound as it rings.
-- **MIX**: the drone's four voices, the music box, the auto pad, the noise, the texture (on ALGORITHM); its page is a
-  mixer, a fader for each with its icon (lit while that part sounds); the texture's fader lies in the ALGORITHM box.
+- **MIX**: four channels: the drone's four voices, MUSIC (the music box and the auto pad together; the pad's own
+  level, within it, on AUTO PAD's ALGORITHM), the noise, the texture. Its page is a mixer, a fader for each with its
+  icon (lit while that part sounds); a level turned anywhere shows the same mixer, small, that channel lit.
 - **MASTER TAPE** (FX), an extra: everything (drone, grains, melody, pad, effects) onto a cassette at the very end;
   its page shows the cassette, turning when it is on, and a little one sits in the top bar. REC LEVEL: how hard it hits the tape (warm saturation, the level stays the same), WOBBLE, AGE, WEAR (dropouts
   and failures). All four at 0 (the default): off, nothing changes.
@@ -185,7 +186,7 @@ USB-MIDI and TRS MIDI IN (type A), any channel.
 | CC 48–51 | DRONE SWELL time, depth, fade in, fade out |
 | CC 14 · 80–83 · 9 | transpose · voice mutes 1–4 · grains level |
 | CC 91–94 · 95–98 | MUSIC BOX instrument, fit, variation, chance · AUTO PAD pad, chance, swell, tone |
-| CC 36–38 · 39 | MIX drone, music box, pad · texture |
+| CC 36–39 | MIX drone, music, the pad (within music), texture |
 | CC 33 · 34–35 · 79 | TEXTURE type · density, tone · octave |
 | CC 115–118 | MASTER TAPE rec level, wobble, age, wear |
 | CC 114 · 119 | REC: a tap (play mode / done) · erase the music box (on a rise through 64: a button or a pedal) |

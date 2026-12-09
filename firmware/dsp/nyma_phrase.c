@@ -1037,6 +1037,7 @@ static void phrase_run(int32_t *l, int32_t *r, uint32_t n)
     ph_pad_run(n);
     if (ph.pad_env) {
         gp = ny_clamp(ny_level_q15(ny.p[P_MPAD]) * NY_KITG[ph_mood()][1] >> 8, 0, 65534);
+        gp = ny_clamp(gp * (ny_level_q15(ny.p[P_MBOX]) >> 4) / (ny_level_q15(70) >> 4), 0, 65534);   /* (MUSIC moves the pad too: at 70 as it was) */
         gp = ny_sm(&sgp, (gp >> 1) * ((ph.pad_xg > 0 ? ph.pad_xg : 0) >> 1) >> 13, &g0);   /* (and the dip to another sound) */
         for (i = 0; i < n; i++) {
             int32_t g = NY_SM_AT(g0, gp, i, n);

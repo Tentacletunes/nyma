@@ -34,7 +34,7 @@ enum {
                                               * the idea is corrected, how far each pass strays (and how unevenly the
                                               * crank turns), how often it plays */
     P_PAD, P_PCHANCE, P_PSWELL, P_PTONE,     /* AUTO PAD (ENV): off / the mood's pad 1..3, how often, its swell, tone */
-    P_MDRONE, P_MBOX, P_MPAD,                /* MIX (ENV): the drone, the music box, the pad (and NOISE's level) */
+    P_MDRONE, P_MBOX, P_MPAD,                /* MIX: the drone, MUSIC (the music box and the pad), the pad within it */
     P_TREC, P_TWOB, P_TAGE, P_TWEAR,         /* MASTER TAPE (FX): everything onto a cassette at the end; all 0: off */
     P_TXTYPE, P_TXLVL, P_TXDENS, P_TXTONE,   /* TEXTURE (HOME): chimes, drops, fire ... (nyma_texture.c); LEVEL 0: off */
     P_TXOCT,                                 /* TEXTURE's octave (its ALGORITHM), as a sample: -2 (1/4 speed) .. +1 */
@@ -183,8 +183,8 @@ static const ny_param_t NY_P[P_COUNT] = {
     [P_PSWELL] = {"AUTO PAD SWELL", "SWELL", 0, 100, 50, FMT_PCT, 0},
     [P_PTONE] = {"AUTO PAD TONE", "TONE", 0, 100, 50, FMT_PCT, 0},
     [P_MDRONE] = {"DRONE LEVEL", "DRONE", 0, 100, 100, FMT_PCT, 0},
-    [P_MBOX] = {"MUSIC BOX LEVEL", "BOX", 0, 100, 70, FMT_PCT, 0},
-    [P_MPAD] = {"AUTO PAD LEVEL", "PAD", 0, 100, 60, FMT_PCT, 0},
+    [P_MBOX] = {"MUSIC LEVEL", "MUSIC", 0, 100, 70, FMT_PCT, 0},   /* (the music box and the pad together) */
+    [P_MPAD] = {"AUTO PAD LEVEL", "PAD", 0, 100, 60, FMT_PCT, 0},   /* (the pad within MUSIC) */
     [P_TREC] = {"MASTER REC LEVEL", "REC", 0, 100, 0, FMT_PCT, 0},
     [P_TWOB] = {"MASTER WOBBLE", "WOBBLE", 0, 100, 0, FMT_PCT, 0},
     [P_TAGE] = {"MASTER AGE", "AGE", 0, 100, 0, FMT_PCT, 0},
