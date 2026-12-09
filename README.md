@@ -79,17 +79,17 @@ scenes, the last sound; press SAVE again to erase, any other button keeps everyt
 | SUB | a sine an octave below each voice | | | |
 | DETUNE | a second, detuned oscillator per voice (up to 25 cents) | | | |
 | CROSS FM | voice 2 → 1 | 3 → 2 | 4 → 3 | 1 → 4 |
-| NOISE | type | level | tone | motion (gusts) |
-| TEXTURE | type (CHIMES, BELLS, GLASS, DROPS, RAIN, FIRE, VINYL, BAMBOO, CREAKS, CHIRPS) | level | density | tone (the register; chimes, bells, glass, drops, chirps follow the drone's scale) · ALGORITHM: octave (−2 … +1, like a sample: slower and lower, faster and higher) |
+| NOISE | type | motion (gusts) | tone | level |
+| TEXTURE | type (CHIMES, BELLS, GLASS, DROPS, RAIN, FIRE, VINYL, BAMBOO, CREAKS, CHIRPS) | density | tone (the register; chimes, bells, glass, drops, chirps follow the drone's scale) | level · ALGORITHM: octave (−2 … +1, like a sample: slower and lower, faster and higher) |
 | DRONE SWELL | time | depth (the drone starts dark and opens over TIME) | drone fade in (PLAY) | drone fade out |
 | LFO 1–3 | rate (0.02 – 20 Hz) | depth | wave | target |
 | MUSIC BOX | instrument (the mood's 1 / 2 / 3; BLANK: any of all 10) | fit | variation (also the crank) | chance |
 | AUTO PAD | off / the mood's pad 1 / 2 / 3 (BLANK: any of all 8) | swell (how slowly it comes and goes) | tone | chance |
-| REVERB | size (0.8 s … 60 s, FREEZE) | tone | mod | mix |
+| REVERB | size (0.8 s … 60 s, FREEZE) | mod | tone | mix |
 | DELAY | time (20 ms … 1.4 s) | feedback | mod (wow, flutter) | mix |
 | DRIVE | type (soft, hard, fold, fuzz, crush, decimate) | drive | tone | mix |
 | FX CHAIN | order (any of 6) | mix of the 1st | 2nd | 3rd effect |
-| GRAINS | level | fade in | fade out | keys: HOLD / LATCH |
+| GRAINS | keys: HOLD / LATCH | fade in | fade out | level |
 | MIX | drone | noise | texture | box (the music box and the pad) |
 | MASTER TAPE | rec level | wobble | age | wear (all 0: off) |
 | SETUP | morph time | tuning (free, semitones, just) | MIDI clock sync | CC out |

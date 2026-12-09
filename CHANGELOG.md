@@ -12,6 +12,8 @@
   a small bird singing phrases that rise to its note and flutter; wood that sticks and slips 70 .. 340 times a
   second, wandering, for seconds.
 - Its ALGORITHM: OCTAVE, like a sample played slower or faster (the pitch, the rhythm, the rings): -2, -1, 0, +1.
+- The same knob for the same job: TONE on K3 and the level / mix on K4 wherever a page has them (NOISE: type, motion,
+  tone, level; TEXTURE: type, density, tone, level; REVERB: size, mod, tone, mix; GRAINS: keys, in, out, level).
 - MIX, four channels in HOME's order: DRONE, NOISE, TEXTURE, BOX (the music box and the pad together, at 70 % as before).
 - A level turned anywhere shows the mixer small, its channel lit. ALGORITHM is a level where you are: on LEVEL the
   drone's, on MUSIC BOX its channel's, on AUTO PAD the pad's (within it). The MUSIC BOX and AUTO PAD pages made room.

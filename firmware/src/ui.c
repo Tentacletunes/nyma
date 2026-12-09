@@ -79,13 +79,13 @@ static const page_t PAGES[PG_COUNT] = {
     [PG_SUB] = {"SUB", {P_SUB1, P_SUB2, P_SUB3, P_SUB4}, 1, -1},
     [PG_DET] = {"DETUNE", {P_DET1, P_DET2, P_DET3, P_DET4}, 1, -1},
     [PG_FM] = {"CROSS FM", {P_FM1, P_FM2, P_FM3, P_FM4}, 1, -1},
-    [PG_NOISE] = {"NOISE", {P_NTYPE, P_NLVL, P_NTONE, P_NMOT}, 0, -1},
-    [PG_TEXTURE] = {"TEXTURE", {P_TXTYPE, P_TXLVL, P_TXDENS, P_TXTONE}, 0, P_TXOCT},   /* (ALGORITHM: OCTAVE) */
-    [PG_REVERB] = {"REVERB", {P_RSIZE, P_RTONE, P_RMOD, P_RMIX}, 0, P_RSHIM},
+    [PG_NOISE] = {"NOISE", {P_NTYPE, P_NMOT, P_NTONE, P_NLVL}, 0, -1},   /* (TONE on K3, the level on K4: everywhere) */
+    [PG_TEXTURE] = {"TEXTURE", {P_TXTYPE, P_TXDENS, P_TXTONE, P_TXLVL}, 0, P_TXOCT},   /* (ALGORITHM: OCTAVE) */
+    [PG_REVERB] = {"REVERB", {P_RSIZE, P_RMOD, P_RTONE, P_RMIX}, 0, P_RSHIM},
     [PG_DELAY] = {"DELAY", {P_DTIME, P_DFB, P_DMOD, P_DMIX}, 0, -1},
     [PG_DRIVE] = {"DRIVE", {P_XTYPE, P_XDRV, P_XTONE, P_XMIX}, 0, -1},
     [PG_CHAIN] = {"FX CHAIN", {P_ORDER, P_XMIX, P_DMIX, P_RMIX}, 0, -1},   /* (K2..K4 follow the order: slot_of) */
-    [PG_GRAINS] = {"GRAINS", {P_GLVL, P_GIN, P_GOUT, P_GLATCH}, 0, -1},
+    [PG_GRAINS] = {"GRAINS", {P_GLATCH, P_GIN, P_GOUT, P_GLVL}, 0, -1},
     [PG_MTAPE] = {"MASTER TAPE", {P_TREC, P_TWOB, P_TAGE, P_TWEAR}, 0, -1},
     [PG_LFO1] = {"LFO 1", {P_L1RATE, P_L1DEPTH, P_L1WAVE, P_L1DEST}, 0, -1},
     [PG_LFO2] = {"LFO 2", {P_L2RATE, P_L2DEPTH, P_L2WAVE, P_L2DEST}, 0, -1},
@@ -1114,9 +1114,9 @@ static const char *tiny_label(uint32_t pg, uint32_t i)
 {
     static const char *const V[4] = {"V1", "V2", "V3", "V4"};
     static const char *const T[PG_COUNT][4] = {
-        [PG_NOISE] = {"TYPE", "LEVEL", "TONE", "MOTION"}, [PG_TEXTURE] = {"TYPE", "LEVEL", "DENSITY", "TONE"}, [PG_REVERB] = {"SIZE", "TONE", "MOD", "MIX"},
+        [PG_NOISE] = {"TYPE", "MOTION", "TONE", "LEVEL"}, [PG_TEXTURE] = {"TYPE", "DENSITY", "TONE", "LEVEL"}, [PG_REVERB] = {"SIZE", "MOD", "TONE", "MIX"},
         [PG_DELAY] = {"TIME", "FDBK", "MOD", "MIX"}, [PG_DRIVE] = {"TYPE", "DRIVE", "TONE", "MIX"},
-        [PG_GRAINS] = {"LEVEL", "IN", "OUT", "KEYS"}, [PG_LFO1] = {"RATE", "DEPTH", "WAVE", "TARGET"},
+        [PG_GRAINS] = {"KEYS", "IN", "OUT", "LEVEL"}, [PG_LFO1] = {"RATE", "DEPTH", "WAVE", "TARGET"},
         [PG_LFO2] = {"RATE", "DEPTH", "WAVE", "TARGET"}, [PG_LFO3] = {"RATE", "DEPTH", "WAVE", "TARGET"},
         [PG_SWELL] = {"TIME", "DEPTH", "FADE IN", "OUT"}, [PG_SETUP] = {"MORPH", "TUNING", "SYNC", "CC OUT"},
         [PG_AUTO] = {"AUTO", "TIME", "KEY FX", "CHORDS"}, [PG_MIX] = {"DRONE", "NOISE", "TEXTURE", "BOX"},
@@ -1651,7 +1651,7 @@ static void draw_texture_page(int32_t y0, int32_t y1)
     gfx_fill(0, y0, 240, y1 - y0, C_BG);
     text_mid(y0 + 8, &F_WIDE, NY_TX_NAME[ty], on ? C_INK : C_DIM);
     if (!on) {
-        text_mid(mid, &F_LABEL, "LEVEL 0: TURN K2 UP", C_DIM);
+        text_mid(mid, &F_LABEL, "LEVEL 0: TURN K4 UP", C_DIM);
         return;
     }
     switch (ty) {
@@ -1921,7 +1921,7 @@ static void draw_noise_page(int32_t y0, int32_t y1)
     gfx_fill(0, y0, 240, y1 - y0, C_BG);
     text_mid(y0 + 8, &F_WIDE, NY_NOISE_NAME[nt], on ? C_INK : C_DIM);
     if (!on) {
-        text_mid((top + bot) / 2, &F_LABEL, "LEVEL 0: TURN K2 UP", C_DIM);
+        text_mid((top + bot) / 2, &F_LABEL, "LEVEL 0: TURN K4 UP", C_DIM);
         return;
     }
     if (lev < 2)
