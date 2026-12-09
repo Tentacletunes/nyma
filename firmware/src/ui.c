@@ -91,8 +91,8 @@ static const page_t PAGES[PG_COUNT] = {
     [PG_LFO2] = {"LFO 2", {P_L2RATE, P_L2DEPTH, P_L2WAVE, P_L2DEST}, 0, -1},
     [PG_LFO3] = {"LFO 3", {P_L3RATE, P_L3DEPTH, P_L3WAVE, P_L3DEST}, 0, -1},
     [PG_SWELL] = {"DRONE SWELL", {P_SWTIME, P_SWDEPTH, P_FADEIN, P_FADEOUT}, 0, -1},
-    [PG_MIX] = {"MIX", {P_MDRONE, P_MBOX, P_NLVL, P_TXLVL}, 0, -1},   /* (four channels: MUSIC the music box and the pad) */
-    [PG_MELODY] = {"MUSIC BOX", {P_INSTR, P_FIT, P_VAR, P_MCHANCE}, 0, P_MBOX},   /* (ALGORITHM: MUSIC's level) */
+    [PG_MIX] = {"MIX", {P_MDRONE, P_MBOX, P_NLVL, P_TXLVL}, 0, -1},   /* (four channels: BOX the music box and the pad) */
+    [PG_MELODY] = {"MUSIC BOX", {P_INSTR, P_FIT, P_VAR, P_MCHANCE}, 0, P_MBOX},   /* (ALGORITHM: its channel's level) */
     [PG_PAD] = {"AUTO PAD", {P_PAD, P_PSWELL, P_PTONE, P_PCHANCE}, 0, P_MPAD},   /* (CHANCE on K4, as on MUSIC BOX) */
     [PG_SETUP] = {"SETUP", {P_MORPH, P_SNAP, P_SYNC, P_CCOUT}, 0, -1},
     [PG_AUTO] = {"AUTO", {P_AUTO, P_ATIME, P_AKEYS, P_ACHORD}, 0, -1},
@@ -1119,9 +1119,9 @@ static const char *tiny_label(uint32_t pg, uint32_t i)
         [PG_GRAINS] = {"LEVEL", "IN", "OUT", "KEYS"}, [PG_LFO1] = {"RATE", "DEPTH", "WAVE", "TARGET"},
         [PG_LFO2] = {"RATE", "DEPTH", "WAVE", "TARGET"}, [PG_LFO3] = {"RATE", "DEPTH", "WAVE", "TARGET"},
         [PG_SWELL] = {"TIME", "DEPTH", "FADE IN", "OUT"}, [PG_SETUP] = {"MORPH", "TUNING", "SYNC", "CC OUT"},
-        [PG_AUTO] = {"AUTO", "TIME", "KEY FX", "CHORDS"}, [PG_MIX] = {"DRONE", "MUSIC", "NOISE", "TEXTURE"},
+        [PG_AUTO] = {"AUTO", "TIME", "KEY FX", "CHORDS"}, [PG_MIX] = {"DRONE", "BOX", "NOISE", "TEXTURE"},
         [PG_MELODY] = {"INSTR", "FIT", "VARY", "CHANCE"}, [PG_PAD] = {"PAD", "SWELL", "TONE", "CHANCE"},
-        [PG_MTAPE] = {"REC", "WOBBLE", "AGE", "WEAR"}, [PG_REC] = {"INSTR", "FIT", "MUSIC", "DRONE"}};
+        [PG_MTAPE] = {"REC", "WOBBLE", "AGE", "WEAR"}, [PG_REC] = {"INSTR", "FIT", "BOX", "DRONE"}};
     if (PAGES[pg].voices)
         return V[i];
     if (pg == PG_CHAIN)
@@ -2110,7 +2110,7 @@ static void draw_pad_page(int32_t y0, int32_t y1)
     text_mid(y0 + 110, &F_LABEL, st, ph.pad_env ? C_ACC : C_DIM);
 }
 
-/* MIX: a mixer, four channel strips (DRONE, MUSIC: the music box and the pad, NOISE, TEXTURE), each with its icon and a
+/* MIX: a mixer, four channel strips (DRONE, BOX: the music box and the pad, NOISE, TEXTURE), each with its icon and a
  * fader: the line filled up to its level, the cap on it; `hot` lit. The MIX page, and small when a level is turned. */
 static int32_t mix_strip_of(int32_t pi)
 {
@@ -2221,7 +2221,7 @@ static void draw_algo_box(int32_t y1)
     char v[24], u[8], t[40];
     int32_t w, x0 = 4, yb = y1 - 48;
     if (pg->alg >= 0) {
-        const char *nm = pg->alg == P_MDRONE ? "DRONE LEVEL" : pg->alg == P_MBOX ? "MUSIC LEVEL" :
+        const char *nm = pg->alg == P_MDRONE ? "DRONE LEVEL" : pg->alg == P_MBOX ? "MUSIC BOX LEVEL" :
                          pg->alg == P_MPAD ? "PAD LEVEL" : pg->alg == P_TXLVL ? "TEXTURE LEVEL" : NY_P[pg->alg].brief;
         value_text(pg->alg, v, u, 1);              /* (a level: its name says so) */
         put_s(put_s(put_s(put_s(t, nm), "  "), v), u[0] == ' ' ? u + 1 : u);
@@ -2440,7 +2440,7 @@ static const char *const HELP[P_COUNT] = {
     [P_AUTO] = "NYMA PLAYS BY ITSELF, PRESET TO PRESET", [P_ATIME] = "HOW LONG EACH PRESET PLAYS",
     [P_AKEYS] = "HOW OFTEN IT ADDS A KEY LAYER", [P_ACHORD] = "NOW AND THEN A NEW CHORD",
     [P_PAD] = "PADS PLAYING THE MUSIC BOX'S CHORDS", [P_PTONE] = "DARKER  <  THE PAD  >  BRIGHTER",
-    [P_MDRONE] = "HOW LOUD THE DRONE IS", [P_MBOX] = "THE MUSIC BOX AND THE PAD", [P_MPAD] = "THE PAD, WITHIN MUSIC",
+    [P_MDRONE] = "HOW LOUD THE DRONE IS", [P_MBOX] = "THE MUSIC BOX AND THE PAD", [P_MPAD] = "THE PAD, WITHIN THE MUSIC BOX",
     [P_TXLVL] = "HOW LOUD THE TEXTURE IS", [P_TXDENS] = "HOW MANY: RARE  <  >  BUSY",
     [P_TXTONE] = "LOWER, DARKER  <  >  HIGHER, BRIGHTER", [P_TXTYPE] = "LITTLE SOUNDS AROUND THE DRONE",
     [P_TXOCT] = "SLOWER, LOWER  <  >  FASTER, HIGHER",
