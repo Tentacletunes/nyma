@@ -373,6 +373,7 @@ static void show(int32_t pi)                   /* the value full screen for 1.6 
     }
     ui.edit_pi = pi;
     ui.edit_ms = fm1_ms + 1600u;
+    ui.pr_ms = 0;                                  /* (a knob turned: its value, not the mood's name) */
     ui.kick = 160;
 }
 
@@ -2253,7 +2254,29 @@ static void draw_algo_box(int32_t y1)
     }
 }
 
-/* the mood, and what goes over it: the preset's name (PRESETS turned), the key pressed */
+/* a new mood (a preset chosen, AUTO): its animation full screen, its name, where it is in the list; nothing else */
+static void draw_preset_view(void)
+{
+    char t[16], nb[16], *q = t;
+    const char *nm = preset_name(ny.p[P_PRESET], nb);
+    uint32_t li = pl_index(ny.p[P_PRESET]), n = pl_count();
+    gfx_fill(0, 0, 240, 240, C_BG);
+    gfx_amul = (uint32_t)ui.vbright;
+    scene_draw((uint32_t)ny.p[P_MOOD], 0, 240, (int32_t)(ui.vt & 0xFFFFFFu), ui.lvl + ui.kick);
+    gfx_amul = 256;
+    if (li < 9u)
+        *q++ = '0';
+    q = put_u(q, li + 1u);
+    q = put_s(q, " / ");
+    put_u(q, n);
+    gfx_fill(0, 240 - 52, 240, 52, C_BG);
+    text_mid(240 - 48, &F_WIDE, nm, C_INK);
+    text_mid(240 - 22, &F_LABEL, t, C_ACC);
+    gfx_text(10, 108, &F_MID, "<", li ? C_DIM : C_RULE);
+    gfx_text(218, 108, &F_MID, ">", li + 1u < n ? C_DIM : C_RULE);
+}
+
+/* the mood, and what goes over it: the key pressed */
 static void draw_mood(int32_t y0, int32_t y1)
 {
     uint32_t now = fm1_ms;
@@ -2321,21 +2344,6 @@ static void draw_mood(int32_t y0, int32_t y1)
             }
             text_mid(ym + 76, &F_LABEL, "THEN IT PLAYS YOUR MELODY", C_DIM);
         }
-    }
-    if (now < ui.pr_ms) {
-        char t[16], nb[16], *q = t;
-        const char *nm = preset_name(ny.p[P_PRESET], nb);
-        uint32_t li = pl_index(ny.p[P_PRESET]), n = pl_count();
-        if (li < 9u)
-            *q++ = '0';
-        q = put_u(q, li + 1u);
-        q = put_s(q, " / ");
-        put_u(q, n);
-        gfx_fill(0, y1 - 46, 240, 44, C_BG);
-        text_mid(y1 - 42, &F_WIDE, nm, C_INK);
-        text_mid(y1 - 18, &F_LABEL, t, C_ACC);
-        gfx_text(10, (y0 + y1) / 2 - 12, &F_MID, "<", li ? C_DIM : C_RULE);
-        gfx_text(218, (y0 + y1) / 2 - 12, &F_MID, ">", li + 1u < n ? C_DIM : C_RULE);
     }
     if (ny.p[P_AUTO]) {                            /* AUTO: a loop sign in the middle, bright as it comes on, then a
                                                 * faint watermark the mood shows through */
@@ -3090,6 +3098,16 @@ static void ui_frame(void)
             draw_save();
             gfx_flush_rows(0, 240);
         }
+        ui.full = 0;
+        ui.frames++;
+        return;
+    }
+    if (now < ui.pr_ms && !ui.rehearse) {          /* a new mood: full screen, whatever the page (no bars, no boxes) */
+        if (!ui.was_edit)
+            ui.full = 1;
+        ui.was_edit = 1;
+        draw_preset_view();
+        gfx_flush_rows(0, 240);
         ui.full = 0;
         ui.frames++;
         return;
