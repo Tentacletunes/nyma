@@ -28,6 +28,9 @@
 #include "fm1_adc.h"
 #include "fm1_lcd_hw.h"
 #include "fm1_audio.h"
+/* a flash write or erase stops the interrupts, the LED scan too: the lines go dark (not one column stuck lit, a
+ * blink); the next scan lights them again */
+#define FL_IRQ_OFF_HOOK() fm1__led_lines(0)
 #include "fm1_flash.h"
 #include "libc.c"
 #include "usb.c"
@@ -280,6 +283,7 @@ static void blog_open(uint8_t p3, uint8_t src)
     }
     if (blog_at > BLOG_END - 64u) {                /* full: start again */
         f = irq_save();
+        FL_IRQ_OFF_HOOK();
         FL_FAR(fl_erase4k_ram)(BLOG_SECT, &took);
         irq_restore(f);
         blog_at = 0;

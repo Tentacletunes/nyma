@@ -149,7 +149,8 @@ What NYMA does with it:
   bells, glass and drops are tuned to the drone (its chord's scale); the rest stay noise. LEVEL (0: off, the
   default), DENSITY (how many, the chimes come in gusts of wind), TONE (lower or higher); ALGORITHM: OCTAVE, like a
   sample played slower or faster: one down is half speed (lower, slower, longer), two down a quarter, one up double. Through the effects, not
-  into the grains. Its page shows each sound as it rings.
+  into the grains. Its page shows each sound as it rings. It stays as you set it when you change presets (a user
+  preset saved with a texture brings its own).
 - **MIX**: four channels, in HOME's order: the drone's four voices, the noise, the texture, BOX (the music box
   and the auto pad together; the pad's own level, within it, on AUTO PAD's ALGORITHM). Its page is a mixer, a fader for each with its
   icon (lit while that part sounds); a level turned anywhere shows the same mixer, small, that channel lit.

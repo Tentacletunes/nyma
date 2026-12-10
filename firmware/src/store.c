@@ -147,6 +147,7 @@ static void st_erase(void)
 {
     uint32_t took, f = irq_save();
     audio_silence();
+    FL_IRQ_OFF_HOOK();
     FL_FAR(fl_erase4k_ram)(ST_SECT, &took);
     irq_restore(f);
     st_at = 0;
@@ -162,6 +163,7 @@ static uint32_t store_boot(void)
         return 0;
     for (o = 0; o < ST_END && st_at == ST_END && !foreign; o += 256u) {
         f = irq_save();
+        FL_IRQ_OFF_HOOK();
         FL_FAR(fl_read_ram)(ST_SECT + o, buf, 256);
         irq_restore(f);
         for (i = 0; i < 256u;) {
@@ -312,6 +314,7 @@ static int pr_load_from(uint32_t off, uint32_t *seq)   /* a record at off, of an
     uint32_t np, bytes, i, k, sum, magic, f, o;
     for (o = 0; o < sizeof buf; o += 256u) {
         f = irq_save();
+        FL_IRQ_OFF_HOOK();
         FL_FAR(fl_read_ram)(off + o, buf + o, 256);
         irq_restore(f);
     }
@@ -440,6 +443,7 @@ static int pr_save(uint32_t k)
         audio_quiet();                         /* the erase stops everything for ~20 ms: faded out first */
         f = irq_save();
         audio_silence();
+        FL_IRQ_OFF_HOOK();
         rc = FL_FAR(fl_erase4k_ram)(off, &took);
         irq_restore(f);
         if (!rc)
@@ -484,6 +488,7 @@ static int store_erase_all(void)
         fm1_wdt_feed();
         f = irq_save();
         audio_silence();
+        FL_IRQ_OFF_HOOK();
         rc |= FL_FAR(fl_erase4k_ram)(S[i], &took);
         irq_restore(f);
     }

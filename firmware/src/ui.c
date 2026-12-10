@@ -315,6 +315,11 @@ static void preset_load_ms(int32_t e, uint32_t ms, int32_t chord)   /* ms 0: MOR
     }
     if (chord >= 0)
         v[P_CHORD] = (int16_t)chord;
+    if (e < (int32_t)NY_NPRESET || !v[P_TXLVL]) {   /* TEXTURE stays as you set it (a user preset saved with one: its own) */
+        static const int8_t TXP[5] = {P_TXTYPE, P_TXLVL, P_TXDENS, P_TXTONE, P_TXOCT};
+        for (i = 0; i < 5u; i++)
+            v[TXP[i]] = ny.p[TXP[i]];
+    }
     if (ms)
         morph_to_ms(v, ms);
     else
