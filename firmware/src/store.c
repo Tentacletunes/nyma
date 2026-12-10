@@ -65,7 +65,42 @@ static void st_load_tape(const uint8_t *r)
  * for as long as it takes: a whole 256-byte page can outlast the audio's half buffer (2.9 ms, half of it rendering)
  * and the output hiccups: a pop. So: 32 bytes at a time (well under a millisecond each), each started just after the
  * audio interrupt has refilled its half, when it has the most time to spare. */
+/* a write stops the interrupts for each chunk, the LED scan with them: 8 chunks in a row read as a blink (DIM
+ * buttons the most). Once running, a record goes out a chunk at a time, one every ST_GAP_MS (store_service): each
+ * pause alone is too short to see. At start-up (st_live 0, before the audio and the LEDs) at once. */
+#define ST_GAP_MS 50u
+static uint8_t st_live;
+static uint8_t st_q[2u * ST_REC];               /* (at most the sound and the tape, one after the other) */
+static uint32_t st_q_dst, st_q_len, st_q_done, st_q_ms;
+static int st_fl_write_now(uint32_t off, const uint8_t *p, uint32_t n);
 static int st_fl_write(uint32_t off, const uint8_t *p, uint32_t n)
+{
+    uint32_t i;
+    if (!st_live)
+        return st_fl_write_now(off, p, n);
+    if (!st_q_len)
+        st_q_dst = off, st_q_done = 0;
+    if (off != st_q_dst + st_q_len || st_q_len + n > sizeof st_q)
+        return st_fl_write_now(off, p, n);      /* (not the next in a row, or no room: as before) */
+    for (i = 0; i < n; i++)
+        st_q[st_q_len + i] = p[i];
+    st_q_len += n;
+    return 0;
+}
+static uint32_t st_q_step(void)                 /* main loop: the next chunk when its time has come; 1: still busy */
+{
+    if (st_q_done >= st_q_len) {
+        st_q_len = st_q_done = 0;
+        return 0;
+    }
+    if (fm1_ms - st_q_ms < ST_GAP_MS)
+        return 1;
+    st_fl_write_now(st_q_dst + st_q_done, st_q + st_q_done, 32u);
+    st_q_done += 32u;
+    st_q_ms = fm1_ms;
+    return 1;
+}
+static int st_fl_write_now(uint32_t off, const uint8_t *p, uint32_t n)
 {
     while (n) {
         uint32_t c = n > 32u ? 32u : n, h = audio_halves, t0 = fm1_ms;
@@ -197,6 +232,7 @@ static uint32_t store_boot(void)
             st_write_tape();
     }
     ny_phr_changed = 0;
+    st_live = 1;                               /* (from now on records go out a chunk at a time) */
     return found;
 }
 
@@ -219,7 +255,11 @@ static uint32_t st_quiet(void)                 /* nothing sounds: the drone, the
 }
 static void store_service(void)                /* main loop */
 {
-    uint32_t tape = ny_phr_changed, snd = st_dirty && (int32_t)(fm1_ms - st_due) >= 0;
+    uint32_t tape, snd;
+    if (st_q_step())                           /* (a record still going out, a chunk at a time) */
+        return;
+    tape = ny_phr_changed;
+    snd = st_dirty && (int32_t)(fm1_ms - st_due) >= 0;
     if ((!tape && !snd) || !flash_ok)
         return;
     if (st_at + ST_REC > ST_END) {             /* full: erase only while nothing sounds (no click in a drone), then

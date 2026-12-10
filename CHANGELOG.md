@@ -14,8 +14,8 @@
 - Its ALGORITHM: OCTAVE, like a sample played slower or faster (the pitch, the rhythm, the rings): -2, -1, 0, +1.
 - TEXTURE stays as you set it when you change presets (the moods, AUTO, MIDI program change); a user preset saved
   with a texture brings its own.
-- The button lights no longer blink when the sound is kept (3 s after a change): while the flash is written and
-  nothing scans them, they go dark for a moment instead of one column staying lit.
+- The button lights no longer blink when the sound is kept (3 s after a change): the record goes to the flash in
+  small pieces, one every 50 ms (each write stops the LED scan for a moment; eight in a row read as a blink).
 - No clicks: OCTAVE fades out and in (~6 ms) as it changes speed; a voice taken for a new sound while still ringing
   fades out instead of stopping; a texture's sounds keep their loudness when the type changes; strikes start from zero.
 - The same knob for the same job: TONE on K3 and the level / mix on K4 wherever a page has them (NOISE: type, motion,

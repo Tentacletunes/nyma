@@ -5,6 +5,10 @@
  * drop into UBOOT, so a broken build can always be replaced), RAM sections, hardware guards; then the LCD,
  * keys (TIMER5, 10 kHz), audio (ALNK0 half-buffer interrupt) and USB (MIDI, serial console, the update entry). */
 #include <stdint.h>
+/* a flash write or erase stops the interrupts, the LED scan too: the lines go dark (not one column stuck lit, a
+ * blink); the next scan lights them again. (Before every include: fm1_clock.h brings fm1_flash.h in early.) */
+static void nyma_leds_dark(void);
+#define FL_IRQ_OFF_HOOK() nyma_leds_dark()
 #define FELUCCA_CDC 1                         /* USB serial: a status line (CPU load) every second */
 #define FELUCCA_OTA 1                         /* the installer can replace NYMA over USB-MIDI */
 #ifndef NYMA_BUILD
@@ -28,9 +32,6 @@
 #include "fm1_adc.h"
 #include "fm1_lcd_hw.h"
 #include "fm1_audio.h"
-/* a flash write or erase stops the interrupts, the LED scan too: the lines go dark (not one column stuck lit, a
- * blink); the next scan lights them again */
-#define FL_IRQ_OFF_HOOK() fm1__led_lines(0)
 #include "fm1_flash.h"
 #include "libc.c"
 #include "usb.c"
@@ -47,6 +48,7 @@
 #include "gfx.c"
 #include "scenes.c"
 #include "ui.c"
+static void nyma_leds_dark(void) { fm1__led_lines(0); }
 
 extern uint32_t _data_start[], _data_end[], _data_load[], _bss_start[], _bss_end[];
 extern uint32_t _rt_start[], _rt_end[], _rt_load[], _pool_start[], _pool_end[];
