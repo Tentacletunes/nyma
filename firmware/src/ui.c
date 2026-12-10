@@ -320,6 +320,10 @@ static void preset_load_ms(int32_t e, uint32_t ms, int32_t chord)   /* ms 0: MOR
         for (i = 0; i < 5u; i++)
             v[TXP[i]] = ny.p[TXP[i]];
     }
+    if (e < (int32_t)NY_NPRESET || !(v[P_TREC] | v[P_TWOB] | v[P_TAGE] | v[P_TWEAR])) {   /* MASTER TAPE the same */
+        for (i = P_TREC; i <= P_TWEAR; i++)
+            v[i] = ny.p[i];
+    }
     if (ms)
         morph_to_ms(v, ms);
     else

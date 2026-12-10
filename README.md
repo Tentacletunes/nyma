@@ -137,8 +137,9 @@ What NYMA does with it:
   leaves the one playing). The 20 moods and BLANK, and the scenes, share the idea that is playing: going from a user
   preset back to a mood keeps that preset's idea playing.
 - In BLANK the instrument and the auto pad can be any of all of them (10 instruments, 8 pads).
-- Almost every mood comes with a touch of MASTER TAPE (barely there; BROKEN RADIO and DREAM MACHINE more); BLANK
-  without. Turn it to 0 for the clean sound.
+- MASTER TAPE and TEXTURE stay as you set them when you change presets (the moods, AUTO, a program change); a user
+  preset saved with them on brings its own. On a first start the tape is ARCTIC SPRING's touch; 0 for the clean
+  sound.
 - When the drone changes (a preset, a chord, AUTO), the next pass fits the new harmony.
 - **AUTO PAD**: four voices on the chord the melody suggests (from the drone's scale); at a new chord each voice
   moves to the nearest note of it, with a soft dip (no gliding), steady; one chord a pass, two for long ones. CHANCE: how often it plays, on its own (0: never, 100: always, under the
