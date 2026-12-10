@@ -29,10 +29,11 @@ typedef struct {
     int32_t pinc_d, age, life;                   /* CREAK: the rate's slide; blocks lived, its length */
     uint32_t cinc_end;                           /* CHIRP: where its sweep goes */
     int32_t note;                                /* (for the screen: the pitch, MIDI) */
+    uint8_t ty, fade;                            /* the type it was made as (its loudness); a ghost's fade (blocks left) */
 } tx_v_t;
 
 static struct {
-    tx_v_t v[TX_V];
+    tx_v_t v[TX_V + 1u];                         /* (the last: a ghost, a stolen voice fading out) */
     uint32_t rng;
     int32_t gust, gust_t;                        /* the wind, Q15 */
     uint32_t gust_next;
@@ -56,7 +57,7 @@ static struct {
     uint8_t type, btype;                         /* (btype: the bed playing, it fades before another) */
 } tx;
 static int32_t ny_tx_l[NY_BLOCK], ny_tx_r[NY_BLOCK], ny_tx_m[NY_BLOCK];
-static struct { uint32_t fn, fp, fany; int32_t pl, pr, xl, xr; } txr;   /* (OCTAVE: the resampling) */
+static struct { uint32_t fn, fp, fany; int32_t pl, pr, xl, xr, og; int8_t oa; } txr;   /* (OCTAVE: the resampling; og/oa the fade) */
 /* for the screen: what happened lately (where L .. R, how high, how loud: 0 .. 255; when, in tx.now) */
 #define TX_EV 16u
 static struct { uint32_t n, t[TX_EV]; uint8_t x[TX_EV], y[TX_EV], a[TX_EV]; } txe;
@@ -105,6 +106,12 @@ static tx_v_t *tx_voice(void)                    /* a free voice, else the quiet
     }
     tx_v_t *v = &tx.v[best];
     uint32_t k;   /* (C99) */
+    if (v->on && (v->kind != TK_MODAL || low > 64)) {   /* still sounding: it fades out as a ghost (no click) */
+        tx.v[TX_V] = *v;
+        tx.v[TX_V].fade = 8;
+    }
+    v->fade = 0;
+    v->ty = tx.type;
     for (k = 0; k < 3u; k++)
         v->amp[k] = v->prev[k] = v->inc[k] = 0;
     v->glide_n = 0;
@@ -130,7 +137,7 @@ static tx_v_t *tx_modal(int32_t note, const int16_t *ratio, const int16_t *ampk,
         if (!ratio[k] || (base >> 8) > 1932735283u / (uint32_t)ratio[k])   /* (none over ~19.9 kHz: no aliasing) */
             continue;
         v->inc[k] = tx_mul(base, ratio[k]);
-        v->ph[k] = tx_rand();
+        v->ph[k] = 0;                            /* (from zero: a sharp strike, no step) */
         v->amp[k] = ny_clamp((ampk[k] * loud >> 15) * (k ? br : 70) / 70, 0, 32767);
         v->dec[k] = tx_dec(ms[k] * (int32_t)(80 + tx_rnd(41u)) / 100);
     }
@@ -262,6 +269,8 @@ static void tx_init(void)
     tx.rng = 0x6C078965u;
     txr.fn = txr.fp = txr.fany = 0;
     txr.pl = txr.pr = txr.xl = txr.xr = 0;
+    txr.og = 32767;
+    txr.oa = 0;
     tx.gust = tx.gust_t = 16384;
 }
 
@@ -443,7 +452,9 @@ static uint32_t tx_gen(void)
         if (!tx.bed || tx.btype == type)         /* (another bed: once the last one has faded) */
             tx.btype = (uint8_t)type;
     }
-    bed1 = ny.drone && lvl && tx.btype == type ? 32767 : 0;
+    bed1 = ny.drone && lvl && tx.btype == type && (type == TX_FIRE || type == TX_RAIN || type == TX_VINYL) ? 32767 : 0;
+    if (!bed1 && !tx.bed && tx.btype != TX_FIRE && tx.btype != TX_RAIN)
+        tx.btype = TX_VINYL;                     /* (no bed: btype never a type without one) */
     tx.bed += (bed1 - tx.bed) / 64;
     if (tx.bed - bed1 < 64 && bed1 - tx.bed < 64)
         tx.bed = bed1;
@@ -468,13 +479,20 @@ static uint32_t tx_gen(void)
                                        MS2B(60u + tx_rnd(windy ? 400u : 150u)));
         }
     }
-    /* the voices */
-    for (k = 0; k < TX_V; k++) {
+    /* the voices (and a ghost); each as loud as the type it was made as, whatever plays now */
+    for (k = 0; k < TX_V + 1u; k++) {
         tx_v_t *v = &tx.v[k];
-        int32_t a0, a1;
+        int32_t a0, a1, gl, gr, last = 0;
         if (!v->on)
             continue;
         any = 1;
+        gl = (v->gl * TX_GAIN[v->ty]) >> 8;     /* (its type's loudness: up to ~4 x, Q15) */
+        gr = (v->gr * TX_GAIN[v->ty]) >> 8;
+        if (v->fade) {                           /* (a ghost: down in 8 blocks, ~6 ms) */
+            gl = gl * v->fade / 9;
+            gr = gr * v->fade / 9;
+            last = !--v->fade;
+        }
         switch (v->kind) {
         case TK_MODAL: {
             int32_t live = 0, j, nl = 0;
@@ -512,8 +530,8 @@ static uint32_t tx_gen(void)
                 v->ph[jl[j]] = ph;
             }
             for (i = 0; i < n; i++) {
-                ny_tx_l[i] += (ny_tx_m[i] * v->gl) >> 15;
-                ny_tx_r[i] += (ny_tx_m[i] * v->gr) >> 15;
+                ny_tx_l[i] += ((ny_tx_m[i] >> 3) * (gl >> 3)) >> 9;
+                ny_tx_r[i] += ((ny_tx_m[i] >> 3) * (gr >> 3)) >> 9;
             }
             break;
         }
@@ -526,8 +544,8 @@ static uint32_t tx_gen(void)
                 v->lp += (v->f * v->bp) >> 14;
                 hp = ny_clamp(x - v->lp - ((v->damp * v->bp) >> 14), -65535, 65535);
                 v->bp = ny_clamp(v->bp + ((v->f * hp) >> 14), -65535, 65535);
-                ny_tx_l[i] += (v->bp * v->gl) >> 15;
-                ny_tx_r[i] += (v->bp * v->gr) >> 15;
+                ny_tx_l[i] += ((v->bp >> 3) * (gl >> 3)) >> 9;
+                ny_tx_r[i] += ((v->bp >> 3) * (gr >> 3)) >> 9;
             }
             v->age++;
             if ((a1 < 16 && v->bp < 64 && v->bp > -64) || v->age > (int32_t)MS2B(400u))
@@ -562,8 +580,8 @@ static uint32_t tx_gen(void)
                 h = ny_clamp(x - v->lp2 - ((16000 * v->bp2) >> 14), -131071, 131071);
                 v->bp2 = ny_clamp(v->bp2 + ((v->f2 * h) >> 14), -65535, 65535);
                 y = ny_clamp(v->bp + v->bp2 * 2, -65535, 65535);
-                ny_tx_l[i] += (y * v->gl) >> 15;
-                ny_tx_r[i] += (y * v->gr) >> 15;
+                ny_tx_l[i] += ((y >> 3) * (gl >> 3)) >> 9;
+                ny_tx_r[i] += ((y >> 3) * (gr >> 3)) >> 9;
             }
             if (v->age > v->life + (int32_t)MS2B(200u))
                 v->on = 0;
@@ -594,18 +612,20 @@ static uint32_t tx_gen(void)
                 v->ph[0] += v->inc[0];
                 s = NY_SINE[v->ph[0] >> 22] + NY_SINE[(v->ph[0] << 1) >> 22] / 5;   /* (and a faint overtone) */
                 s = (s * (e0 + (((e1 - e0) * (int32_t)i) >> 5))) >> 15;
-                ny_tx_l[i] += (s * v->gl) >> 15;
-                ny_tx_r[i] += (s * v->gr) >> 15;
+                ny_tx_l[i] += ((s >> 3) * (gl >> 3)) >> 9;
+                ny_tx_r[i] += ((s >> 3) * (gr >> 3)) >> 9;
             }
             if (v->age >= v->life)
                 v->on = 0;
             break;
         }
         }
+        if (last)
+            v->on = 0;
     }
     /* the steady bed (FIRE, RAIN, VINYL), each side its own */
     if (bed0 || bed1) {
-        int32_t gk = TX_GAIN[tx.btype] * 256 / TX_GAIN[type];   /* (a fading bed keeps its own level) */
+        int32_t gk = TX_GAIN[tx.btype];         /* (its own type's loudness, Q8) */
         tx_bed(tx.btype, n, bed0, bed1, gk, dens);
         any = 1;
     }
@@ -617,9 +637,20 @@ static uint32_t tx_gen(void)
 static int32_t tx_fl[4 * NY_BLOCK], tx_fr[4 * NY_BLOCK], tx_al[NY_BLOCK], tx_ar[NY_BLOCK];
 static void texture_run(int32_t *l, int32_t *r, uint32_t n)
 {
-    uint32_t type = (uint32_t)ny_clamp(ny.p[P_TXTYPE], 0, TX_COUNT - 1), i, any;
-    int32_t lvl = ny.p[P_TXLVL], oct = ny_clamp(ny.p[P_TXOCT], -2, 1), g0, g1;
-    g1 = ny_sm(&tx.sg, lvl ? ny_level_q15(lvl) * TX_GAIN[type] >> 8 : 0, &g0);
+    uint32_t i, any;
+    int32_t lvl = ny.p[P_TXLVL], oct = ny_clamp(ny.p[P_TXOCT], -2, 1), g0, g1, o0 = txr.og, o1;
+    g1 = ny_sm(&tx.sg, lvl ? ny_level_q15(lvl) : 0, &g0);   /* (LEVEL only: each voice and bed carries its type's loudness) */
+    if (oct != txr.oa) {                         /* another OCTAVE: out in ~6 ms, then the new speed, in again */
+        txr.og = txr.og > 4096 ? txr.og - 4096 : 0;
+        if (!o0) {
+            txr.oa = (int8_t)oct;
+            txr.fn = 0;
+            txr.pl = txr.pr = txr.xl = txr.xr = 0;
+        }
+    } else
+        txr.og = txr.og < 32767 - 4096 ? txr.og + 4096 : 32767;
+    o1 = txr.og;
+    oct = txr.oa;
     if (oct >= 0) {
         txr.fn = 0;
         any = tx_gen();
@@ -668,9 +699,9 @@ static void texture_run(int32_t *l, int32_t *r, uint32_t n)
     }
     if (!any && !g0 && !g1)
         return;
-    for (i = 0; i < n; i++) {                    /* LEVEL, onto the mix (before the effects) */
-        int32_t g = NY_SM_AT(g0, g1, i, n);
-        l[i] = ny_clamp(l[i] + (((ny_clamp(ny_tx_l[i], -131071, 131071) >> 2) * (g >> 1)) >> 12), -65535, 65535);
-        r[i] = ny_clamp(r[i] + (((ny_clamp(ny_tx_r[i], -131071, 131071) >> 2) * (g >> 1)) >> 12), -65535, 65535);
+    for (i = 0; i < n; i++) {                    /* LEVEL (and the OCTAVE fade), onto the mix (before the effects) */
+        int32_t g = (NY_SM_AT(g0, g1, i, n) >> 1) * (NY_SM_AT(o0, o1, i, n) >> 1) >> 13;
+        l[i] = ny_clamp(l[i] + (((ny_clamp(ny_tx_l[i], -1048575, 1048575) >> 4) * (g >> 1)) >> 10), -65535, 65535);
+        r[i] = ny_clamp(r[i] + (((ny_clamp(ny_tx_r[i], -1048575, 1048575) >> 4) * (g >> 1)) >> 10), -65535, 65535);
     }
 }
