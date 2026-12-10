@@ -13,7 +13,7 @@
   second, wandering, for seconds.
 - Its ALGORITHM: OCTAVE, like a sample played slower or faster (the pitch, the rhythm, the rings): -2, -1, 0, +1.
 - TEXTURE and MASTER TAPE stay as you set them when you change presets (the moods, AUTO, MIDI program change); a
-  user preset saved with them on brings its own. (The tape starts as ARCTIC SPRING's touch on a first start.)
+  user preset saved with them on brings its own; BLANK clears them, a start from zero. (The tape starts as ARCTIC SPRING's touch on a first start.)
 - The button lights no longer blink when the sound is kept (3 s after a change): the record goes to the flash in
   small pieces, one every 50 ms (each write stops the LED scan for a moment; eight in a row read as a blink).
 - No clicks: OCTAVE fades out and in (~6 ms) as it changes speed; a voice taken for a new sound while still ringing
