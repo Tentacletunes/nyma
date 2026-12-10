@@ -18,7 +18,11 @@
 
 ## About
 
-**Version 2.0.1: an ambient machine.** Press **REC**, play a few notes, any notes, press **REC** again. NYMA keeps your
+**Version 2.1: textures.** Around the drone, a new layer of little random sounds that feel real: wind chimes,
+bells, glass, water drops, rain, a fire, an old record, bamboo, creaking wood, a bird; the pitched ones tuned to the
+drone, OCTAVE plays them slower or faster like a sample, and each has its own living picture.
+
+**An ambient machine.** Press **REC**, play a few notes, any notes, press **REC** again. NYMA keeps your
 idea in a hand-cranked **music box** and turns it into an endless piece: it fits the notes to the drone, plays them
 on one of the mood's three instruments, a little different every time (the hand on the crank a little uneven too),
 with silences, and an **auto pad** plays the melody's chords, coming and going on its own. A touch of **MASTER TAPE**
