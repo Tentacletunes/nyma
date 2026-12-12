@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.3
+
+- USB audio: the FM-1 shows up on a computer as an audio input (NYMA FM-1, class compliant, no driver): record NYMA
+  straight into a DAW over the cable, 16-bit stereo, 44.1 or 48 kHz (resampled in the FM-1), after MASTER. MIDI and
+  the installer work as before, on the same cable.
+
 ## 2.2.3
 
 - LEVEL: ALGORITHM moves all four voices' levels together again, as before 2.1 (and as on the other voice pages).

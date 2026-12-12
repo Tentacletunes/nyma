@@ -18,6 +18,9 @@
 
 ## About
 
+**Version 2.3: USB audio.** Record NYMA straight into a computer over the USB cable: it shows up as an audio input,
+no driver needed.
+
 **Version 2.2: texture blooms.** On the TEXTURE page the keys now weave the texture itself into rhythm: each
 step catches a drop, a crackle or a chime and turns it into a swelling, fluttering tone, a ring tuned to the drone or
 a reversed rise, 27 patterns on a steady clock. The mixer gets an FX SEND per channel (hold FX, turn K1-K4).
@@ -42,7 +45,7 @@ fades in while you hold it (or latch it). A big modulated **reverb** (with FREEZ
 
 **20 mood presets**, each with its own animated scene that breathes with the sound, **BLANK** to start from zero, 10 user presets, **MORPH**
 between sounds, three **scenes** to glide between, and **AUTO**: an endless player that wanders through the presets
-by itself. The sound is kept over a power-off. MIDI in and out over USB and the TRS jack, clock sync.
+by itself. The sound is kept over a power-off. MIDI in and out over USB and the TRS jack, clock sync. **USB audio**: record NYMA straight into a computer over the cable.
 
 ## Controls
 
@@ -216,6 +219,13 @@ USB-MIDI and TRS MIDI IN (type A), any channel.
 | CC 120, 123 | all off |
 
 With **CC OUT** on (SETUP), turning a knob sends the same CC over USB (channel 1): record automation in a DAW.
+
+## USB audio
+
+Connect the FM-1 to a computer with a USB cable: next to its MIDI port it shows up as an audio input, **NYMA FM-1**
+(class compliant: no driver on macOS, Windows, Linux or iPad). Pick it as the input in your DAW or recorder: 16-bit
+stereo, 44.1 or 48 kHz (the computer chooses; 48 kHz is resampled in the FM-1). It carries exactly what the FM-1 plays,
+after MASTER (the knob sets the recording level too; the loudest it gets is about -6 dBFS, room to spare).
 
 ## Presets
 

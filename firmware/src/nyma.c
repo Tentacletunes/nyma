@@ -11,6 +11,11 @@ static void nyma_leds_dark(void);
 #define FL_IRQ_OFF_HOOK() nyma_leds_dark()
 #define FELUCCA_CDC 1                         /* USB serial: a status line (CPU load) every second */
 #define FELUCCA_OTA 1                         /* the installer can replace NYMA over USB-MIDI */
+
+#define FELUCCA_UAC 1                         /* USB audio: a computer records NYMA over the cable (16-bit stereo, */
+#define FELUCCA_UAC_48K 1                     /* 44.1 or 48 kHz, uac_fir.h), the output as the FM-1 plays it; */
+#define FELUCCA_UAC_DEEP 1                    /* a half more in hand (a render may take most of its time) */
+#define HALF_FRAMES 128u                       /* 2.9 ms a half buffer (the audio below; usb.c sizes its ring by it) */
 #ifndef NYMA_BUILD
 #define NYMA_BUILD "dev"
 #endif
@@ -63,7 +68,6 @@ static uint32_t boots_ok;
 static uint8_t blog_main;
 
 /* ---------------------------------------------------------------- audio --- */
-#define HALF_FRAMES 128u                       /* 2.9 ms a half buffer */
 #define HALF_WORDS (HALF_FRAMES * 2u)
 #define OUT_SHIFT 7                            /* Q15 -> the codec's 24-bit word, -6 dBFS ceiling (as Felucca) */
 static int32_t abuf[2u * HALF_WORDS] __attribute__((aligned(4)));
@@ -87,6 +91,7 @@ void fm1_alnk0_irq(void)
     if (p & FM1_AUDIO_HALF) {
         uint32_t half = fm1_audio_free_half(), b, i, us;
         int32_t *o = &abuf[half * HALF_WORDS];
+        uac_render_start();                    /* USB audio: is a computer reading? */
         for (b = 0; b < HALF_FRAMES; b += NY_BLOCK) {
             int32_t *q = o + 2u * b;
             dsp_render(q, NY_BLOCK);
@@ -104,6 +109,7 @@ void fm1_alnk0_irq(void)
                 }
                 out_g = g1;
             }
+            uac_tap(q, NY_BLOCK);              /* (to USB as it goes out: after MASTER, the fades) */
         }
         fm1_audio_ack_half();
         audio_halves++;
@@ -129,7 +135,7 @@ static void audio_init(void)
 /* ---------------------------------------------------------------- 10 kHz tick --- */
 void fm1_timer5_irq(void)                      /* prio 4, above the audio (3): the key scan never waits */
 {
-    static uint32_t sub, last, acc, owed;
+    static uint32_t sub, last, acc, owed, uowed;
     uint32_t t0 = fm1_ticks();
     fm1_timer5_ack();
     fm1_input_tick();
@@ -142,16 +148,21 @@ void fm1_timer5_irq(void)                      /* prio 4, above the audio (3): t
     if (++sub == 5u) {
         sub = 0;
         owed = 1;                              /* 2 kHz: USB */
+        uowed = 1;
     }
     if (sub == 2u)
         uart_midi_poll();                      /* 2 kHz, also during the audio: TRS MIDI IN */
-    if (in_audio) {                            /* nested in the render: USB waits for the next tick */
+    if (in_audio) {                            /* nested in the render: USB waits for the next tick, */
+        if (uowed) {                           /* but for USB audio's packets: one each ms, whatever renders */
+            uowed = 0;
+            uac_service();
+        }
         t5_nested += fm1_ticks() - t0;
         return;
     }
     if (owed) {
-        owed = 0;
-        usb_poll();
+        owed = uowed = 0;
+        usb_poll();                            /* (USB audio's packets too) */
     }
 }
 extern void isr_timer5(void);
