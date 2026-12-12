@@ -8,12 +8,15 @@
   the music box. Kept over preset changes like TEXTURE and MASTER TAPE (a user preset saved with them brings its own;
   BLANK: all 100).
 - TEXTURE GRAINS: on the TEXTURE page the keys pick rhythmic grains made of the texture alone (the keys' usual grains
-  are the drone's): 27 patterns on a steady 100 BPM clock, from SUB THUD, REVERSE, LOOP, STUTTER and GATE over
-  PULSE, GALLOP, TRIPLETS, SWING, MORSE, ROLL, PING PONG, to arpeggios (OCT BOUNCE, FIFTHS, ARP UP / DOWN) and SCATTER,
-  SPRAY, TICKS, CLOCKWORK, CRYSTALS. One at a time: a key turns its pattern on (the one before off), the same key
-  again turns the grains off. Its box beside ALGORITHM shows the pattern and its bar; its key's light blinks with the
-  steps. The grains go with the texture (its LEVEL, its FX SEND), seek the loud moments of it (a sparse texture still
-  has something to cut) and some patterns chop the texture itself. Kept over preset changes with the texture.
+  are the drone's), woven like granular "weaving" of field recordings: each step catches the loudest moment of the
+  texture and plays it again and again in overlapping micro-grains, so a drop or a click becomes a tone that swells
+  and fades (a BLOOM), rings at a note of the drone's scale (KNOCK, RING, RATCHET), rises reversed (REVERSE,
+  BACKWASH) or weaves into a steady cloud (WEAVE, HALO). 27 patterns on a steady 100 BPM clock, low and slow to high
+  and loose: DEEP BLOOM, TIDE, BACKWASH, WEAVE LOW, BLOOM LOW, KNOCK, BLOOM, BREATH, REVERSE, WEAVE, PULSE, GALLOP,
+  TRIPLETS, SWING, BROKEN, STUTTER, ROLL, RING, RATCHET, PING PONG, OCT BOUNCE, FIFTHS, ARP UP, ARP DOWN, HALO,
+  SCATTER, SPARK. One at a time: a key turns its pattern on (the one before off), the same key again turns the grains
+  off. Its box beside ALGORITHM shows the pattern and its bar; its key's light blinks with the steps. The grains go
+  with the texture (its LEVEL, its FX SEND) and mostly take its place; kept over preset changes with the texture.
 - REC (the music box's play mode): the keys light up as you play them, instead of showing the grain layers.
 - TEXTURE DROPS without the pops and clicks: the splash after a drop was a hard digital click (loud, as DROPS is
   boosted the most); now a faint short hiss, and on one drop in three. Every texture's sounds also end more softly:

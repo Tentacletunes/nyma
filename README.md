@@ -156,10 +156,12 @@ What NYMA does with it:
   sample played slower or faster: one down is half speed (lower, slower, longer), two down a quarter, one up double. Through the effects, not
   into the keys' grains. Its page shows each sound as it rings. It stays as you set it when you change presets (a user
   preset saved with a texture brings its own).
-- **TEXTURE GRAINS**: on the TEXTURE page the keys pick the texture's own grains, rhythmic patterns cut from the
-  texture alone, on a steady 100 BPM clock (F3 → G5): sub thud, slow mo, backspin, reverse, loop, stutter, gate, half
-  gate, pulse, gallop, triplets, swing, broken, morse, skip, roll, ping pong, warble, oct bounce, fifths, arp up, arp
-  down, scatter, spray, ticks, clockwork, crystals. One at a time: a key turns its pattern on (and the one before
+- **TEXTURE GRAINS**: on the TEXTURE page the keys pick the texture's own grains, on a steady 100 BPM clock: each
+  step catches the loudest moment of the texture and weaves it, again and again in overlapping micro-grains, into a
+  bloom that swells and fades, a ring at a note of the drone's scale, a reversed swell or a steady cloud (F3 → G5):
+  deep bloom, tide, backwash, weave low, bloom low, knock, bloom, breath, reverse, weave, pulse, gallop, triplets,
+  swing, broken, stutter, roll, ring, ratchet, ping pong, oct bounce, fifths, arp up, arp down, halo, scatter,
+  spark. One at a time: a key turns its pattern on (and the one before
   off), the same key again turns them off. The box beside ALGORITHM shows the pattern and its bar, and the key's
   light blinks with the steps. They follow the texture's LEVEL and FX SEND, and stay with the texture over preset
   changes.
