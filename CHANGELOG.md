@@ -4,7 +4,8 @@
 
 - USB audio: the FM-1 shows up on a computer as an audio input (NYMA FM-1, class compliant, no driver): record NYMA
   straight into a DAW over the cable, 16-bit stereo, 44.1 or 48 kHz (resampled in the FM-1), after MASTER. MIDI and
-  the installer work as before, on the same cable.
+  the installer work as before, on the same cable. (The FM-1 shows itself as plain audio + MIDI, audio first, so
+  macOS 13-15 take the audio too; the serial console of the earlier versions is off.)
 
 ## 2.2.3
 
