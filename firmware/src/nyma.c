@@ -15,7 +15,8 @@ static void nyma_leds_dark(void);
 #define FELUCCA_UAC 1                         /* USB audio: a computer records NYMA over the cable (16-bit stereo, */
 #define FELUCCA_UAC_48K 1                     /* 44.1 or 48 kHz, uac_fir.h), the output as the FM-1 plays it; */
 #define FELUCCA_UAC_DEEP 1                    /* a half more in hand (a render may take most of its time) */
-#define FELUCCA_UAC_AS_FIRST 1                /* (macOS up to 15: audio streaming listed before MIDI, or no audio device) */
+#define FELUCCA_UAC_SPLIT 1                   /* audio and MIDI as two functions, each its own audio control interface
+                                               * (macOS 15: usbaudiod can't open one the MIDI driver holds) */
 #define FELUCCA_CDC_DEFAULT 0                 /* (macOS 13-15: with the console shown, Apple's CDC driver takes the
                                                * device and the audio never appears: plain audio + MIDI) */
 #define HALF_FRAMES 128u                       /* 2.9 ms a half buffer (the audio below; usb.c sizes its ring by it) */
