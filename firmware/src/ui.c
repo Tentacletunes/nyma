@@ -98,6 +98,9 @@ static const page_t PAGES[PG_COUNT] = {
     [PG_AUTO] = {"AUTO", {P_AUTO, P_ATIME, P_AKEYS, P_ACHORD}, 0, -1},
     [PG_REC] = {"MUSIC BOX", {P_INSTR, P_FIT, P_MBOX, P_MDRONE}, 0, -1},
 };
+/* MIX, FX held: K1..K4 the channels' FX SENDs */
+static const int8_t MIX_SEND[4] = {P_SDRONE, P_SNOISE, P_STX, P_SBOX};   /* (FX held: K1..K4) */
+static int32_t is_send(int32_t pi) { return pi >= P_SDRONE && pi <= P_SBOX; }
 /* the parameter on knob i (0..3) of page pg: FX CHAIN's K2..K4 are the mixes of its effects in order */
 static int32_t slot_of(uint32_t pg, uint32_t i)
 {
@@ -156,6 +159,8 @@ static struct {
     int32_t wave_gain;                    /* waveform display gain, Q8 */
     uint8_t rehearse;                     /* REC: the keys play the instrument */
     uint8_t rec_used;                     /* REC held: a knob turned (a mute, not a tap or an erase) */
+    uint8_t fx_used;                      /* MIX, FX held: a send turned (not a tap: no FX pages on release) */
+    uint32_t fx_down;                     /* MIX: FX pressed (0: not held) */
     uint32_t rec_down;                    /* REC: when pressed (0: not held) */
     uint8_t touched;                      /* a button or knob used since the start (the first-run hint goes) */
     uint32_t home_down;                   /* HOME: when pressed (held 0.6 s: the MUSIC BOX page) */
@@ -325,6 +330,11 @@ static void preset_load_ms(int32_t e, uint32_t ms, int32_t chord)   /* ms 0: MOR
         for (i = P_TREC; i <= P_TWEAR; i++)
             v[i] = ny.p[i];
     }
+    if (e != (int32_t)NY_BLANK && (e < (int32_t)NY_NPRESET ||   /* the FX SENDs the same (BLANK: all 100) */
+                                   v[P_SDRONE] + v[P_SNOISE] + v[P_STX] + v[P_SBOX] == 400)) {
+        for (i = P_SDRONE; i <= P_SBOX; i++)
+            v[i] = ny.p[i];
+    }
     if (ms)
         morph_to_ms(v, ms);
     else
@@ -365,7 +375,7 @@ static void param_set(int32_t pi, int32_t v)
 static void show(int32_t pi)                   /* the value full screen for 1.6 s */
 {
     if (ui.page == PG_MIX && !ui.rehearse && !ui.perf &&
-        (pi == P_MDRONE || pi == P_MBOX || pi == P_MPAD || pi == P_NLVL || pi == P_TXLVL)) {   /* MIX: the mixer stays, its fader moves */
+        (pi == P_MDRONE || pi == P_MBOX || pi == P_MPAD || pi == P_NLVL || pi == P_TXLVL || is_send(pi))) {   /* MIX: the mixer stays */
         ui.mix_pi = pi;                            /* (and that channel is lit, its name and value below) */
         ui.mix_ms = fm1_ms + 1600u;
         ui.edit_ms = 0;
@@ -418,6 +428,11 @@ static void button(uint32_t b)
             ui.sc_down[s] = stamp(fm1_ms);
             return;
         }
+    if (b == BT_FX && ui.page == PG_MIX) {         /* MIX: FX held + K1..K4 the FX sends; a tap: the FX pages (on release) */
+        ui.fx_down = stamp(fm1_ms);
+        ui.fx_used = 0;
+        return;
+    }
     switch (b) {
     case BT_HOME: case BT_FX: case BT_LFO: case BT_ENV: case BT_EDIT: {   /* a group: its next page, round; */
         if (b == BT_HOME)
@@ -813,6 +828,12 @@ static void ui_poll(void)                      /* buttons, knobs, MIDI: often, a
     scenes_poll(rel);
     glo_poll(rel);
     rec_poll(rel);
+    if (ui.fx_down && (((rel >> BT_FX) & 1u) || !((fm1_in.buttons >> BT_FX) & 1u))) {   /* FX let go (MIX) */
+        ui.fx_down = 0;
+        if (!ui.fx_used)
+            page_go(ui.last[GP_FX]);
+        ui.full = 1;
+    }
     if (ui.home_down) {                            /* HOME held: straight to the MUSIC BOX page (a tap: the next page) */
         if (((rel >> BT_HOME) & 1u) || !((fm1_in.buttons >> BT_HOME) & 1u))
             ui.home_down = 0;
@@ -852,6 +873,13 @@ static void ui_poll(void)                      /* buttons, knobs, MIDI: often, a
         }
         dt = now - ui.enc_ms[i];
         ui.enc_ms[i] = now;
+        if (ui.fx_down && ui.page == PG_MIX && i >= EN_K1 && i < EN_K1 + 4) {   /* MIX, FX held: the channels' FX SENDs */
+            pi = MIX_SEND[i - EN_K1];
+            param_set(pi, ny.p[pi] + accel(pi, s, dt));
+            ui.fx_used = 1;
+            show(pi);
+            continue;
+        }
         if (rec && i >= EN_K1 && i < EN_K1 + 4) {  /* REC held: K1..K4 mute (left) or unmute (right) a voice */
             ui.rec_used = 1;
             pi = P_MUTE1 + (int32_t)(i - EN_K1);
@@ -1324,7 +1352,7 @@ static void draw_bottom(void)
     gfx_text(228 - (gfx_text_w(&F_LABEL, n)), Y_BOT + 1, &F_LABEL, n, C_DIM);
     for (i = 0; i < 4u; i++) {
         char num[16], unit[8];
-        int32_t pi = slot_of(pg, i), x = 12 + (int32_t)i * 56;
+        int32_t pi = pg == PG_MIX && ui.fx_down ? MIX_SEND[i] : slot_of(pg, i), x = 12 + (int32_t)i * 56;   /* (FX held: sends) */
         value_text(pi, num, unit, 1);
         {
             int32_t hot = pg == PG_MIX && pi == ui.mix_pi && fm1_ms < ui.mix_ms;   /* (MIX: the fader being moved) */
@@ -2125,9 +2153,11 @@ static void draw_pad_page(int32_t y0, int32_t y1)
  * fader: the line filled up to its level, the cap on it; `hot` lit. The MIX page, and small when a level is turned. */
 static int32_t mix_strip_of(int32_t pi)
 {
-    return pi == P_MDRONE ? 0 : pi == P_NLVL ? 1 : pi == P_TXLVL ? 2 : pi == P_MBOX || pi == P_MPAD ? 3 : -1;
+    return pi == P_MDRONE || pi == P_SDRONE ? 0 : pi == P_NLVL || pi == P_SNOISE ? 1 : pi == P_TXLVL || pi == P_STX ? 2 :
+           pi == P_MBOX || pi == P_MPAD || pi == P_SBOX ? 3 : -1;
 }
-static void mix_strips(int32_t iy, int32_t ft, int32_t fb, int32_t hot)
+/* (ay: the FX SENDs' arcs at that height, 0: none; hot_send: the lit one is the send, not the fader) */
+static void mix_strips(int32_t iy, int32_t ft, int32_t fb, int32_t hot, int32_t ay, int32_t hot_send)
 {
     static const int8_t PIDX[4] = {P_MDRONE, P_NLVL, P_TXLVL, P_MBOX};   /* (as on HOME) */
     static const uint8_t ICON[4] = {0, 3, 4, 1};
@@ -2136,7 +2166,8 @@ static void mix_strips(int32_t iy, int32_t ft, int32_t fb, int32_t hot)
     for (i = 0; i < 4u; i++) {
         const ny_param_t *pp = &NY_P[PIDX[i]];
         int32_t cx = 32 + (int32_t)i * 56, v = ny.p[PIDX[i]], span = pp->max - pp->min;
-        int32_t lv = span ? (v - pp->min) * (fb - ft) / span : 0, yc = fb - lv, h = (int32_t)i == hot;
+        int32_t lv = span ? (v - pp->min) * (fb - ft) / span : 0, yc = fb - lv, hs = (int32_t)i == hot && hot_send;
+        int32_t h = (int32_t)i == hot && !hot_send;
         int32_t live = v > pp->min && (i == 3u ? ph.playing || ph.pad_env > 0 : ny.drone);
         uint16_t c = live || h ? C_INK : C_DIM;
         mix_icon(ICON[i], cx, iy, c, live || h ? 15u : 9u, live);
@@ -2151,11 +2182,26 @@ static void mix_strips(int32_t iy, int32_t ft, int32_t fb, int32_t hot)
             gfx_fill(cx - 10, yc - 4, 21, 1, C_ACC);
             gfx_fill(cx - 10, yc + 4, 21, 1, C_ACC);
         }
+        if (ay) {                                /* its FX SEND: three quarters of a circle, 0 at the lower left */
+            int32_t sv = ny.p[MIX_SEND[i]], a0 = 20 - 24 * sv / 100;
+            gfx_ellipse(cx, ay, 9, 9, -4, 20, C_RULE, 15u);
+            if (sv > 0) {
+                uint16_t sc = hs || (live && sv) ? C_ACC : C_DIM;
+                gfx_ellipse(cx, ay, 9, 9, a0, 20, sc, 15u);
+                gfx_ellipse(cx, ay, 8, 8, a0, 20, sc, hs ? 15u : 10u);
+            }
+            if (hs) {
+                gfx_ellipse(cx, ay, 12, 12, 0, 32, C_ACC, 6u);
+            }
+        }
     }
 }
 static void draw_mixer(int32_t y0, int32_t y1)
 {
-    mix_strips(y0 + 32, y0 + 58, y1 - 16, fm1_ms < ui.mix_ms ? mix_strip_of(ui.mix_pi) : -1);
+    int32_t on = fm1_ms < ui.mix_ms;
+    mix_strips(y0 + 32, y0 + 58, y1 - 42, on ? mix_strip_of(ui.mix_pi) : -1, y1 - 18, on && is_send(ui.mix_pi));
+    if (ui.fx_down)                                /* FX held: K1..K4 are the sends */
+        text_mid(y0 + 4, &F_LABEL, "FX SEND", C_ACC);
 }
 
 /* REC: what you have played, the last ~10 s as notes (right: now); lit, the phrase REC will keep (the notes since the
@@ -2462,6 +2508,8 @@ static const char *const HELP[P_COUNT] = {
     [P_TXLVL] = "HOW LOUD THE TEXTURE IS", [P_TXDENS] = "HOW MANY: RARE  <  >  BUSY",
     [P_TXTONE] = "LOWER, DARKER  <  >  HIGHER, BRIGHTER", [P_TXTYPE] = "LITTLE SOUNDS AROUND THE DRONE",
     [P_TXOCT] = "SLOWER, LOWER  <  >  FASTER, HIGHER",
+    [P_SDRONE] = "HOW MUCH GOES THROUGH THE EFFECTS", [P_SNOISE] = "HOW MUCH GOES THROUGH THE EFFECTS",
+    [P_STX] = "HOW MUCH GOES THROUGH THE EFFECTS", [P_SBOX] = "HOW MUCH GOES THROUGH THE EFFECTS",
     [P_TREC] = "HOW HOT IT GOES ONTO THE TAPE: WARMTH", [P_TWOB] = "THE TAPE'S PITCH WAVERS",
     [P_TAGE] = "AN OLD CASSETTE: DARKER, HISS", [P_TWEAR] = "A WORN TAPE: DROPOUTS, SAGS",
 };
@@ -2471,7 +2519,7 @@ static int32_t explain_pic(int32_t pi)
 {
     switch (pi) {
     case P_FIT: case P_VAR: case P_MCHANCE: case P_PAD: case P_PCHANCE: case P_PSWELL: case P_PTONE:
-    case P_MDRONE: case P_MBOX: case P_MPAD: case P_NLVL: case P_TXLVL:
+    case P_MDRONE: case P_MBOX: case P_MPAD: case P_NLVL: case P_TXLVL: case P_SDRONE: case P_SNOISE: case P_STX: case P_SBOX:
     case P_RSIZE: case P_RTONE: case P_RMOD: case P_RMIX: case P_RSHIM:
     case P_DTIME: case P_DFB: case P_DMOD: case P_DMIX:
     case P_XTYPE: case P_XDRV: case P_XTONE: case P_XMIX:
@@ -2617,7 +2665,10 @@ static void ex_tone(int32_t y0, int32_t y1, int32_t v)
 /* a MIX level: the mixer, small, this channel lit */
 static void ex_mix(int32_t y0, int32_t y1, int32_t pi)
 {
-    mix_strips(y0 + 12, y0 + 32, y1 - 6, mix_strip_of(pi));
+    if (is_send(pi))                               /* (a send: the arcs under the faders, this one lit) */
+        mix_strips(y0 + 12, y0 + 30, y1 - 30, mix_strip_of(pi), y1 - 12, 1);
+    else
+        mix_strips(y0 + 12, y0 + 32, y1 - 6, mix_strip_of(pi), 0, 0);
 }
 
 static void explain_draw(int32_t pi, int32_t y0, int32_t y1)
@@ -2630,7 +2681,8 @@ static void explain_draw(int32_t pi, int32_t y0, int32_t y1)
     case P_PAD: ex_pad(y0, y1); break;
     case P_PSWELL: ex_swell(y0, y1); break;
     case P_PTONE: ex_tone(y0, y1, ny.p[P_PTONE]); break;
-    case P_MDRONE: case P_MBOX: case P_MPAD: case P_NLVL: case P_TXLVL: ex_mix(y0, y1, pi); break;
+    case P_MDRONE: case P_MBOX: case P_MPAD: case P_NLVL: case P_TXLVL:
+    case P_SDRONE: case P_SNOISE: case P_STX: case P_SBOX: ex_mix(y0, y1, pi); break;
     case P_RSIZE: case P_RTONE: case P_RMOD: case P_RMIX: case P_RSHIM: fx_draw_reverb(y0 - 6, y1 + 6); break;
     case P_DTIME: case P_DFB: case P_DMOD: case P_DMIX: fx_draw_delay(y0 - 6, y1 + 6); break;
     case P_XTYPE: case P_XDRV: case P_XTONE: case P_XMIX: fx_draw_drive(y0 - 6, y1 + 6); break;
@@ -3004,8 +3056,9 @@ static void band_sig(uint32_t b, char *s)
         *p++ = (char)('0' + (mtape_on() ? 1u + (fm1_ms / 120u) % 6u : 0u));   /* (the little cassette's reels turning) */
     } else if (b == 1) {                           /* the bottom */
         *p++ = (char)('0' + (vpage() == PG_MIX && fm1_ms < ui.mix_ms ? 1 + ui.mix_pi % 64 : 0));   /* (MIX: the fader lit) */
+        *p++ = (char)('0' + (vpage() == PG_MIX && ui.fx_down));   /* (MIX, FX held: the sends below) */
         for (i = 0; i < 4; i++) {
-            value_text(slot_of(vpage(), (uint32_t)i), num, unit, 1);
+            value_text(vpage() == PG_MIX && ui.fx_down ? MIX_SEND[i] : slot_of(vpage(), (uint32_t)i), num, unit, 1);
             p = put_s(p, num);
             *p++ = '|';
         }

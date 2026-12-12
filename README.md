@@ -94,7 +94,7 @@ scenes, the last sound; press SAVE again to erase, any other button keeps everyt
 | DRIVE | type (soft, hard, fold, fuzz, crush, decimate) | drive | tone | mix |
 | FX CHAIN | order (any of 6) | mix of the 1st | 2nd | 3rd effect |
 | GRAINS | keys: HOLD / LATCH | fade in | fade out | level |
-| MIX | drone | noise | texture | box (the music box and the pad) |
+| MIX | drone | noise | texture | box (the music box and the pad) · FX held: their FX SENDs |
 | MASTER TAPE | rec level | wobble | age | wear (all 0: off) |
 | SETUP | morph time | tuning (free, semitones, just) | MIDI clock sync | CC out |
 | AUTO | on / off | time a preset (1–15 min) | key effects | random chords |
@@ -158,7 +158,9 @@ What NYMA does with it:
   preset saved with a texture brings its own).
 - **MIX**: four channels, in HOME's order: the drone's four voices, the noise, the texture, BOX (the music box
   and the auto pad together; the pad's own level, within it, on AUTO PAD's ALGORITHM). Its page is a mixer, a fader for each with its
-  icon (lit while that part sounds); a level turned anywhere shows the same mixer, small, that channel lit.
+  icon (lit while that part sounds); a level turned anywhere shows the same mixer, small, that channel lit. Under
+  each channel its **FX SEND**, a small arc: how much of it goes through the effects (100 %, the default: all; 0: dry).
+  Hold **FX** on MIX and turn K1-K4 to set them; a tap on FX still goes to the FX pages.
 - **MASTER TAPE** (FX), an extra: everything (drone, grains, melody, pad, effects) onto a cassette at the very end;
   its page shows the cassette, turning when it is on, and a little one sits in the top bar. REC LEVEL: how hard it hits the tape (warm saturation, the level stays the same), WOBBLE, AGE, WEAR (dropouts
   and failures). All four at 0 (the default): off, nothing changes.

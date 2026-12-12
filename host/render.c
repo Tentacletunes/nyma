@@ -313,6 +313,20 @@ int main(int argc, char **argv)
         wav_close(f); report("29 texture at its limits");
     }
 
+    /* 30: FX SEND: ARCTIC with a long reverb; all sends 100 (as before), then 0 (dry): after PLAY stops, a tail or none */
+    {
+        int sv;
+        for (sv = 100; sv >= 0; sv -= 100) {
+            snprintf(p, sizeof p, "%s/30_send_%d.wav", dir, sv); f = wav_open(p);
+            dsp_init(); ny_preset_apply(0); set(P_RMIX, 80); set(P_RSIZE, 80); set(P_TXLVL, 70);
+            set(P_SDRONE, sv); set(P_SNOISE, sv); set(P_STX, sv); set(P_SBOX, sv);
+            ny.drone = 1; measure = 0; run(NULL, 0.5); measure = 1;
+            run(f, 6.0); report(sv ? "30 sends 100, playing" : "30 sends 0, playing");
+            ny.drone = 0; run(NULL, 1.5); run(f, 3.0); wav_close(f);
+            report(sv ? "30 sends 100, the tail" : "30 sends 0, the tail");
+        }
+    }
+
     /* 7: fuzz: random parameters every 50 ms for 60 s, PLAY toggled now and then */
     start();
     srand(1);

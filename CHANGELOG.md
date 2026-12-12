@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2
+
+- FX SEND on the mixer: under each channel a small arc, 0 to 100 %, how much of it goes through the effects (the
+  rest past them, dry). On MIX, hold FX and turn K1-K4 (the bottom bar shows the sends while FX is held); a tap on FX
+  still goes to the FX pages. 100 % (the default) sounds exactly as before. The grains go with the drone, the pad with
+  the music box. Kept over preset changes like TEXTURE and MASTER TAPE (a user preset saved with them brings its own;
+  BLANK: all 100).
+
 ## 2.1
 
 - TEXTURE (HOME, after NOISE): a new layer of little random sounds for the drone: CHIMES, BELLS, GLASS, DROPS, RAIN,

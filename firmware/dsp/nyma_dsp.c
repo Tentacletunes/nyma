@@ -57,6 +57,9 @@ static struct {
 } st;
 
 static int32_t ny_sum_l[NY_BLOCK], ny_sum_r[NY_BLOCK];
+static int32_t ny_dry_l[NY_BLOCK], ny_dry_r[NY_BLOCK];   /* (what goes past the effects: each channel's 100 - FX SEND) */
+static int32_t ny_tmp_l[NY_BLOCK];                          /* (the noise apart, mono) */
+static uint8_t ny_send_dry;                                 /* (a send below 100 %: the dry bus is in use) */
 static int32_t ny_osc_buf[NY_NV][NY_BLOCK];   /* the four oscillators of one block */
 static int32_t ny_mod[T_COUNT];               /* the LFOs this block, for each target: Q15 x depth, bipolar */
 static struct { uint32_t ph; int32_t hold, sm; } ny_lfo[3];
@@ -359,6 +362,27 @@ static void ny_lfo_run(void)
     }
 }
 
+/* a channel's part of a block x into the effects' bus (fx) and past them (dry), by its send (smoothed, Q15) */
+static void ny_send(const int32_t *xl, const int32_t *xr, int32_t s0, int32_t s1, uint32_t n)
+{
+    uint32_t i;
+    if (s0 == s1 && (s1 == 32768 || !s1)) {      /* (all through the effects, or all past them: as they are) */
+        int32_t *dl = s1 ? ny_sum_l : ny_dry_l, *dr = s1 ? ny_sum_r : ny_dry_r;
+        for (i = 0; i < n; i++) {
+            dl[i] += xl[i];
+            dr[i] += xr[i];
+        }
+        return;
+    }
+    for (i = 0; i < n; i++) {                    /* (n is NY_BLOCK, 32: a shift, no division) */
+        int32_t g = s0 + (((s1 - s0) * (int32_t)i) >> 5), wl = ((xl[i] >> 1) * (g >> 1)) >> 13, wr = ((xr[i] >> 1) * (g >> 1)) >> 13;
+        ny_sum_l[i] += wl;
+        ny_sum_r[i] += wr;
+        ny_dry_l[i] += xl[i] - wl;
+        ny_dry_r[i] += xr[i] - wr;
+    }
+}
+
 static void dsp_render(int32_t *out, uint32_t n)        /* n == NY_BLOCK; out: L, R interleaved, Q15 */
 {
     static const int16_t PAN_L[NY_NV] = {24576, 16384, 22938, 18022}, PAN_R[NY_NV] = {16384, 24576, 18022, 22938};
@@ -509,34 +533,84 @@ static void dsp_render(int32_t *out, uint32_t n)        /* n == NY_BLOCK; out: L
         } else {
             nz = 0;
         }
-        L = ny_clamp(ny_sum_l[i] + nz, -262143, 262143);
-        R = ny_clamp(ny_sum_r[i] + nz, -262143, 262143);
-        L = ((L >> 2) * NY_MIX) >> 13;
-        R = ((R >> 2) * NY_MIX) >> 13;
         a = a0 + (((a1 - a0) * (int32_t)i) >> 5);
+        L = ((ny_clamp(ny_sum_l[i], -262143, 262143) >> 2) * NY_MIX) >> 13;   /* the drone */
+        R = ((ny_clamp(ny_sum_r[i], -262143, 262143) >> 2) * NY_MIX) >> 13;
         ny_sum_l[i] = (ny_clamp(L, -65535, 65535) * (a >> 1)) >> 14;
         ny_sum_r[i] = (ny_clamp(R, -65535, 65535) * (a >> 1)) >> 14;
+        x = (((ny_clamp(nz, -262143, 262143) >> 2) * NY_MIX) >> 13);   /* the noise, apart (its own FX SEND) */
+        ny_tmp_l[i] = (ny_clamp(x, -65535, 65535) * (a >> 1)) >> 14;
     }
 
-    /* ---- the tape (the melody) and the pad ---- */
-    phrase_run(ny_sum_l, ny_sum_r, n);
-    for (i = 0; i < n; i++) {
-        ny_sum_l[i] = ny_clamp(ny_sum_l[i], -65535, 65535);
-        ny_sum_r[i] = ny_clamp(ny_sum_r[i], -65535, 65535);
+    /* ---- the tape (the melody) and the pad, the keys' grain layers, TEXTURE; each channel then into the effects or
+     * past them by its FX SEND (MIX, FX held; 100 %: all through them, as before 2.2) ---- */
+    {
+        static int32_t dl[NY_BLOCK], dr[NY_BLOCK], bl[NY_BLOCK], br[NY_BLOCK];
+        static ny_sm_t ssd, ssn, sst, ssb;
+        int32_t sd0, sd1, sn0, sn1, st0, st1, sb0, sb1;
+        sd1 = ny_sm(&ssd, ny.p[P_SDRONE] * 32768 / 100, &sd0);
+        sn1 = ny_sm(&ssn, ny.p[P_SNOISE] * 32768 / 100, &sn0);
+        st1 = ny_sm(&sst, ny.p[P_STX] * 32768 / 100, &st0);
+        sb1 = ny_sm(&ssb, ny.p[P_SBOX] * 32768 / 100, &sb0);
+        if (sd0 == 32768 && sd1 == 32768 && sn0 == 32768 && sn1 == 32768 && st0 == 32768 && st1 == 32768 &&
+            sb0 == 32768 && sb1 == 32768) {      /* all 100 % (the usual): everything into the effects, as in 2.1 */
+            for (i = 0; i < n; i++) {
+                ny_sum_l[i] += ny_tmp_l[i];
+                ny_sum_r[i] += ny_tmp_l[i];
+            }
+            phrase_run(ny_sum_l, ny_sum_r, n);
+            for (i = 0; i < n; i++) {
+                ny_sum_l[i] = ny_clamp(ny_sum_l[i], -65535, 65535);
+                ny_sum_r[i] = ny_clamp(ny_sum_r[i], -65535, 65535);
+            }
+            grain_run(ny_sum_l, ny_sum_r, n);
+            for (i = 0; i < n; i++) {
+                ny_sum_l[i] = ny_clamp(ny_sum_l[i] + ny_grain_l[i], -65535, 65535);
+                ny_sum_r[i] = ny_clamp(ny_sum_r[i] + ny_grain_r[i], -65535, 65535);
+            }
+            texture_run(ny_sum_l, ny_sum_r, n);
+            ny_send_dry = 0;
+            goto fx;
+        }
+        ny_send_dry = 1;
+        for (i = 0; i < n; i++) {                /* the drone kept; the music box and the pad from zero */
+            dl[i] = ny_sum_l[i];
+            dr[i] = ny_sum_r[i];
+            bl[i] = br[i] = 0;
+        }
+        phrase_run(bl, br, n);
+        for (i = 0; i < n; i++) {                /* the grains hear all of it, as before (drone, noise, box, pad) */
+            bl[i] = ny_clamp(bl[i], -65535, 65535);
+            br[i] = ny_clamp(br[i], -65535, 65535);
+            ny_sum_l[i] = ny_clamp(dl[i] + ny_tmp_l[i] + bl[i], -65535, 65535);
+            ny_sum_r[i] = ny_clamp(dr[i] + ny_tmp_l[i] + br[i], -65535, 65535);
+        }
+        grain_run(ny_sum_l, ny_sum_r, n);
+        for (i = 0; i < n; i++) {
+            ny_sum_l[i] = ny_sum_r[i] = ny_dry_l[i] = ny_dry_r[i] = 0;
+            dl[i] = ny_clamp(dl[i] + ny_grain_l[i], -65535, 65535);   /* (the grains: with the drone) */
+            dr[i] = ny_clamp(dr[i] + ny_grain_r[i], -65535, 65535);
+        }
+        ny_send(dl, dr, sd0, sd1, n);
+        ny_send(ny_tmp_l, ny_tmp_l, sn0, sn1, n);
+        ny_send(bl, br, sb0, sb1, n);
+        for (i = 0; i < n; i++)
+            dl[i] = dr[i] = 0;
+        texture_run(dl, dr, n);
+        ny_send(dl, dr, st0, st1, n);
+        for (i = 0; i < n; i++) {
+            ny_sum_l[i] = ny_clamp(ny_sum_l[i], -65535, 65535);
+            ny_sum_r[i] = ny_clamp(ny_sum_r[i], -65535, 65535);
+        }
     }
 
-    /* ---- the keys' grain layers (from the drone, into the effects with it) ---- */
-    grain_run(ny_sum_l, ny_sum_r, n);
-    for (i = 0; i < n; i++) {
-        ny_sum_l[i] = ny_clamp(ny_sum_l[i] + ny_grain_l[i], -65535, 65535);
-        ny_sum_r[i] = ny_clamp(ny_sum_r[i] + ny_grain_r[i], -65535, 65535);
-    }
-
-    /* ---- TEXTURE: chimes, drops, fire ... (into the effects too; not into the grains) ---- */
-    texture_run(ny_sum_l, ny_sum_r, n);
-
-    /* ---- the effects (after the fade: their tails ring on when PLAY stops), the soft clip, MASTER ---- */
+    /* ---- the effects (after the fade: their tails ring on when PLAY stops), what went past them, the soft clip ---- */
+fx:
     fx_chain(ny_sum_l, ny_sum_r, n);
+    for (i = 0; ny_send_dry && i < n; i++) {
+        ny_sum_l[i] = ny_clamp(ny_sum_l[i] + ny_dry_l[i], -65535, 65535);
+        ny_sum_r[i] = ny_clamp(ny_sum_r[i] + ny_dry_r[i], -65535, 65535);
+    }
     master_tape_run(ny_sum_l, ny_sum_r, n);      /* MASTER TAPE (off: nothing) */
     for (i = 0; i < n; i++) {
         int32_t L = (ny_softclip(ny_sum_l[i]) * master) >> 15, R = (ny_softclip(ny_sum_r[i]) * master) >> 15;

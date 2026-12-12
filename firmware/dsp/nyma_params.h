@@ -38,6 +38,7 @@ enum {
     P_TREC, P_TWOB, P_TAGE, P_TWEAR,         /* MASTER TAPE (FX): everything onto a cassette at the end; all 0: off */
     P_TXTYPE, P_TXLVL, P_TXDENS, P_TXTONE,   /* TEXTURE (HOME): chimes, drops, fire ... (nyma_texture.c); LEVEL 0: off */
     P_TXOCT,                                 /* TEXTURE's octave (its ALGORITHM), as a sample: -2 (1/4 speed) .. +1 */
+    P_SDRONE, P_SNOISE, P_STX, P_SBOX,       /* MIX, FX held: how much of each channel goes through the effects */
     P_COUNT
 };
 
@@ -194,6 +195,10 @@ static const ny_param_t NY_P[P_COUNT] = {
     [P_TXDENS] = {"TEXTURE DENSITY", "DENSITY", 0, 100, 40, FMT_PCT, 0},
     [P_TXTONE] = {"TEXTURE TONE", "TONE", 0, 100, 50, FMT_PCT, 0},
     [P_TXOCT] = {"TEXTURE OCTAVE", "OCTAVE", -2, 1, 0, FMT_OCT, 1},
+    [P_SDRONE] = {"DRONE FX SEND", "SEND", 0, 100, 100, FMT_PCT, 0},   /* (the grains go with the drone) */
+    [P_SNOISE] = {"NOISE FX SEND", "SEND", 0, 100, 100, FMT_PCT, 0},
+    [P_STX] = {"TEXTURE FX SEND", "SEND", 0, 100, 100, FMT_PCT, 0},
+    [P_SBOX] = {"MUSIC BOX FX SEND", "SEND", 0, 100, 100, FMT_PCT, 0},   /* (the music box and the pad) */
 };
 
 /* CHORD: voices 2, 3, 4 over voice 1, in 1/64 semitone (64 = a semitone), from plain to weird to dissonant */
