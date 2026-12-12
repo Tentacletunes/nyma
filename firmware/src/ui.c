@@ -158,6 +158,7 @@ static struct {
     uint8_t live;                         /* the main loop runs: the keys are read */
     int32_t wave_gain;                    /* waveform display gain, Q8 */
     uint8_t rehearse;                     /* REC: the keys play the instrument */
+    uint32_t rkeys;                       /* REC: the keys held (lit instead of the grain layers) */
     uint8_t rec_used;                     /* REC held: a knob turned (a mute, not a tap or an erase) */
     uint8_t fx_used;                      /* MIX, FX held: a send turned (not a tap: no FX pages on release) */
     uint32_t fx_down;                     /* MIX: FX pressed (0: not held) */
@@ -473,6 +474,7 @@ static void button(uint32_t b)
 static void rec_tap(void)
 {
     ui.full = 1;
+    ui.rkeys = 0;
     if (!ui.rehearse) {
         ui.rehearse = 1;
         phrase_send(PE_REHEARSE, 0, 0);
@@ -486,6 +488,7 @@ static void rec_tap(void)
 static void rec_erase(void)
 {
     ui.rehearse = 0;
+    ui.rkeys = 0;
     ui.full = 1;
     phrase_send(PE_ERASE, 0, 0);
     say("MUSIC BOX EMPTY", "", 1);
@@ -679,6 +682,7 @@ static void key_down(uint32_t k)
     if (k >= GR_KEYS)
         return;
     if (ui.rehearse) {                             /* REC: the instrument */
+        ui.rkeys |= 1u << k;
         phrase_send(PE_ON, 53u + k, 100u);
         return;
     }
@@ -709,6 +713,7 @@ static void key_down(uint32_t k)
 static void key_up(uint32_t k)
 {
     if (ui.rehearse && k < GR_KEYS) {
+        ui.rkeys &= ~(1u << k);
         phrase_send(PE_OFF, 53u + k, 0);
         return;
     }
@@ -774,6 +779,8 @@ static void midi_poll(void)
             continue;
         }
         if (ui.rehearse && (st == 0x90u || st == 0x80u)) {   /* REC: any note plays the instrument */
+            if (d1 >= 53u && d1 < 53u + GR_KEYS)  /* (and lights its key, if it has one) */
+                ui.rkeys = st == 0x90u && d2 ? ui.rkeys | 1u << (d1 - 53u) : ui.rkeys & ~(1u << (d1 - 53u));
             phrase_send(st == 0x90u && d2 ? PE_ON : PE_OFF, d1, d2);
             continue;
         }
@@ -964,8 +971,9 @@ static void ui_leds(void)
         }
         led_set(i, m);
     }
-    for (i = 0; i < 27u; i++)                      /* a key lit while its layer sounds (fading out too) */
-        led_set(14u + i, ((ny.gkeys >> i) & 1u) || gr.fade[i] > 0 ? LED_ON : LED_OFF);
+    for (i = 0; i < 27u; i++)                      /* a key lit while its layer sounds (fading out too); REC: while held */
+        led_set(14u + i, ui.rehearse ? ((ui.rkeys >> i) & 1u ? LED_ON : LED_OFF)
+                                     : ((ny.gkeys >> i) & 1u) || gr.fade[i] > 0 ? LED_ON : LED_OFF);
 }
 
 /* ------------------------------------------------------------- values as text --- */
