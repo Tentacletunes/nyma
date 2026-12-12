@@ -62,7 +62,7 @@ of VARIATION, how often CHANCE plays, the reverb's tail, the echoes ...).
 | Control | Does |
 |---|---|
 | K1–K4 | the page's four values |
-| ALGORITHM | LEVEL: the drone's level (its fader) · the other voice pages: all four voices at once (WAVE: all to one wave) · PITCH: **CHORD** · MUSIC BOX: its level (with the pad) · AUTO PAD: the pad's level · TEXTURE: octave · REVERB: **SHIMMER** (a box at the screen's lower left, next to the knob, shows it) |
+| ALGORITHM | the voice pages (LEVEL, TONE ...): all four voices at once (WAVE: all to one wave) · PITCH: **CHORD** · MUSIC BOX: its level (with the pad) · AUTO PAD: the pad's level · TEXTURE: octave · REVERB: **SHIMMER** (a box at the screen's lower left, next to the knob, shows it) |
 | SELECT knob | turn through all the pages |
 | PRESETS | the 20 moods, BLANK, then your user presets (they glide in over MORPH TIME) |
 | MASTER | output level |

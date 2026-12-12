@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.3
+
+- LEVEL: ALGORITHM moves all four voices' levels together again, as before 2.1 (and as on the other voice pages).
+  The drone's own level (its fader) stays on MIX (K1) and on MIDI CC 36.
+
 ## 2.2.2
 
 - TEXTURE GRAINS: a second press on the same key turns them off again, on every key (the message it shows was too

@@ -72,7 +72,7 @@ typedef struct {
     int8_t alg;                           /* else: the parameter on ALGORITHM (-1: none) */
 } page_t;
 static const page_t PAGES[PG_COUNT] = {
-    [PG_LEVEL] = {"LEVEL", {P_LVL1, P_LVL2, P_LVL3, P_LVL4}, 1, P_MDRONE},   /* (ALGORITHM: the drone's fader) */
+    [PG_LEVEL] = {"LEVEL", {P_LVL1, P_LVL2, P_LVL3, P_LVL4}, 1, -1},   /* (ALGORITHM: all four voices; the fader on MIX) */
     [PG_TONE] = {"TONE", {P_TONE1, P_TONE2, P_TONE3, P_TONE4}, 1, -1},
     [PG_PITCH] = {"PITCH", {P_PIT1, P_PIT2, P_PIT3, P_PIT4}, 1, P_CHORD},   /* (ALGORITHM: CHORD) */
     [PG_WAVE] = {"WAVE", {P_WAV1, P_WAV2, P_WAV3, P_WAV4}, 1, -1},
