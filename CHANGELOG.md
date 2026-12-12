@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.1
+
+- MIDI CCs (in, and out with CC OUT) for what 2.2 added and the GRAINS page: CC 3 TEXTURE GRAINS (0: off, then the
+  27 patterns over the range), CC 12 · 13 GRAINS fade in · fade out, CC 15 GRAINS HOLD / LATCH, CC 65–68 FX SEND
+  drone, noise, texture, box. (CC 64, the sustain pedal, does nothing.)
+
 ## 2.2
 
 - FX SEND on the mixer: under each channel a small arc, 0 to 100 %, how much of it goes through the effects (the

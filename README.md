@@ -206,9 +206,11 @@ USB-MIDI and TRS MIDI IN (type A), any channel.
 | CC 52–63 | LFO 1, 2, 3: rate, depth, wave, target |
 | CC 48–51 | DRONE SWELL time, depth, fade in, fade out |
 | CC 14 · 80–83 · 9 | transpose · voice mutes 1–4 · grains level |
+| CC 12 · 13 · 15 | GRAINS fade in · fade out · HOLD / LATCH |
 | CC 91–94 · 95–98 | MUSIC BOX instrument, fit, variation, chance · AUTO PAD pad, chance, swell, tone |
 | CC 36–39 | MIX drone, box, the pad (within box), texture |
-| CC 33 · 34–35 · 79 | TEXTURE type · density, tone · octave |
+| CC 33 · 34–35 · 79 · 3 | TEXTURE type · density, tone · octave · TEXTURE GRAINS (0: off, then the 27 patterns) |
+| CC 65–68 | FX SEND drone, noise, texture, box |
 | CC 115–118 | MASTER TAPE rec level, wobble, age, wear |
 | CC 114 · 119 | REC: a tap (play mode / done) · erase the music box (on a rise through 64: a button or a pedal) |
 | CC 120, 123 | all off |

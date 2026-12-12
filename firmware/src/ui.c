@@ -191,7 +191,8 @@ static const uint8_t CCMAP[][3] = {      /* first CC, first parameter, how many 
     {85, P_RSIZE, 4}, {89, P_ORDER, 1}, {90, P_RSHIM, 1}, {40, P_SUB1, 4}, {44, P_DET1, 4}, {48, P_SWTIME, 4},
     {52, P_L1RATE, 12}, {14, P_TRANS, 1}, {80, P_MUTE1, 4}, {9, P_GLVL, 1},
     {91, P_INSTR, 4}, {95, P_PAD, 4}, {36, P_MDRONE, 3}, {115, P_TREC, 4},
-    {33, P_TXTYPE, 1}, {34, P_TXDENS, 2}, {39, P_TXLVL, 1}, {79, P_TXOCT, 1}};
+    {33, P_TXTYPE, 1}, {34, P_TXDENS, 2}, {39, P_TXLVL, 1}, {79, P_TXOCT, 1},
+    {3, P_TXGR, 1}, {12, P_GIN, 2}, {15, P_GLATCH, 1}, {65, P_SDRONE, 4}};   /* (2.2.1; 64, the sustain pedal, left alone) */
 static int32_t cc_param(uint32_t cc)
 {
     uint32_t i;
