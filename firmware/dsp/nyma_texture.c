@@ -190,8 +190,8 @@ static void tx_trigger1(uint32_t type, int32_t g)   /* one event of the type (g:
         v->glide = 65536 + 1500 + (int32_t)tx_rnd(600u);   /* rising ~30 % in its first few ms, */
         v->glide_n = (int32_t)MS2B(5u + tx_rnd(5u));
         v->dec[0] = tx_dec(9 + (int32_t)tx_rnd(8u));    /* gone in ~30 ms */
-        if (tx_rnd(2u))                          /* (and now and then the splash: a tiny bright click) */
-            tx_tick(5000 + (int32_t)tx_rnd(2000u), dl / 2);
+        if (!tx_rnd(3u))                         /* (and now and then the splash: a faint hiss, not a click) */
+            tx_burst(2500 + (int32_t)tx_rnd(1500u), 3, 2, dl / 12);
         break;
     }
     case TX_FIRE:                                /* a pop or a crackle: a short burst in a high band */
@@ -482,15 +482,17 @@ static uint32_t tx_gen(void)
     /* the voices (and a ghost); each as loud as the type it was made as, whatever plays now */
     for (k = 0; k < TX_V + 1u; k++) {
         tx_v_t *v = &tx.v[k];
-        int32_t a0, a1, gl, gr, last = 0;
+        int32_t a0, a1, gl, gr, dl = 0, dr = 0, last = 0;
         if (!v->on)
             continue;
         any = 1;
         gl = (v->gl * TX_GAIN[v->ty]) >> 8;     /* (its type's loudness: up to ~4 x, Q15) */
         gr = (v->gr * TX_GAIN[v->ty]) >> 8;
-        if (v->fade) {                           /* (a ghost: down in 8 blocks, ~6 ms) */
-            gl = gl * v->fade / 9;
-            gr = gr * v->fade / 9;
+        if (v->fade) {                           /* (a ghost: down in 8 blocks, ~6 ms, a straight line sample by sample) */
+            dl = -gl / 8 / 32;
+            dr = -gr / 8 / 32;
+            gl = gl * v->fade / 8;
+            gr = gr * v->fade / 8;
             last = !--v->fade;
         }
         switch (v->kind) {
@@ -503,9 +505,12 @@ static uint32_t tx_gen(void)
                 v->prev[j] = v->amp[j];
                 if (!v->inc[j])
                     continue;
-                if (a <= 24 && v->amp[j] <= 24) {   /* (a partial under -62 dB: it stops) */
-                    v->inc[j] = 0;
-                    continue;
+                if (a <= 24 && v->amp[j] <= 24) {   /* (a partial under -62 dB: down to 0 in a block, then it stops) */
+                    if (!a) {
+                        v->inc[j] = 0;
+                        continue;
+                    }
+                    v->amp[j] = v->prev[j] = 0;
                 }
                 live = 1;
                 p0[nl] = a;
@@ -530,8 +535,8 @@ static uint32_t tx_gen(void)
                 v->ph[jl[j]] = ph;
             }
             for (i = 0; i < n; i++) {
-                ny_tx_l[i] += ((ny_tx_m[i] >> 3) * (gl >> 3)) >> 9;
-                ny_tx_r[i] += ((ny_tx_m[i] >> 3) * (gr >> 3)) >> 9;
+                ny_tx_l[i] += ((ny_tx_m[i] >> 3) * ((gl + dl * (int32_t)i) >> 3)) >> 9;
+                ny_tx_r[i] += ((ny_tx_m[i] >> 3) * ((gr + dr * (int32_t)i) >> 3)) >> 9;
             }
             break;
         }
@@ -544,8 +549,8 @@ static uint32_t tx_gen(void)
                 v->lp += (v->f * v->bp) >> 14;
                 hp = ny_clamp(x - v->lp - ((v->damp * v->bp) >> 14), -65535, 65535);
                 v->bp = ny_clamp(v->bp + ((v->f * hp) >> 14), -65535, 65535);
-                ny_tx_l[i] += ((v->bp >> 3) * (gl >> 3)) >> 9;
-                ny_tx_r[i] += ((v->bp >> 3) * (gr >> 3)) >> 9;
+                ny_tx_l[i] += ((v->bp >> 3) * ((gl + dl * (int32_t)i) >> 3)) >> 9;
+                ny_tx_r[i] += ((v->bp >> 3) * ((gr + dr * (int32_t)i) >> 3)) >> 9;
             }
             v->age++;
             if ((a1 < 16 && v->bp < 64 && v->bp > -64) || v->age > (int32_t)MS2B(400u))
@@ -580,8 +585,8 @@ static uint32_t tx_gen(void)
                 h = ny_clamp(x - v->lp2 - ((16000 * v->bp2) >> 14), -131071, 131071);
                 v->bp2 = ny_clamp(v->bp2 + ((v->f2 * h) >> 14), -65535, 65535);
                 y = ny_clamp(v->bp + v->bp2 * 2, -65535, 65535);
-                ny_tx_l[i] += ((y >> 3) * (gl >> 3)) >> 9;
-                ny_tx_r[i] += ((y >> 3) * (gr >> 3)) >> 9;
+                ny_tx_l[i] += ((y >> 3) * ((gl + dl * (int32_t)i) >> 3)) >> 9;
+                ny_tx_r[i] += ((y >> 3) * ((gr + dr * (int32_t)i) >> 3)) >> 9;
             }
             if (v->age > v->life + (int32_t)MS2B(200u))
                 v->on = 0;
@@ -612,8 +617,8 @@ static uint32_t tx_gen(void)
                 v->ph[0] += v->inc[0];
                 s = NY_SINE[v->ph[0] >> 22] + NY_SINE[(v->ph[0] << 1) >> 22] / 5;   /* (and a faint overtone) */
                 s = (s * (e0 + (((e1 - e0) * (int32_t)i) >> 5))) >> 15;
-                ny_tx_l[i] += ((s >> 3) * (gl >> 3)) >> 9;
-                ny_tx_r[i] += ((s >> 3) * (gr >> 3)) >> 9;
+                ny_tx_l[i] += ((s >> 3) * ((gl + dl * (int32_t)i) >> 3)) >> 9;
+                ny_tx_r[i] += ((s >> 3) * ((gr + dr * (int32_t)i) >> 3)) >> 9;
             }
             if (v->age >= v->life)
                 v->on = 0;

@@ -7,6 +7,9 @@
   still goes to the FX pages. 100 % (the default) sounds exactly as before. The grains go with the drone, the pad with
   the music box. Kept over preset changes like TEXTURE and MASTER TAPE (a user preset saved with them brings its own;
   BLANK: all 100).
+- TEXTURE DROPS without the pops and clicks: the splash after a drop was a hard digital click (loud, as DROPS is
+  boosted the most); now a faint short hiss, and on one drop in three. Every texture's sounds also end more softly:
+  the last trace of a ring fades instead of stopping, and a sound cut short for a new one fades smoothly.
 
 ## 2.1
 
