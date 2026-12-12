@@ -69,7 +69,7 @@ of VARIATION, how often CHANCE plays, the reverb's tail, the echoes ...).
 | **REC** | tap: play mode, the keys play the mood's instrument (a music box on the screen) · tap again: the last phrase goes into the music box · hold 2 s: erase it |
 | **REC** + K1–K4 | mute (turn left) / unmute (right) a voice |
 | **GLO** | tap: CLEAN (the mood animation alone, full screen, on any page) · hold 1 s: AUTO on / off |
-| Keys | 27 granular layers (HOLD or LATCH on the GRAINS page; in HOLD a double tap keeps a layer on, a tap lets it go) |
+| Keys | 27 granular layers (HOLD or LATCH on the GRAINS page; in HOLD a double tap keeps a layer on, a tap lets it go) · on the TEXTURE page: the texture's grains, one pattern at a time (the same key again: off) |
 
 Buttons with a job glow; the one that is on is lit. Held while switching on: **OCT− + OCT+** update mode (see Install) · **SAVE** erase the memory (user presets,
 scenes, the last sound; press SAVE again to erase, any other button keeps everything) · **REC** the boot log.
@@ -154,8 +154,15 @@ What NYMA does with it:
   bells, glass and drops are tuned to the drone (its chord's scale); the rest stay noise. LEVEL (0: off, the
   default), DENSITY (how many, the chimes come in gusts of wind), TONE (lower or higher); ALGORITHM: OCTAVE, like a
   sample played slower or faster: one down is half speed (lower, slower, longer), two down a quarter, one up double. Through the effects, not
-  into the grains. Its page shows each sound as it rings. It stays as you set it when you change presets (a user
+  into the keys' grains. Its page shows each sound as it rings. It stays as you set it when you change presets (a user
   preset saved with a texture brings its own).
+- **TEXTURE GRAINS**: on the TEXTURE page the keys pick the texture's own grains, rhythmic patterns cut from the
+  texture alone, on a steady 100 BPM clock (F3 → G5): sub thud, slow mo, backspin, reverse, loop, stutter, gate, half
+  gate, pulse, gallop, triplets, swing, broken, morse, skip, roll, ping pong, warble, oct bounce, fifths, arp up, arp
+  down, scatter, spray, ticks, clockwork, crystals. One at a time: a key turns its pattern on (and the one before
+  off), the same key again turns them off. The box beside ALGORITHM shows the pattern and its bar, and the key's
+  light blinks with the steps. They follow the texture's LEVEL and FX SEND, and stay with the texture over preset
+  changes.
 - **MIX**: four channels, in HOME's order: the drone's four voices, the noise, the texture, BOX (the music box
   and the auto pad together; the pad's own level, within it, on AUTO PAD's ALGORITHM). Its page is a mixer, a fader for each with its
   icon (lit while that part sounds); a level turned anywhere shows the same mixer, small, that channel lit. Under

@@ -327,6 +327,15 @@ int main(int argc, char **argv)
         }
     }
 
+    /* 31: TEXTURE GRAINS: each of the 27 patterns on a texture (drops, rain, chimes ... in turn), then at every OCTAVE */
+    start();
+    for (i = 0; i < 4; i++) set(P_LVL1 + i, 0);
+    set(P_TXLVL, 100); set(P_TXDENS, 70);
+    snprintf(p, sizeof p, "%s/31_texture_grains.wav", dir); f = wav_open(p);
+    for (k = 1; k <= 27; k++) { set(P_TXTYPE, k % 10); set(P_TXGR, k); run(f, 1.5); }
+    for (k = -2; k <= 1; k++) { set(P_TXOCT, k); run(f, 1.5); }
+    set(P_TXGR, 0); run(f, 1.0); wav_close(f); report("31 texture grains, all 27");
+
     /* 7: fuzz: random parameters every 50 ms for 60 s, PLAY toggled now and then */
     start();
     srand(1);

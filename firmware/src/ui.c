@@ -159,6 +159,7 @@ static struct {
     int32_t wave_gain;                    /* waveform display gain, Q8 */
     uint8_t rehearse;                     /* REC: the keys play the instrument */
     uint32_t rkeys;                       /* REC: the keys held (lit instead of the grain layers) */
+    uint32_t tgkeys;                      /* TEXTURE: the keys pressed there (they pick its grains, not the drone's) */
     uint8_t rec_used;                     /* REC held: a knob turned (a mute, not a tap or an erase) */
     uint8_t fx_used;                      /* MIX, FX held: a send turned (not a tap: no FX pages on release) */
     uint32_t fx_down;                     /* MIX: FX pressed (0: not held) */
@@ -323,8 +324,8 @@ static void preset_load_ms(int32_t e, uint32_t ms, int32_t chord)   /* ms 0: MOR
         v[P_CHORD] = (int16_t)chord;
     if (e != (int32_t)NY_BLANK && (e < (int32_t)NY_NPRESET || !v[P_TXLVL])) {   /* TEXTURE stays as you set it (a user
                                                                       * preset saved with one: its own; BLANK: none) */
-        static const int8_t TXP[5] = {P_TXTYPE, P_TXLVL, P_TXDENS, P_TXTONE, P_TXOCT};
-        for (i = 0; i < 5u; i++)
+        static const int8_t TXP[6] = {P_TXTYPE, P_TXLVL, P_TXDENS, P_TXTONE, P_TXOCT, P_TXGR};
+        for (i = 0; i < 6u; i++)
             v[TXP[i]] = ny.p[TXP[i]];
     }
     if (e != (int32_t)NY_BLANK && (e < (int32_t)NY_NPRESET || !(v[P_TREC] | v[P_TWOB] | v[P_TAGE] | v[P_TWEAR]))) {   /* the TAPE too */
@@ -686,6 +687,13 @@ static void key_down(uint32_t k)
         phrase_send(PE_ON, 53u + k, 100u);
         return;
     }
+    if (ui.page == PG_TEXTURE && !ui.perf) {       /* TEXTURE: the key picks its grains (one; again: off) */
+        ui.tgkeys |= 1u << k;
+        param_set(P_TXGR, ny.p[P_TXGR] == (int32_t)k + 1 ? 0 : (int32_t)k + 1);
+        put_s(put_u(put_s(t, "KEY "), k + 1u), ny.p[P_TXGR] ? "  TEXTURE GRAINS  " : "  TEXTURE GRAINS OFF");
+        say(t, ny.p[P_TXGR] ? NY_TGPAT[k].name : "", ny.p[P_TXGR] != 0);
+        return;
+    }
     if (ny.p[P_GLATCH]) {                          /* LATCH: a tap on, a tap off */
         ny.gkeys ^= 1u << k;
     } else if ((ui.glatch >> k) & 1u) {            /* HOLD, a latched key: a tap lets it go */
@@ -712,6 +720,10 @@ static void key_down(uint32_t k)
 }
 static void key_up(uint32_t k)
 {
+    if (k < GR_KEYS && (ui.tgkeys >> k) & 1u) {   /* (pressed on TEXTURE: nothing to let go) */
+        ui.tgkeys &= ~(1u << k);
+        return;
+    }
     if (ui.rehearse && k < GR_KEYS) {
         ui.rkeys &= ~(1u << k);
         phrase_send(PE_OFF, 53u + k, 0);
@@ -973,7 +985,9 @@ static void ui_leds(void)
     }
     for (i = 0; i < 27u; i++)                      /* a key lit while its layer sounds (fading out too); REC: while held */
         led_set(14u + i, ui.rehearse ? ((ui.rkeys >> i) & 1u ? LED_ON : LED_OFF)
-                                     : ((ny.gkeys >> i) & 1u) || gr.fade[i] > 0 ? LED_ON : LED_OFF);
+                         : ui.page == PG_TEXTURE && !ui.perf ?   /* TEXTURE: its grains' key, lit on each step */
+                               (ny.p[P_TXGR] != (int32_t)i + 1 ? LED_OFF : tg.blk - tg.hit_blk < MS2B(70u) ? LED_ON : LED_DIM)
+                         : ((ny.gkeys >> i) & 1u) || gr.fade[i] > 0 ? LED_ON : LED_OFF);
 }
 
 /* ------------------------------------------------------------- values as text --- */
@@ -1109,6 +1123,7 @@ static void value_text_v(int32_t pi, int32_t v, char *num, char *unit, uint32_t 
     case FMT_LDEST: put_s(num, brief ? NY_LDEST_BRIEF[v] : NY_LDEST_NAME[v]); break;
     case FMT_INSTR: put_s(num, brief ? ph_instr(v)->brief : ph_instr(v)->name); break;
     case FMT_PAD: put_s(num, !v ? "OFF" : brief ? ph_pad(v - 1)->brief : ph_pad(v - 1)->name); break;
+    case FMT_TXGR: put_s(num, v <= 0 || v > (int32_t)TG_KEYS ? "OFF" : NY_TGPAT[v - 1].name); break;
     case FMT_TXTYPE: put_s(num, (brief ? NY_TX_BRIEF : NY_TX_NAME)[v < 0 ? 0 : v > 9 ? 9 : v]); break;
     case FMT_XTYPE: put_s(num, brief ? NY_XTYPE_BRIEF[v] : NY_XTYPE_NAME[v]); break;
     case FMT_ORDER: {                              /* "DRV > DLY > REV"; brief "4/6" */
@@ -2308,6 +2323,33 @@ static void draw_algo_box(int32_t y1)
     }
 }
 
+/* TEXTURE: a box beside ALGORITHM's: its grains' pattern by name and its bar of steps, the one playing lit; off: how */
+static void draw_tg_box(int32_t y1)
+{
+    int32_t x0 = 138, w = 98, yb = y1 - 48, sel = ny.p[P_TXGR];
+    gfx_fill(x0, yb, w, 30, C_BG);
+    gfx_fill(x0, yb, w, 1, C_RULE); gfx_fill(x0, yb + 29, w, 1, C_RULE);
+    gfx_fill(x0, yb, 1, 30, C_RULE); gfx_fill(x0 + w - 1, yb, 1, 30, C_RULE);
+    if (sel <= 0 || sel > (int32_t)TG_KEYS) {
+        gfx_text(x0 + 7, yb + 2, &F_LABEL, "GRAINS: OFF", C_DIM);
+        gfx_text(x0 + 7, yb + 15, &F_LABEL, "PICK A KEY", C_DIM);
+        return;
+    }
+    {
+        const ny_tgpat_t *p = &NY_TGPAT[sel - 1];
+        int32_t nb = 0, k, sw, cur = (int32_t)tg.step - 1, lit = tg.blk - tg.hit_blk < MS2B(90u);
+        while (p->pat[nb])
+            nb++;
+        gfx_text(x0 + 7, yb + 2, &F_LABEL, p->name, C_INK);
+        sw = (w - 14) / nb;                        /* the bar: a mark a step, the one just played amber */
+        for (k = 0; k < nb; k++) {
+            char c = p->pat[k];
+            int32_t x = x0 + 7 + k * sw + (sw - 4) / 2, on = cur >= 0 && cur % nb == k, h = c == 'X' ? 8 : c == 'x' ? 5 : 1;
+            gfx_fill(x, yb + 24 - h, sw > 5 ? 4 : 3, h, on && c != '.' && lit ? C_ACC : on ? C_INK : c == '.' ? C_RULE : C_DIM);
+        }
+    }
+}
+
 /* a new mood (a preset chosen, AUTO): its animation full screen, its name, where it is in the list; nothing else */
 static void draw_preset_view(void)
 {
@@ -2415,6 +2457,8 @@ static void draw_mood(int32_t y0, int32_t y1)
     }
     if (!ui.rehearse && !ui.perf)                  /* the ALGORITHM knob's job here (if any) */
         draw_algo_box(y1);
+    if (ui.page == PG_TEXTURE && !ui.rehearse && !ui.perf)   /* TEXTURE: its grains (the keys) */
+        draw_tg_box(y1);
     if (now < ui.msg_ms) {                         /* a key's layer, a scene, a save */
         gfx_fill(0, y0 + 2, 240, 18, C_BG);
         text_mid(y0 + 5, &F_LABEL, ui.msg, ui.msg_hot ? C_ACC : C_DIM);
@@ -2516,6 +2560,7 @@ static const char *const HELP[P_COUNT] = {
     [P_TXLVL] = "HOW LOUD THE TEXTURE IS", [P_TXDENS] = "HOW MANY: RARE  <  >  BUSY",
     [P_TXTONE] = "LOWER, DARKER  <  >  HIGHER, BRIGHTER", [P_TXTYPE] = "LITTLE SOUNDS AROUND THE DRONE",
     [P_TXOCT] = "SLOWER, LOWER  <  >  FASTER, HIGHER",
+    [P_TXGR] = "ON TEXTURE: A KEY, ITS GRAINS",
     [P_SDRONE] = "HOW MUCH GOES THROUGH THE EFFECTS", [P_SNOISE] = "HOW MUCH GOES THROUGH THE EFFECTS",
     [P_STX] = "HOW MUCH GOES THROUGH THE EFFECTS", [P_SBOX] = "HOW MUCH GOES THROUGH THE EFFECTS",
     [P_TREC] = "HOW HOT IT GOES ONTO THE TAPE: WARMTH", [P_TWOB] = "THE TAPE'S PITCH WAVERS",

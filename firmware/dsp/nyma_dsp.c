@@ -210,6 +210,7 @@ static void dsp_init(void)
     grain_init();
     phrase_init();
     tx_init();
+    tg_init();
     ny.gkeys = 0;
 }
 

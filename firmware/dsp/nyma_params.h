@@ -39,6 +39,7 @@ enum {
     P_TXTYPE, P_TXLVL, P_TXDENS, P_TXTONE,   /* TEXTURE (HOME): chimes, drops, fire ... (nyma_texture.c); LEVEL 0: off */
     P_TXOCT,                                 /* TEXTURE's octave (its ALGORITHM), as a sample: -2 (1/4 speed) .. +1 */
     P_SDRONE, P_SNOISE, P_STX, P_SBOX,       /* MIX, FX held: how much of each channel goes through the effects */
+    P_TXGR,                                  /* TEXTURE's grains (its page, the keys): a pattern 1..27, 0 off */
     P_COUNT
 };
 
@@ -81,6 +82,7 @@ enum {                       /* how a value reads on the screen */
     FMT_PAD,                 /* OFF, the mood's pad 1..3, by name */
     FMT_TXTYPE,              /* TEXTURE's types, by name */
     FMT_OCT,                 /* -2..2 -> "+1 OCT" */
+    FMT_TXGR,                /* TEXTURE's grains: OFF, a pattern by name */
 };
 
 typedef struct {
@@ -199,6 +201,7 @@ static const ny_param_t NY_P[P_COUNT] = {
     [P_SNOISE] = {"NOISE FX SEND", "SEND", 0, 100, 100, FMT_PCT, 0},
     [P_STX] = {"TEXTURE FX SEND", "SEND", 0, 100, 100, FMT_PCT, 0},
     [P_SBOX] = {"MUSIC BOX FX SEND", "SEND", 0, 100, 100, FMT_PCT, 0},   /* (the music box and the pad) */
+    [P_TXGR] = {"TEXTURE GRAINS", "GRAINS", 0, 27, 0, FMT_TXGR, 1},
 };
 
 /* CHORD: voices 2, 3, 4 over voice 1, in 1/64 semitone (64 = a semitone), from plain to weird to dissonant */

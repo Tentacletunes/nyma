@@ -637,6 +637,8 @@ static uint32_t tx_gen(void)
     return any;
 }
 
+#include "nyma_txgrain.c"
+
 /* OCTAVE, as a sample played slower or faster: the texture made at 1/4, 1/2 or 2 x its speed and resampled -
  * lower and slower (its rhythm, its rings, its crackle), or higher and quicker */
 static int32_t tx_fl[4 * NY_BLOCK], tx_fr[4 * NY_BLOCK], tx_al[NY_BLOCK], tx_ar[NY_BLOCK];
@@ -704,6 +706,7 @@ static void texture_run(int32_t *l, int32_t *r, uint32_t n)
     }
     if (!any && !g0 && !g1)
         return;
+    tg_run(ny_tx_l, ny_tx_r, n);                 /* the texture's grains (the keys, on its page) */
     for (i = 0; i < n; i++) {                    /* LEVEL (and the OCTAVE fade), onto the mix (before the effects) */
         int32_t g = (NY_SM_AT(g0, g1, i, n) >> 1) * (NY_SM_AT(o0, o1, i, n) >> 1) >> 13;
         l[i] = ny_clamp(l[i] + (((ny_clamp(ny_tx_l[i], -1048575, 1048575) >> 4) * (g >> 1)) >> 10), -65535, 65535);

@@ -7,6 +7,13 @@
   still goes to the FX pages. 100 % (the default) sounds exactly as before. The grains go with the drone, the pad with
   the music box. Kept over preset changes like TEXTURE and MASTER TAPE (a user preset saved with them brings its own;
   BLANK: all 100).
+- TEXTURE GRAINS: on the TEXTURE page the keys pick rhythmic grains made of the texture alone (the keys' usual grains
+  are the drone's): 27 patterns on a steady 100 BPM clock, from SUB THUD, REVERSE, LOOP, STUTTER and GATE over
+  PULSE, GALLOP, TRIPLETS, SWING, MORSE, ROLL, PING PONG, to arpeggios (OCT BOUNCE, FIFTHS, ARP UP / DOWN) and SCATTER,
+  SPRAY, TICKS, CLOCKWORK, CRYSTALS. One at a time: a key turns its pattern on (the one before off), the same key
+  again turns the grains off. Its box beside ALGORITHM shows the pattern and its bar; its key's light blinks with the
+  steps. The grains go with the texture (its LEVEL, its FX SEND), seek the loud moments of it (a sparse texture still
+  has something to cut) and some patterns chop the texture itself. Kept over preset changes with the texture.
 - REC (the music box's play mode): the keys light up as you play them, instead of showing the grain layers.
 - TEXTURE DROPS without the pops and clicks: the splash after a drop was a hard digital click (loud, as DROPS is
   boosted the most); now a faint short hiss, and on one drop in three. Every texture's sounds also end more softly:
