@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.2
+
+- TEXTURE GRAINS: a second press on the same key turns them off again, on every key (the message it shows was too
+  long for its buffer and could undo the press).
+
 ## 2.2.1
 
 - MIDI CCs (in, and out with CC OUT) for what 2.2 added and the GRAINS page: CC 3 TEXTURE GRAINS (0: off, then the

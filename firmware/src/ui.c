@@ -680,7 +680,7 @@ static void scenes_poll(uint32_t rel)
 /* the keys: grain layers. HOLD: on while held; LATCH: a press turns it on or off */
 static void key_down(uint32_t k)
 {
-    char t[20];
+    char t[40];                                    /* ("KEY 12  TEXTURE GRAINS OFF": 26 and its end) */
     if (k >= GR_KEYS)
         return;
     if (ui.rehearse) {                             /* REC: the instrument */
