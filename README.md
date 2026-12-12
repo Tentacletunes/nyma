@@ -18,6 +18,10 @@
 
 ## About
 
+**Version 2.2: texture blooms.** On the TEXTURE page the keys now weave the texture itself into rhythm: each
+step catches a drop, a crackle or a chime and turns it into a swelling, fluttering tone, a ring tuned to the drone or
+a reversed rise, 27 patterns on a steady clock. The mixer gets an FX SEND per channel (hold FX, turn K1-K4).
+
 **Version 2.1: textures.** Around the drone, a new layer of little random sounds that feel real: wind chimes,
 bells, glass, water drops, rain, a fire, an old record, bamboo, creaking wood, a bird; the pitched ones tuned to the
 drone, OCTAVE plays them slower or faster like a sample, and each has its own living picture.
